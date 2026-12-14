@@ -11,3 +11,4 @@ qiskit
 qiskit-aer
 numpy
 pandas
+ddgs>=9.16.1
