@@ -23,8 +23,25 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install minimal test dependencies
-        run: python -m pip install --upgrade pip httpx
+        run: python -m pip install --upgrade pip httpx fastapi python-dotenv
       - name: Compile application and tests
         run: python -m compileall -q app tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Build Android debug APK
+        run: gradle -p Darshan-JARVIS-2.0/android :app:assembleDebug
