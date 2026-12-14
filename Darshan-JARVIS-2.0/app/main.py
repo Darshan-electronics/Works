@@ -8,6 +8,7 @@ from .ai import answer, learn_from_research
 from .knowledge import init_knowledge, remember, search_knowledge
 from .memory import add_memory, search_memories, audit
 from .services.web_research import search_with_fallback
+from .services import business_workspace
 from .services.work_engine import create_project
 from .services.self_modification import create_proposal, get_proposal, apply_proposal, list_pending
 from .services.trading_engine import TradingEngine
@@ -93,6 +94,7 @@ async def _verify_twilio_request(request: Request) -> dict[str, str]:
 @app.on_event("startup")
 def startup():
     init_knowledge()
+    business_workspace.init_business()
     audit("server_start", "LOW", "ok", "JARVIS started")
 
 @app.get("/health")
@@ -317,6 +319,49 @@ async def evaluate_alert(req: AlertRequest, authorization: str | None = Header(d
         "call_result": call_result,
     }
 
+class BusinessLeadCreate(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    contact_name: str = Field(default="", max_length=200)
+    email: str = Field(default="", max_length=320)
+    phone: str = Field(default="", max_length=40)
+    stage: str = Field(default="new", max_length=40)
+    source: str = Field(default="", max_length=200)
+    notes: str = Field(default="", max_length=4000)
+
+
+class BusinessLeadUpdate(BaseModel):
+    company: str | None = Field(default=None, min_length=1, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=40)
+    stage: str | None = Field(default=None, max_length=40)
+    source: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=4000)
+
+
+class BusinessTaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=4000)
+    due_date: str = Field(default="", max_length=10)
+    priority: str = Field(default="medium", max_length=20)
+    lead_id: int | None = None
+
+
+class BusinessTaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    due_date: str | None = Field(default=None, max_length=10)
+    priority: str | None = Field(default=None, max_length=20)
+    status: str | None = Field(default=None, max_length=20)
+    lead_id: int | None = None
+
+
+class BusinessNoteCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=12000)
+    category: str = Field(default="general", max_length=80)
+
+
 class WorkRequest(BaseModel):
     request: str = Field(min_length=5, max_length=12000)
 
@@ -520,3 +565,65 @@ def knowledge(q: str = "", authorization: str | None = Header(default=None)):
 def memory(q: str = "", authorization: str | None = Header(default=None)):
     auth(authorization)
     return {"results": search_memories(q, 20) if q.strip() else []}
+
+
+# Business workspace — local CRM and follow-up tracker. All routes are protected
+# by the API default-deny middleware; no email, calls, payments or posts are sent.
+@app.get("/business/overview")
+def business_overview():
+    return business_workspace.overview()
+
+
+@app.get("/business/leads")
+def business_leads(q: str = "", stage: str = "", limit: int = 100):
+    return {"leads": business_workspace.list_leads(q, stage, limit)}
+
+
+@app.post("/business/leads")
+def business_create_lead(req: BusinessLeadCreate):
+    return business_workspace.create_lead(**req.model_dump())
+
+
+@app.patch("/business/leads/{lead_id}")
+def business_update_lead(lead_id: int, req: BusinessLeadUpdate):
+    try:
+        return business_workspace.update_lead(lead_id, req.model_dump(exclude_unset=True))
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/business/tasks")
+def business_tasks(status: str = "", limit: int = 100):
+    return {"tasks": business_workspace.list_tasks(status, limit)}
+
+
+@app.post("/business/tasks")
+def business_create_task(req: BusinessTaskCreate):
+    try:
+        return business_workspace.create_task(**req.model_dump())
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.patch("/business/tasks/{task_id}")
+def business_update_task(task_id: int, req: BusinessTaskUpdate):
+    try:
+        return business_workspace.update_task(
+            task_id, req.model_dump(exclude_unset=True)
+        )
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/business/notes")
+def business_notes(q: str = "", limit: int = 100):
+    return {"notes": business_workspace.list_notes(q, limit)}
+
+
+@app.post("/business/notes")
+def business_create_note(req: BusinessNoteCreate):
+    return business_workspace.create_note(**req.model_dump())
