@@ -145,13 +145,37 @@ logs/jarvis.log
 logs/ollama.log
 ```
 
-## Security
+## Security and remote access
 
-JARVIS binds to `127.0.0.1:8787` by default.
+JARVIS binds to `127.0.0.1:8787` by default. Ollama stays on
+`127.0.0.1:11434`.
 
-Do **not** expose port 8787 or Ollama port 11434 directly to the public Internet.
+Do **not** expose either port directly to the public Internet and do not use
+Tailscale Funnel for this private home-server setup.
 
-For remote Android access, use a private authenticated overlay such as Tailscale. Consequential actions require confirmation, live financial execution is disabled by default, and cybersecurity functions are defensive-only.
+### Remote Android access with Tailscale
+
+1. Install Tailscale on the Rocky Linux server and your Android phone.
+2. Sign in to the same tailnet on both devices.
+3. Start JARVIS and verify `http://127.0.0.1:8787/health` locally.
+4. On Rocky Linux, run:
+
+```bash
+sudo tailscale serve --bg 8787
+tailscale serve status
+```
+
+5. Copy the HTTPS `*.ts.net` address shown by Tailscale Serve into the Android
+   app's **Server URL** field. Enter the local JARVIS access token from the
+   server's `.env` file into the app's token field. Never paste that token into
+   chat or commit it to GitHub.
+
+Tailscale Serve keeps the service inside your tailnet and terminates HTTPS for
+the tailnet hostname. The phone must remain connected to Tailscale. Remote
+browser login is not enabled yet; use the Android companion for remote access.
+
+Consequential actions require confirmation, live financial execution is disabled
+by default, and cybersecurity functions are defensive-only.
 
 ## Repository
 
