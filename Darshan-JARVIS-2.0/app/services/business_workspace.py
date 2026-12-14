@@ -179,6 +179,12 @@ def create_task(
     if priority_value not in {"low", "medium", "high"}:
         raise ValueError("Priority must be low, medium, or high")
     with _connect() as db:
+        if lead_id is not None:
+            exists = db.execute(
+                "SELECT 1 FROM business_leads WHERE id = ?", (lead_id,)
+            ).fetchone()
+            if exists is None:
+                raise KeyError("Lead not found")
         cursor = db.execute(
             """INSERT INTO business_tasks
                (title, description, due_date, priority, status, lead_id, created_at, updated_at)
@@ -221,7 +227,7 @@ def list_tasks(status: str = "", limit: int = 100) -> list[dict[str, Any]]:
             rows = db.execute(
                 """SELECT * FROM business_tasks
                    ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
-                   due_date, created_at DESC LIMIT ?""",
+                   CASE WHEN due_date = '' THEN 1 ELSE 0 END, due_date, created_at DESC LIMIT ?""",
                 (max(1, min(limit, 250)),),
             ).fetchall()
     return [dict(row) for row in rows]
