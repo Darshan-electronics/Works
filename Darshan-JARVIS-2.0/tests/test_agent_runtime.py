@@ -72,6 +72,11 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "terminal_diagnostic")
         self.assertEqual(plan["arguments"]["diagnostic"], "ollama_models")
 
+    def test_explicit_research_routes_to_public_web_search(self):
+        plan = agent._quick_plan("research latest semiconductor packaging trends")
+        self.assertEqual(plan["tool"], "web_research")
+        self.assertIn("semiconductor packaging trends", plan["arguments"]["query"])
+
     def test_test_execution_requires_approval_and_shows_preview(self):
         import asyncio
         result = asyncio.run(agent.handle_request("run tests"))
