@@ -195,7 +195,7 @@ def list_tasks(status: str = "", limit: int = 100) -> list[dict[str, Any]]:
             rows = db.execute(
                 """SELECT * FROM business_tasks WHERE status = ?
                    ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
-                   due_date, created_at DESC LIMIT ?""",
+                   CASE WHEN due_date = '' THEN 1 ELSE 0 END, due_date, created_at DESC LIMIT ?""",
                 (status.strip().lower(), max(1, min(limit, 250))),
             ).fetchall()
         else:
