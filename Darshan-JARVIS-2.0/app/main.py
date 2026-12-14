@@ -607,7 +607,9 @@ def business_leads(q: str = "", stage: str = "", limit: int = 100):
 @app.post("/business/leads")
 def business_create_lead(req: BusinessLeadCreate):
     try:
-        return business_workspace.create_lead(**req.model_dump())
+        result = business_workspace.create_lead(**req.model_dump())
+        audit("business_lead", "MEDIUM", "created", f"lead_id={result['id']}")
+        return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -615,7 +617,9 @@ def business_create_lead(req: BusinessLeadCreate):
 @app.patch("/business/leads/{lead_id}")
 def business_update_lead(lead_id: int, req: BusinessLeadUpdate):
     try:
-        return business_workspace.update_lead(lead_id, req.model_dump(exclude_unset=True))
+        result = business_workspace.update_lead(lead_id, req.model_dump(exclude_unset=True))
+        audit("business_lead", "MEDIUM", "updated", f"lead_id={lead_id}")
+        return result
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -630,7 +634,9 @@ def business_tasks(status: str = "", limit: int = 100):
 @app.post("/business/tasks")
 def business_create_task(req: BusinessTaskCreate):
     try:
-        return business_workspace.create_task(**req.model_dump())
+        result = business_workspace.create_task(**req.model_dump())
+        audit("business_task", "MEDIUM", "created", f"task_id={result['id']}")
+        return result
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -640,9 +646,11 @@ def business_create_task(req: BusinessTaskCreate):
 @app.patch("/business/tasks/{task_id}")
 def business_update_task(task_id: int, req: BusinessTaskUpdate):
     try:
-        return business_workspace.update_task(
+        result = business_workspace.update_task(
             task_id, req.model_dump(exclude_unset=True)
         )
+        audit("business_task", "MEDIUM", "updated", f"task_id={task_id}")
+        return result
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
@@ -657,7 +665,9 @@ def business_notes(q: str = "", limit: int = 100):
 @app.post("/business/notes")
 def business_create_note(req: BusinessNoteCreate):
     try:
-        return business_workspace.create_note(**req.model_dump())
+        result = business_workspace.create_note(**req.model_dump())
+        audit("business_note", "LOW", "created", f"note_id={result['id']}")
+        return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -693,4 +703,5 @@ If the records do not contain the answer, say what information is missing."""
         ],
         temperature=0.1,
     )
+    audit("business_query", "LOW", "answered", "local business records queried")
     return {"answer": result, "context_summary": context["overview"]}
