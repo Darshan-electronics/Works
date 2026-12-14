@@ -167,17 +167,14 @@ def index():
 @app.get("/ui/session")
 def ui_session(request: Request):
     """Issue the local API token to the dashboard only when JARVIS is bound to localhost."""
+    from .session_security import is_local_dashboard_request
     host = request.client.host if request.client else ""
-    normalized_host = host.removeprefix("::ffff:")
-    allowed_hosts = {"127.0.0.1:8787", "localhost:8787"}
-    allowed_origins = {"http://127.0.0.1:8787", "http://localhost:8787"}
-    origin = request.headers.get("origin", "").rstrip("/")
-    if (
-        normalized_host not in {"127.0.0.1", "::1", "localhost"}
-        or request.headers.get("host", "").lower() not in allowed_hosts
-        or origin not in allowed_origins
+    if not is_local_dashboard_request(
+        host,
+        request.headers.get("host", ""),
+        request.headers.get("origin", ""),
     ):
-        raise HTTPException(403, "Dashboard session bootstrap requires the local JARVIS origin")
+        raise HTTPException(403, "Dashboard session bootstrap requires a loopback local JARVIS request")
     token = get_access_token()
     if not token:
         raise HTTPException(503, "JARVIS_ACCESS_TOKEN is not configured")
