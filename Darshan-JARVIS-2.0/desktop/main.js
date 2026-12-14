@@ -25,9 +25,16 @@ if (!gotSingleInstanceLock) {
       let attempts = 0;
       const check = () => {
         const req = http.get(APP_URL + "/health", res => {
-          res.resume();
-          if (res.statusCode >= 200 && res.statusCode < 500) return resolve();
-          retry();
+          const chunks = [];
+          res.on("data", chunk => chunks.push(chunk));
+          res.on("end", () => {
+            if (res.statusCode !== 200) return retry();
+            try {
+              const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+              if (payload && payload.ok === true) return resolve(payload);
+            } catch (_) {}
+            retry();
+          });
         });
         req.on("error", retry);
         req.setTimeout(1000, () => { req.destroy(); retry(); });
