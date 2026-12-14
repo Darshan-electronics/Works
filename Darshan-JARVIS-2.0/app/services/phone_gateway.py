@@ -11,7 +11,8 @@ import hashlib
 import hmac
 import html
 import os
-from urllib.parse import quote
+import re
+from urllib.parse import quote, urlparse
 from pathlib import Path
 
 import httpx
@@ -42,8 +43,13 @@ def verify_twilio_signature(url: str, params: dict[str, str], signature: str) ->
     return hmac.compare_digest(expected, signature)
 
 def configured() -> bool:
-    return all(
-        [TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, JARVIS_PUBLIC_BASE_URL]
+    parsed = urlparse(JARVIS_PUBLIC_BASE_URL)
+    return bool(
+        TWILIO_ACCOUNT_SID
+        and TWILIO_AUTH_TOKEN
+        and TWILIO_FROM_NUMBER
+        and parsed.scheme == "https"
+        and parsed.netloc
     )
 
 
@@ -59,8 +65,8 @@ def _require_config() -> None:
 async def create_call(to_number: str, opening_message: str = "") -> dict:
     """Start an outbound PSTN call using Twilio's Calls API."""
     _require_config()
-    if not to_number.startswith("+"):
-        raise HTTPException(400, "Use E.164 format, for example +9198XXXXXXXX.")
+    if not re.fullmatch(r"\\+[1-9]\\d{7,14}", to_number):
+        raise HTTPException(400, "Use a valid E.164 number, for example +9198XXXXXXXX.")
 
     url = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Calls.json"
     data = {
@@ -86,15 +92,24 @@ def _say(text: str, voice: str = "Polly.Aditi", language: str = "en-IN") -> str:
 
 
 def start_twiml(opening_message: str = "") -> Response:
-    """Connect the call to the realtime bidirectional Media Stream."""
-    ws_url = JARVIS_PUBLIC_BASE_URL.replace("https://", "wss://").replace("http://", "ws://") + "/phone/media?opening=" + quote(opening_message[:1500])
+    """Connect the call to a secure, bidirectional Twilio Media Stream."""
+    if not configured():
+        raise HTTPException(503, "Phone gateway requires valid HTTPS Twilio configuration")
+    ws_url = JARVIS_PUBLIC_BASE_URL.replace("https://", "wss://") + "/phone/media"
     greeting = html.escape(JARVIS_PHONE_GREETING)
-    opening = html.escape(opening_message[:1500]) if opening_message else ""
+    opening = html.escape(opening_message[:1500], quote=True)
+    parameter = (
+        f'<Parameter name="opening" value="{opening}" />'
+        if opening
+        else ""
+    )
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="Polly.Aditi" language="en-IN">{greeting}</Say>
   <Connect>
-    <Stream url="{ws_url}" />
+    <Stream url="{ws_url}">
+      {parameter}
+    </Stream>
   </Connect>
 </Response>"""
     return Response(content=xml, media_type="application/xml")
