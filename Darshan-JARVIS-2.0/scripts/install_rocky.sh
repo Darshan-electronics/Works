@@ -46,7 +46,7 @@ run_privileged dnf install -y \
   python3 python3-pip python3-devel \
   git curl wget gcc gcc-c++ make pkgconf-pkg-config \
   openssl-devel libffi-devel libxml2-devel libxslt-devel zlib-devel \
-  graphviz jq unzip xdg-utils sqlite iproute nodejs npm
+  graphviz jq unzip xdg-utils libnotify sqlite iproute nodejs npm
 
 # EDA utilities are optional on Rocky repositories. Do not fail the JARVIS
 # backend setup if a package is unavailable in the configured repositories.
@@ -141,19 +141,57 @@ if ! command -v npm >/dev/null 2>&1; then
   echo "npm was not installed. The backend is ready; install Node.js/npm for Electron." >&2
 else
   (cd "$ROOT/desktop" && npm install)
-  mkdir -p "$HOME/.local/share/applications" "$HOME/.config/autostart"
-  cat > "$HOME/.local/share/applications/darshan-jarvis.desktop" <<EOF
+
+  # Configure Electron's Linux setuid sandbox helper once during installation.
+  # The desktop launcher never invokes sudo at login.
+  SANDBOX_HELPER="$ROOT/desktop/node_modules/electron/dist/chrome-sandbox"
+  if [[ -f "$SANDBOX_HELPER" ]]; then
+    run_privileged chown root:root "$SANDBOX_HELPER"
+    run_privileged chmod 4755 "$SANDBOX_HELPER"
+    echo "Electron sandbox helper configured."
+  else
+    echo "NOTE: Electron chrome-sandbox helper was not present; Electron will use the host's available Chromium sandbox."
+  fi
+
+  APP_DIR="$HOME/.local/share/applications"
+  AUTOSTART_DIR="$HOME/.config/autostart"
+  BIN_DIR="$HOME/.local/bin"
+  mkdir -p "$APP_DIR" "$AUTOSTART_DIR" "$BIN_DIR"
+
+  # Use a wrapper so the actual repository path is safely shell-quoted,
+  # including installations from directories containing spaces.
+  AUTOSTART_LAUNCHER="$BIN_DIR/darshan-jarvis-autostart"
+  cat > "$AUTOSTART_LAUNCHER" <<EOF
+#!/usr/bin/env bash
+exec "$ROOT/scripts/start_desktop.sh"
+EOF
+  chmod 755 "$AUTOSTART_LAUNCHER"
+
+  cat > "$APP_DIR/darshan-jarvis.desktop" <<EOF
 [Desktop Entry]
 Name=DARSHAN JARVIS 2.0
 Comment=Personal engineering and business assistant
-Exec=$ROOT/scripts/start_desktop.sh
+Exec="$AUTOSTART_LAUNCHER"
 Terminal=false
 Type=Application
 Categories=Development;Engineering;Utility;
 StartupNotify=true
 EOF
-  cp "$HOME/.local/share/applications/darshan-jarvis.desktop" \
-     "$HOME/.config/autostart/darshan-jarvis.desktop"
+
+  cat > "$AUTOSTART_DIR/darshan-jarvis.desktop" <<EOF
+[Desktop Entry]
+Name=DARSHAN JARVIS 2.0
+Comment=Start JARVIS when you sign in to GNOME
+Exec="$AUTOSTART_LAUNCHER"
+Terminal=false
+Type=Application
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=8
+StartupNotify=true
+EOF
+
+  echo "Desktop launcher installed: $APP_DIR/darshan-jarvis.desktop"
+  echo "GNOME autostart enabled: $AUTOSTART_DIR/darshan-jarvis.desktop"
 fi
 
 echo
@@ -164,4 +202,4 @@ echo "Dashboard:       http://127.0.0.1:8787"
 echo "Logs:            $ROOT/logs/jarvis.log"
 echo "Ollama model:    qwen3.5:2b"
 echo "The API is bound to localhost. Do not open port 8787 or 11434 to the Internet."
-echo "Sign out/in to start the desktop window automatically."
+echo "The desktop window will open automatically after you sign in to GNOME."
