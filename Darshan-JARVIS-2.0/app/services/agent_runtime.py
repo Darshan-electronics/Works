@@ -5,6 +5,7 @@ All terminal invocations use fixed argument arrays with shell=False.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import platform
@@ -402,16 +403,26 @@ async def handle_request(user_request: str) -> dict[str, Any]:
     definition = next(item for item in TOOL_CATALOG if item["name"] == tool)
     if definition["risk"] == "MEDIUM":
         plan_id = _save_pending(tool, arguments, reason)
+        if tool == "run_project_tests":
+            preview = "Command: python -m unittest discover -s tests -v"
+        elif tool == "open_application":
+            preview = f"Application: {arguments['application']}"
+        elif tool == "create_workspace_file":
+            snippet = arguments["content"][:500]
+            preview = f"New workspace file: {arguments['path']}\\nContent preview:\\n{snippet}"
+        else:
+            preview = definition["description"]
         return {
             "status": "approval_required",
             "plan_id": plan_id,
             "tool": tool,
             "risk": definition["risk"],
             "reason": reason or definition["description"],
+            "preview": preview,
             "message": f"Approval required before I {definition['description'].lower()}",
         }
 
-    result = _execute_registered(tool, arguments)
+    result = await asyncio.to_thread(_execute_registered, tool, arguments)
     return {
         "status": "completed",
         "tool": tool,
