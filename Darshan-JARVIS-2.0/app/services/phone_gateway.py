@@ -65,7 +65,7 @@ def _require_config() -> None:
 async def create_call(to_number: str, opening_message: str = "") -> dict:
     """Start an outbound PSTN call using Twilio's Calls API."""
     _require_config()
-    if not re.fullmatch(r"\\+[1-9]\\d{7,14}", to_number):
+    if not re.fullmatch(r"\+[1-9]\d{7,14}", to_number):
         raise HTTPException(400, "Use a valid E.164 number, for example +9198XXXXXXXX.")
 
     url = f"https://api.twilio.com/2010-04-01/Accounts/{TWILIO_ACCOUNT_SID}/Calls.json"
