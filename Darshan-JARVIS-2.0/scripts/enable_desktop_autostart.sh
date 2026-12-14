@@ -94,3 +94,10 @@ EOF
 echo "Application launcher: $APP_DIR/darshan-jarvis.desktop"
 echo "GNOME autostart:      $AUTOSTART_DIR/darshan-jarvis.desktop"
 echo "JARVIS will open after you sign in to your desktop session."
+
+# When run from an active GNOME session, open JARVIS immediately as well.
+# The same desktop file starts it automatically on the next sign-in.
+if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
+  echo "Launching JARVIS in the current graphical session..."
+  nohup "$AUTOSTART_LAUNCHER" >/dev/null 2>&1 &
+fi
