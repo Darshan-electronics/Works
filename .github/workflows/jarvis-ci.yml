@@ -33,6 +33,8 @@ jobs:
           node-version: "22"
       - name: Check Electron main-process syntax
         run: node --check desktop/main.js
+      - name: Check installer and launcher shell syntax
+        run: for script in scripts/*.sh; do bash -n "$script"; done
 
   android-build:
     runs-on: ubuntu-latest
