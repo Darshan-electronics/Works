@@ -1,10 +1,13 @@
+import asyncio
+import base64
+import binascii
 import json
 import os
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from .config import get_access_token, get_web_research_enabled, get_searxng_urls
@@ -52,6 +55,12 @@ class AgentCommandRequest(BaseModel):
 class AgentExecuteRequest(BaseModel):
     plan_id: str = Field(min_length=12, max_length=128)
     confirmed: bool = False
+
+class VoiceTranscriptionRequest(BaseModel):
+    audio_base64: str = Field(min_length=4000, max_length=5600000)
+
+class VoiceSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
 
 class LearnRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=500)
@@ -196,6 +205,63 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
     result = await answer(req.message, context)
     audit("chat", "LOW", "ok", req.message[:300])
     return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
+
+@app.get("/voice/status")
+def voice_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.voice_service import status
+    return status()
+
+
+@app.post("/voice/transcribe")
+async def voice_transcribe(
+    req: VoiceTranscriptionRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.voice_service import transcribe_pcm, VoiceUnavailableError
+
+    try:
+        pcm = base64.b64decode(req.audio_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(400, "Invalid encoded audio payload.") from exc
+    if len(pcm) > 4 * 1024 * 1024:
+        raise HTTPException(413, "Recording exceeds the 4 MiB audio limit.")
+    try:
+        result = await asyncio.to_thread(transcribe_pcm, pcm)
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except VoiceUnavailableError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        audit("voice_transcribe", "LOW", "error", f"{type(exc).__name__}: {str(exc)[:200]}")
+        raise HTTPException(500, f"Offline speech recognition failed: {type(exc).__name__}") from exc
+
+
+@app.post("/voice/speak")
+async def voice_speak(
+    req: VoiceSpeakRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.voice_service import synthesize_wav, VoiceUnavailableError
+
+    try:
+        audio = await asyncio.to_thread(synthesize_wav, req.text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except VoiceUnavailableError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        audit("voice_speak", "LOW", "error", f"{type(exc).__name__}: {str(exc)[:200]}")
+        raise HTTPException(500, f"Offline speech synthesis failed: {type(exc).__name__}") from exc
+    return Response(
+        content=audio,
+        media_type="audio/wav",
+        headers={"Cache-Control": "no-store", "Content-Disposition": "inline; filename=jarvis.wav"},
+    )
+
 
 @app.post("/agent/command")
 async def agent_command(req: AgentCommandRequest, authorization: str | None = Header(default=None)):
