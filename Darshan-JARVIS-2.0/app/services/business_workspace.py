@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from ..config import DB_PATH
@@ -18,6 +18,16 @@ def _connect() -> sqlite3.Connection:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _due_date(value: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError as exc:
+        raise ValueError("Due date must use YYYY-MM-DD format") from exc
 
 
 def init_business() -> None:
@@ -71,6 +81,9 @@ def create_lead(
     source: str = "",
     notes: str = "",
 ) -> dict[str, Any]:
+    company = company.strip()
+    if not company:
+        raise ValueError("Company name is required")
     timestamp = _now()
     with _connect() as db:
         cursor = db.execute(
@@ -135,6 +148,8 @@ def update_lead(lead_id: int, changes: dict[str, Any]) -> dict[str, Any]:
     for key in updates:
         if isinstance(updates[key], str):
             updates[key] = updates[key].strip()
+    if "company" in updates and not updates["company"]:
+        raise ValueError("Company name is required")
     updates["updated_at"] = _now()
     columns = ", ".join(f"{key} = ?" for key in updates)
     values = [*updates.values(), lead_id]
@@ -155,6 +170,10 @@ def create_task(
     priority: str = "medium",
     lead_id: int | None = None,
 ) -> dict[str, Any]:
+    title = title.strip()
+    if not title:
+        raise ValueError("Task title is required")
+    due_date = _due_date(due_date)
     timestamp = _now()
     priority_value = priority.strip().lower()
     if priority_value not in {"low", "medium", "high"}:
@@ -223,6 +242,17 @@ def update_task(task_id: int, changes: dict[str, Any]) -> dict[str, Any]:
     for key in updates:
         if isinstance(updates[key], str):
             updates[key] = updates[key].strip()
+    if "title" in updates and not updates["title"]:
+        raise ValueError("Task title is required")
+    if "due_date" in updates:
+        updates["due_date"] = _due_date(str(updates["due_date"] or ""))
+    if "lead_id" in updates and updates["lead_id"] is not None:
+        with _connect() as db:
+            exists = db.execute(
+                "SELECT 1 FROM business_leads WHERE id = ?", (updates["lead_id"],)
+            ).fetchone()
+        if exists is None:
+            raise KeyError("Lead not found")
     updates["updated_at"] = _now()
     columns = ", ".join(f"{key} = ?" for key in updates)
     values = [*updates.values(), task_id]
@@ -237,6 +267,10 @@ def update_task(task_id: int, changes: dict[str, Any]) -> dict[str, Any]:
 
 
 def create_note(title: str, content: str, category: str = "general") -> dict[str, Any]:
+    title = title.strip()
+    content = content.strip()
+    if not title or not content:
+        raise ValueError("Note title and content are required")
     with _connect() as db:
         cursor = db.execute(
             """INSERT INTO business_notes(title, content, category, created_at)
