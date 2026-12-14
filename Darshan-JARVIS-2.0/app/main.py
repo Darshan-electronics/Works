@@ -3,11 +3,11 @@ from urllib.parse import parse_qsl
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
-from .config import get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
+from .config import get_access_token, get_web_research_enabled, get_searxng_urls
 from .ai import answer, learn_from_research
 from .knowledge import init_knowledge, remember, search_knowledge
 from .memory import add_memory, search_memories, audit
-from .services.web_research import search_web
+from .services.web_research import search_with_fallback
 from .services.work_engine import create_project
 from .services.self_modification import create_proposal, get_proposal, apply_proposal, list_pending
 from .services.trading_engine import TradingEngine
@@ -159,7 +159,7 @@ async def learn(req: LearnRequest, authorization: str | None = Header(default=No
     auth(authorization)
     if not get_web_research_enabled():
         raise HTTPException(503, "Web research is disabled in JARVIS configuration")
-    results = await search_web(req.topic, get_searxng_url())
+    results = await search_with_fallback(req.topic, get_searxng_urls())
     if not results:
         raise HTTPException(502, "No research results. Check SearXNG.")
     note = await learn_from_research(req.topic, results)
