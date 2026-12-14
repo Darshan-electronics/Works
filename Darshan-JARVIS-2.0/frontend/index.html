@@ -342,34 +342,7 @@ function stopSpeaking(){
   }
   $("voiceOrbit")?.classList.remove("speaking");
 }
-async function speak(text){
-  if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
-  stopSpeaking();
-  try{
-    setVoiceState("speaking","JARVIS IS SPEAKING","Listen to JARVIS's spoken reply.");
-    const response=await fetch("/voice/speak",{
-      method:"POST",headers:headers(),body:JSON.stringify({text:String(text).slice(0,4000)})
-    });
-    if(!response.ok){
-      const detail=await response.json().catch(()=>({detail:"Speech output failed"}));
-      throw Error(detail.detail||("Speech output HTTP "+response.status));
-    }
-    const blob=await response.blob();
-    const url=URL.createObjectURL(blob);
-    const player=new Audio(url);
-    currentAudio=player;
-    player.onended=()=>{
-      URL.revokeObjectURL(url);
-      if(currentAudio===player) currentAudio=null;
-      setVoiceState("idle","VOICE SYSTEM READY","Tap the microphone to speak again.");
-    };
-    await player.play();
-  }catch(error){
-    setVoiceState("idle","COULD NOT PLAY JARVIS VOICE",error.message);
-    console.error("JARVIS voice output:",error);
-  }
-}
-async function speak(text){
+sync function speak(text){
   if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
   stopSpeaking();
   try{
