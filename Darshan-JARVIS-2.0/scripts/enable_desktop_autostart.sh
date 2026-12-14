@@ -5,6 +5,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 mkdir -p "$ROOT/logs"
 
+if [[ $EUID -eq 0 ]]; then
+  echo "Run this script as your signed-in desktop user, without sudo. It requests sudo only for Electron sandbox setup." >&2
+  exit 1
+fi
+
 if [[ ! -x "$ROOT/.venv/bin/uvicorn" ]]; then
   echo "JARVIS backend environment is missing. Run scripts/install_rocky.sh first." >&2
   exit 1
