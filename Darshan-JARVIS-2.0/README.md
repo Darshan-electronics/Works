@@ -6,10 +6,10 @@ Local-first personal engineering AI for **Rocky Linux 10 and Ubuntu**, with a ho
 
 ### Rocky Linux 10
 
-Clone the repository, enter the JARVIS project folder, and run the Rocky installer:
+The desktop-autostart changes are currently on the `jarvis/reliability-foundation` branch while PR #1 is under review. Clone that branch (not `main`) to install the version with the automatic desktop startup and greeting:
 
 ```bash
-git clone https://github.com/Darshan-electronics/Works.git
+git clone --branch jarvis/reliability-foundation --single-branch https://github.com/Darshan-electronics/Works.git
 cd Works/Darshan-JARVIS-2.0
 bash scripts/install_rocky.sh
 ```
@@ -216,7 +216,7 @@ by default, and cybersecurity functions are defensive-only.
 ## Repository
 
 ```
-https://github.com/Darshan-electronics/Works/tree/main/Darshan-JARVIS-2.0
+https://github.com/Darshan-electronics/Works/tree/jarvis/reliability-foundation/Darshan-JARVIS-2.0
 ```
 
 For local terminal development with Codex CLI, see [docs/LOCAL_TERMINAL_ACCESS.md](docs/LOCAL_TERMINAL_ACCESS.md).
