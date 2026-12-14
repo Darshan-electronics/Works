@@ -395,6 +395,7 @@ async function decideCode(id,approved){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 
-initSpeechRecognition();\nconnect();setInterval(connect,15000);
+initSpeechRecognition();
+connect();setInterval(connect,15000);
 </script>
 </body></html>
