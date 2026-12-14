@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from urllib.parse import urlparse
 from typing import Any
 
@@ -50,13 +51,41 @@ async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
     return normalize_results(payload)
 
 
+def _ddgs_search_sync(query: str) -> list[dict[str, str]]:
+    """Last-resort, keyless metasearch through DDGS."""
+    try:
+        from ddgs import DDGS
+
+        with DDGS(timeout=12) as search:
+            results = search.text(
+                query,
+                region="wt-wt",
+                safesearch="moderate",
+                max_results=8,
+            )
+        return [
+            {
+                "title": str(item.get("title") or ""),
+                "url": str(item.get("href") or item.get("url") or ""),
+                "content": str(item.get("body") or item.get("content") or ""),
+            }
+            for item in results
+            if isinstance(item, dict)
+        ][:8]
+    except Exception:
+        # Search providers can block or rate-limit requests. Keep chat available.
+        return []
+
+
 async def search_with_fallback(query: str, searxng_urls: list[str]) -> list[dict[str, str]]:
-    """Try configured search endpoints in order and use the first with results."""
+    """Try SearXNG endpoints, then keyless DDGS when none return results."""
+    if not query or not query.strip():
+        return []
     for url in searxng_urls:
         results = await search_web(query, url)
         if results:
             return results
-    return []
+    return await asyncio.to_thread(_ddgs_search_sync, query.strip())
 
 
 async def fetch_page(url: str) -> str:
