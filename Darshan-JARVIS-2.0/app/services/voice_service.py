@@ -1,0 +1,141 @@
+"""Offline speech services for DARSHAN JARVIS.
+
+Speech input uses Vosk with a local model. Speech output uses eSpeak NG and
+returns WAV bytes to the desktop renderer; no cloud account is required.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MODEL = PROJECT_ROOT / "models" / "vosk-model-small-en-in-0.4"
+MODEL_PATH = Path(os.getenv("VOSK_MODEL_PATH", str(DEFAULT_MODEL))).expanduser()
+SAMPLE_RATE = 16000
+MAX_PCM_BYTES = 4 * 1024 * 1024
+
+_model = None
+_model_lock = threading.Lock()
+_transcribe_lock = threading.Lock()
+
+
+class VoiceUnavailableError(RuntimeError):
+    pass
+
+
+def _load_model():
+    global _model
+    if _model is not None:
+        return _model
+    with _model_lock:
+        if _model is not None:
+            return _model
+        if not MODEL_PATH.is_dir():
+            raise VoiceUnavailableError(
+                "Offline speech model is missing. Run: bash scripts/setup_voice.sh"
+            )
+        try:
+            from vosk import Model, SetLogLevel
+        except ImportError as exc:
+            raise VoiceUnavailableError(
+                "Vosk is not installed in the JARVIS Python environment. Run: bash scripts/setup_voice.sh"
+            ) from exc
+        SetLogLevel(-1)
+        _model = Model(str(MODEL_PATH))
+        return _model
+
+
+def status() -> dict:
+    try:
+        import vosk  # noqa: F401
+        vosk_installed = True
+    except ImportError:
+        vosk_installed = False
+    stt_ready = vosk_installed and MODEL_PATH.is_dir()
+    tts_binary = shutil.which("espeak-ng") or shutil.which("espeak")
+    return {
+        "speech_input_ready": stt_ready,
+        "speech_input_engine": "Vosk offline" if stt_ready else "Not installed",
+        "speech_input_language": "English (India)",
+        "speech_output_ready": bool(tts_binary),
+        "speech_output_engine": "eSpeak NG" if tts_binary and Path(tts_binary).name == "espeak-ng" else ("eSpeak" if tts_binary else "Not installed"),
+        "message": "" if stt_ready and tts_binary else (
+            "Run bash scripts/setup_voice.sh to install offline speech recognition and/or speech output."
+        ),
+    }
+
+
+def transcribe_pcm(pcm: bytes) -> dict:
+    if not isinstance(pcm, (bytes, bytearray)):
+        raise ValueError("Audio payload must be raw PCM bytes.")
+    if len(pcm) < 3200:
+        raise ValueError("Recording is too short. Speak for at least 0.1 seconds.")
+    if len(pcm) > MAX_PCM_BYTES:
+        raise ValueError("Recording is too long. Maximum recording is about 60 seconds.")
+    if len(pcm) % 2:
+        raise ValueError("Invalid PCM audio length.")
+
+    model = _load_model()
+    try:
+        from vosk import KaldiRecognizer
+    except ImportError as exc:
+        raise VoiceUnavailableError("Vosk is not installed. Run bash scripts/setup_voice.sh") from exc
+
+    # The browser converts microphone samples to mono, signed 16-bit, 16 kHz PCM.
+    # Serialize recognizer construction/use while sharing one loaded language model.
+    with _transcribe_lock:
+        recognizer = KaldiRecognizer(model, SAMPLE_RATE)
+        recognizer.SetWords(False)
+        recognizer.AcceptWaveform(bytes(pcm))
+        try:
+            result = json.loads(recognizer.FinalResult())
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("Speech recognition returned an invalid result.") from exc
+
+    text = str(result.get("text", "")).strip()
+    return {
+        "text": text,
+        "recognized": bool(text),
+        "engine": "Vosk offline",
+        "language": "en-IN",
+    }
+
+
+def synthesize_wav(text: str) -> bytes:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Text to speak is empty.")
+    text = text.strip()
+    if len(text) > 4000:
+        raise ValueError("Speech text exceeds the 4,000-character limit.")
+
+    executable = shutil.which("espeak-ng") or shutil.which("espeak")
+    if not executable:
+        raise VoiceUnavailableError(
+            "eSpeak NG is not installed. Run: bash scripts/setup_voice.sh"
+        )
+
+    voice = os.getenv("JARVIS_TTS_VOICE", "en")
+    try:
+        speed = int(os.getenv("JARVIS_TTS_SPEED", "165"))
+    except ValueError as exc:
+        raise RuntimeError("JARVIS_TTS_SPEED must be a number.") from exc
+    speed = max(110, min(220, speed))
+
+    try:
+        completed = subprocess.run(
+            [executable, "-v", voice, "-s", str(speed), "--stdout", text],
+            capture_output=True,
+            timeout=35,
+            check=False,
+            shell=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Speech synthesis timed out.") from exc
+    if completed.returncode != 0 or not completed.stdout.startswith(b"RIFF"):
+        detail = completed.stderr.decode("utf-8", errors="replace")[-500:]
+        raise RuntimeError("Speech synthesis failed: " + (detail or "No WAV audio was produced."))
+    return completed.stdout
