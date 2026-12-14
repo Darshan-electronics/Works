@@ -19,6 +19,12 @@ if ! command -v npm >/dev/null 2>&1; then
   exit 1
 fi
 
+if ! command -v systemctl >/dev/null 2>&1 || ! systemctl --user cat jarvis.service >/dev/null 2>&1; then
+  echo "The JARVIS user service is not installed. Run scripts/install_rocky.sh first." >&2
+  exit 1
+fi
+systemctl --user enable --now jarvis.service
+
 if [[ $EUID -eq 0 ]]; then
   SUDO=""
 elif command -v sudo >/dev/null 2>&1; then
