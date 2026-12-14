@@ -107,6 +107,12 @@ Ollama / Qwen 3.5 9B</pre></div>
 <button class="btn" onclick="businessCreateNote()">SAVE NOTE</button>
 <pre id="bizNotesOut"></pre>
 </div>
+<div class="card c12"><div class="muted">ASK JARVIS ABOUT YOUR BUSINESS</div>
+<textarea id="bizQuestion" rows="3" placeholder="Example: Which leads need follow-up? What are my overdue tasks? Summarize my latest customer notes."></textarea>
+<button class="btn" onclick="businessAsk()">ASK BUSINESS DESK</button>
+<pre id="bizAnswer"></pre>
+<div class="mini">CRM records are sent to the local Ollama model by default. Cloud model use is blocked unless BUSINESS_DATA_TO_CLOUD=true is explicitly enabled in .env.</div>
+</div>
 <div class="card c12"><div class="mini">This is a local CRM and follow-up tracker. It does not send emails, messages, invoices or payments. Those integrations will require separate approvals and service credentials.</div></div>
 </div></section>
 
@@ -347,6 +353,16 @@ async function businessCreateNote(){
     $("bizNoteContent").value="";
     await businessRefresh();
   }catch(e){$("bizNotesOut").textContent=e.message}
+}
+
+async function businessAsk(){
+  try{
+    const question=$("bizQuestion").value.trim();
+    if(!question) throw Error("Enter a question about your business records.");
+    $("bizAnswer").textContent="JARVIS is reviewing your local business records...";
+    const data=await api("/business/ask",{method:"POST",headers:headers(),body:JSON.stringify({question})});
+    $("bizAnswer").textContent=data.answer+"\n\nRecords summary: "+JSON.stringify(data.context_summary);
+  }catch(e){$("bizAnswer").textContent=e.message}
 }
 
 async function decideCode(id,approved){
