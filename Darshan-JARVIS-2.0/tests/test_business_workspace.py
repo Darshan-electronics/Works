@@ -80,6 +80,10 @@ class BusinessWorkspaceTests(unittest.TestCase):
         self.assertEqual(len(context["matching_notes"]), 1)
         self.assertEqual(context["overview"]["leads"], 1)
 
+        general = business.context_for_question("Which leads need follow-up?")
+        self.assertEqual(len(general["recent_leads"]), 1)
+        self.assertEqual(len(general["open_tasks"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
