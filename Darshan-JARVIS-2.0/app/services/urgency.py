@@ -25,6 +25,7 @@ class AlertDecision:
     call: bool
     reason: str
     cooldown_seconds: int
+    call_requires_confirmation: bool = False
 
 
 def _init() -> None:
@@ -43,7 +44,12 @@ def _init() -> None:
         db.commit()
 
 
-def decide(level: str, event_key: str, acknowledged: bool = False) -> AlertDecision:
+def decide(
+    level: str,
+    event_key: str,
+    acknowledged: bool = False,
+    allow_call: bool = False,
+) -> AlertDecision:
     _init()
     normalized = level.upper()
     if normalized not in LEVELS:
@@ -64,15 +70,17 @@ def decide(level: str, event_key: str, acknowledged: bool = False) -> AlertDecis
         if acknowledged:
             return AlertDecision(normalized, True, False, "already acknowledged", cooldown)
 
+        call_eligible = normalized in {"CRITICAL", "EMERGENCY"}
         if normalized == "EMERGENCY":
-            call = True
-            reason = "emergency policy"
+            reason = "emergency escalation requires explicit confirmation"
         elif normalized == "CRITICAL":
-            call = not (recent and recent[1])
-            reason = "critical policy"
+            reason = "critical escalation requires explicit confirmation"
         else:
-            call = False
             reason = "notification-only policy"
+
+        # The model or alert classifier can never initiate a phone call alone.
+        # A caller must pass allow_call=True after a user-facing confirmation.
+        call = bool(allow_call and call_eligible and not (recent and recent[1]))
 
         db.execute(
             """INSERT INTO alert_events(event_key, level, created_at, call_attempted)
@@ -81,4 +89,7 @@ def decide(level: str, event_key: str, acknowledged: bool = False) -> AlertDecis
         )
         db.commit()
 
-    return AlertDecision(normalized, True, call, reason, cooldown)
+    return AlertDecision(
+        normalized, True, call, reason, cooldown,
+        call_requires_confirmation=call_eligible and not allow_call,
+    )
