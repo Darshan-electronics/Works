@@ -394,7 +394,7 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
          {"tool": "run_project_tests", "arguments": {}, "reason": "You explicitly requested the JARVIS test suite."}),
         (("git status", "check git changes", "show git changes"),
          {"tool": "terminal_diagnostic", "arguments": {"diagnostic": "git_status"}, "reason": "Read-only Git status."}),
-        (("ollama list", "show installed models", "list ollama models"),
+        (("ollama list", "show installed models", "show installed ollama models", "list ollama models"),
          {"tool": "terminal_diagnostic", "arguments": {"diagnostic": "ollama_models"}, "reason": "Read-only list of local Ollama models."}),
         (("list files", "show files", "list workspace", "show workspace"),
          {"tool": "list_workspace", "arguments": {"path": "."}, "reason": "List the configured JARVIS workspace."}),
