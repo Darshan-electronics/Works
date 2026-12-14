@@ -47,6 +47,12 @@ class WebResearchTests(unittest.TestCase):
         self.assertEqual(result[0]["title"], "found")
         self.assertEqual(mocked.await_count, 2)
 
+    def test_ddgs_fallback_is_used_when_no_searxng_endpoint_exists(self):
+        expected = [{"title": "DDGS", "url": "https://example.com", "content": "snippet"}]
+        with patch("app.services.web_research._ddgs_search_sync", return_value=expected):
+            result = asyncio.run(search_with_fallback("test", []))
+        self.assertEqual(result, expected)
+
 
 if __name__ == "__main__":
     unittest.main()
