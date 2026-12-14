@@ -284,7 +284,7 @@ async function agentCommand(){
       body:JSON.stringify({request})
     });
     if(plan.status==="approval_required"){
-      $("chatout").textContent="ACTION REQUIRES YOUR APPROVAL\n\n"+plan.message+"\nReason: "+plan.reason+"\nRisk: "+plan.risk;
+      $("chatout").textContent="ACTION REQUIRES YOUR APPROVAL\n\n"+plan.message+"\nReason: "+plan.reason+"\nRisk: "+plan.risk+"\n\nPreview:\n"+(plan.preview||"No additional details.");
       const approve=document.createElement("button");
       approve.className="btn";
       approve.textContent="APPROVE AND EXECUTE";
