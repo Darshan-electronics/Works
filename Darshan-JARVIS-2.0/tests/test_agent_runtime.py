@@ -67,6 +67,29 @@ class AgentRuntimeTests(unittest.TestCase):
         value = agent._parse_json_object('{"tool":"system_status","arguments":{},"reason":"status"}')
         self.assertEqual(value["tool"], "system_status")
 
+    def test_common_read_only_command_routes_without_model(self):
+        plan = agent._quick_plan("please show installed ollama models")
+        self.assertEqual(plan["tool"], "terminal_diagnostic")
+        self.assertEqual(plan["arguments"]["diagnostic"], "ollama_models")
+
+    def test_test_execution_requires_approval_and_shows_preview(self):
+        import asyncio
+        result = asyncio.run(agent.handle_request("run tests"))
+        self.assertEqual(result["status"], "approval_required")
+        self.assertIn("python -m unittest", result["preview"])
+        cancelled = agent.execute_approved_plan(result["plan_id"], False)
+        self.assertEqual(cancelled["status"], "cancelled")
+
+    def test_list_workspace_is_low_risk_and_executes(self):
+        import asyncio
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "sample.txt").write_text("sample", encoding="utf-8")
+            with patch.object(agent, "WORKSPACE", root):
+                result = asyncio.run(agent.handle_request("list files"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["result"]["items"][0]["name"], "sample.txt")
+
 
 if __name__ == "__main__":
     unittest.main()
