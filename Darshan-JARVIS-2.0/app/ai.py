@@ -83,6 +83,10 @@ async def _ollama_chat(messages: list[dict[str, str]], temperature: float) -> st
                     json={
                         "model": model,
                         "messages": messages,
+                        # Qwen3.5 is a thinking-capable model. Disable its separate
+                        # reasoning channel so the user-facing answer is returned
+                        # in message.content, which this assistant consumes.
+                        "think": False,
                         "stream": False,
                         "keep_alive": "0",
                         "options": {
