@@ -188,19 +188,18 @@ async def phone_media(websocket: WebSocket):
     from .services.phone_gateway import verify_twilio_signature
 
     base_url = __import__("os").getenv("JARVIS_PUBLIC_BASE_URL", "").rstrip("/")
+    if base_url.startswith("https://"):
+        base_url = "wss://" + base_url[len("https://"):]
     signed_url = base_url + websocket.url.path
-    if websocket.url.query:
-        signed_url += "?" + websocket.url.query
     signature = websocket.headers.get("X-Twilio-Signature", "")
-    if not base_url or not verify_twilio_signature(signed_url, {}, signature):
+    if not base_url.startswith("wss://") or not verify_twilio_signature(signed_url, {}, signature):
         await websocket.close(code=1008, reason="Invalid Twilio stream signature")
         return
 
     await websocket.accept()
     from .services.realtime_phone import run_call_bridge
     try:
-        opening = websocket.query_params.get("opening", "")
-        await run_call_bridge(websocket, answer, opening_message=opening)
+        await run_call_bridge(websocket, answer)
     except Exception as exc:
         audit("phone_media", "HIGH", "error", str(exc)[:300])
         try:
