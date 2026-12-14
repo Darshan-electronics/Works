@@ -6,6 +6,10 @@ cd "$ROOT"
 mkdir -p "$ROOT/logs"
 
 echo "=== DARSHAN JARVIS 2.0 — Rocky Linux installer ==="
+if [[ $EUID -eq 0 ]]; then
+  echo "Run this installer as your signed-in desktop user, without sudo. It will request sudo only for system package operations." >&2
+  exit 1
+fi
 if ! command -v dnf >/dev/null 2>&1; then
   echo "This installer requires a DNF-based system such as Rocky Linux 10." >&2
   exit 1
