@@ -184,6 +184,9 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             return {"ok": False, "error": "Requested workspace path is not a directory."}
         items = []
         for child in sorted(target.iterdir(), key=lambda p: p.name.lower())[:150]:
+            if child.is_symlink():
+                items.append({"name": child.name, "type": "symlink", "size_bytes": None})
+                continue
             items.append({
                 "name": child.name,
                 "type": "directory" if child.is_dir() else "file",
