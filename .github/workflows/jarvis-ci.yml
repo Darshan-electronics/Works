@@ -46,6 +46,15 @@ jobs:
           node --check /tmp/jarvis-dashboard.js
       - name: Check installer and launcher shell syntax
         run: for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Verify desktop sign-in startup configuration
+        run: |
+          grep -Fq 'X-GNOME-Autostart-enabled=true' scripts/enable_desktop_autostart.sh
+          grep -Fq 'Sir, any help?' desktop/main.js
+          grep -Fq 'systemctl --user start jarvis.service' scripts/start_desktop.sh
+          if grep -Eq 'sudo|run_privileged' scripts/start_desktop.sh; then
+            echo "Desktop launcher must not request sudo at login."
+            exit 1
+          fi
 
   android-build:
     runs-on: ubuntu-latest
