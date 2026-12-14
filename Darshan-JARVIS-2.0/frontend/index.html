@@ -165,7 +165,7 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 </section>
 
 <section id="command" class="section"><div class="cards">
-<div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Design a VLSI accelerator... Create a PCB... Explain a quantum architecture..."></textarea><div class="row"><button class="btn" onclick="agentCommand()">PLAN / EXECUTE</button><button class="btn" onclick="chat()">ASK JARVIS</button><button class="btn" id="listenBtn" onclick="toggleListening()">🎤 START LISTENING</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre><div id="agentApproval" class="mini" aria-live="polite"></div></div>
+<div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Design a VLSI accelerator... Create a PCB... Explain a quantum architecture..."></textarea><div class="row"><button class="btn" onclick="agentCommand()">PLAN / EXECUTE</button><button class="btn" onclick="chat()">ASK JARVIS</button><button class="btn" onclick="show('voiceMode',document.querySelector('.nav-link'))">🎙 OPEN VOICE MODE</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre><div id="agentApproval" class="mini" aria-live="polite"></div></div>
 <div class="card c4"><div class="muted">System Telemetry</div><p>AI: <b id="ai">—</b></p><p>Web Research: <b id="web">—</b></p><p>Quantum: <b id="qstate">—</b></p><p>Paper Equity: <b id="equity0">—</b></p></div>
 </div></section>
 
@@ -341,6 +341,33 @@ function stopSpeaking(){
     currentAudio=null;
   }
   $("voiceOrbit")?.classList.remove("speaking");
+}
+async function speak(text){
+  if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
+  stopSpeaking();
+  try{
+    setVoiceState("speaking","JARVIS IS SPEAKING","Listen to JARVIS's spoken reply.");
+    const response=await fetch("/voice/speak",{
+      method:"POST",headers:headers(),body:JSON.stringify({text:String(text).slice(0,4000)})
+    });
+    if(!response.ok){
+      const detail=await response.json().catch(()=>({detail:"Speech output failed"}));
+      throw Error(detail.detail||("Speech output HTTP "+response.status));
+    }
+    const blob=await response.blob();
+    const url=URL.createObjectURL(blob);
+    const player=new Audio(url);
+    currentAudio=player;
+    player.onended=()=>{
+      URL.revokeObjectURL(url);
+      if(currentAudio===player) currentAudio=null;
+      setVoiceState("idle","VOICE SYSTEM READY","Tap the microphone to speak again.");
+    };
+    await player.play();
+  }catch(error){
+    setVoiceState("idle","COULD NOT PLAY JARVIS VOICE",error.message);
+    console.error("JARVIS voice output:",error);
+  }
 }
 async function speak(text){
   if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
@@ -549,12 +576,11 @@ async function chat(){
   }catch(e){$("chatout").textContent=e.message}
 }
 
-async function agentCommand(){
-  const request=$("msg").value.trim();
-  const approval=$("agentApproval");
+async function submitAgentRequest(request,outId,approvalId,autoSpeak=false){
+  const output=$(outId);
+  const approval=$(approvalId);
   approval.replaceChildren();
-  if(!request){$("chatout").textContent="Enter a command or question first.";return;}
-  $("chatout").textContent="JARVIS IS PLANNING...";
+  output.textContent="JARVIS IS PLANNING...";
   try{
     const plan=await api("/agent/command",{
       method:"POST",
@@ -562,24 +588,24 @@ async function agentCommand(){
       body:JSON.stringify({request})
     });
     if(plan.status==="approval_required"){
-      $("chatout").textContent="ACTION REQUIRES YOUR APPROVAL\n\n"+plan.message+"\nReason: "+plan.reason+"\nRisk: "+plan.risk+"\n\nPreview:\n"+(plan.preview||"No additional details.");
+      output.textContent="ACTION REQUIRES YOUR APPROVAL\n\n"+plan.message+"\nReason: "+plan.reason+"\nRisk: "+plan.risk+"\n\nPreview:\n"+(plan.preview||"No additional details.");
       const approve=document.createElement("button");
       approve.className="btn";
       approve.textContent="APPROVE AND EXECUTE";
       approve.onclick=async()=>{
         approve.disabled=true;
-        $("chatout").textContent="EXECUTING APPROVED ACTION...";
+        output.textContent="EXECUTING APPROVED ACTION...";
         try{
           const result=await api("/agent/execute",{
             method:"POST",
             headers:headers(),
             body:JSON.stringify({plan_id:plan.plan_id,confirmed:true})
           });
-          $("chatout").textContent=result.message||JSON.stringify(result,null,2);
-          speak(result.message||"Action completed.");
+          output.textContent=result.message||JSON.stringify(result,null,2);
+          if(autoSpeak) await speak(result.message||"Action completed.");
           approval.replaceChildren();
         }catch(error){
-          $("chatout").textContent="EXECUTION FAILED: "+error.message;
+          output.textContent="EXECUTION FAILED: "+error.message;
           approve.disabled=false;
         }
       };
@@ -595,17 +621,25 @@ async function agentCommand(){
             body:JSON.stringify({plan_id:plan.plan_id,confirmed:false})
           });
         }catch(_){}
-        $("chatout").textContent="Action cancelled. Nothing was executed.";
+        output.textContent="Action cancelled. Nothing was executed.";
         approval.replaceChildren();
       };
       approval.append(approve,cancel);
+      if(autoSpeak) await speak("I have prepared an action. Please review and approve it on screen.");
       return;
     }
-    $("chatout").textContent=plan.message||JSON.stringify(plan,null,2);
-    speak(plan.message||"Completed.");
+    output.textContent=plan.message||JSON.stringify(plan,null,2);
+    if(autoSpeak) await speak(plan.message||"Completed.");
   }catch(error){
-    $("chatout").textContent="JARVIS ERROR: "+error.message;
+    output.textContent="JARVIS ERROR: "+error.message;
+    if(autoSpeak) setVoiceState("idle","REQUEST FAILED",error.message);
   }
+}
+
+async function agentCommand(){
+  const request=$("msg").value.trim();
+  if(!request){$("chatout").textContent="Enter a command or question first.";return;}
+  await submitAgentRequest(request,"chatout","agentApproval",false);
 }
 async function chatText(a,b){$(b).textContent="PROCESSING...";try{$(b).textContent=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$(a).value})})).answer}catch(e){$(b).textContent=e.message}}
 async function learn(){$("learnout").textContent="RESEARCHING...";try{$("learnout").textContent=JSON.stringify(await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic:$("topic").value,save:true})}),null,2)}catch(e){$("learnout").textContent=e.message}}
