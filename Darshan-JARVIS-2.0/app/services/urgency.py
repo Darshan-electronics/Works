@@ -55,8 +55,8 @@ def decide(
     if normalized not in LEVELS:
         normalized = "MEDIUM"
 
-    # Emergency events may call immediately. Critical events call only once
-    # and then respect the cooldown. High events never call automatically.
+    # Critical and emergency events may request escalation, but calls are
+    # never placed unless the caller passes allow_call=True after confirmation.
     cooldown = 30 * 60 if normalized == "CRITICAL" else 5 * 60
     now = time.time()
 
