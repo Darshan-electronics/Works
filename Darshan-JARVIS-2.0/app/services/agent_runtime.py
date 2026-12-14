@@ -439,8 +439,7 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         elif tool == "open_application":
             preview = f"Application: {arguments['application']}"
         elif tool == "create_workspace_file":
-            snippet = arguments["content"][:500]
-            preview = f"New workspace file: {arguments['path']}\\nContent preview:\\n{snippet}"
+            preview = f"New workspace file: {arguments['path']}\\nFull content to be written:\\n{arguments['content']}"
         else:
             preview = definition["description"]
         return {
