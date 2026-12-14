@@ -200,7 +200,7 @@ async function health(){
     return;
   }
   try{
-    const q=await api("/quantum/status");
+    const q=await api("/quantum/status",{headers:headers()});
     $("qstate").textContent=q.backends?.qiskit?"READY":"CHECK";
   }catch(e){$("qstate").textContent="ERROR"}
   tradingStatus();
@@ -225,14 +225,14 @@ async function learn(){$("learnout").textContent="RESEARCHING...";try{$("learnou
 async function createProject(){$("projectout").textContent="GENERATING ARTIFACTS...";try{$("projectout").textContent=JSON.stringify(await api("/artifacts/project",{method:"POST",headers:headers(),body:JSON.stringify({request:$("project").value})}),null,2)}catch(e){$("projectout").textContent=e.message}}
 async function validateProject(){$("validateout").textContent="VALIDATING...";try{$("validateout").textContent=JSON.stringify(await api("/artifacts/validate",{method:"POST",headers:headers(),body:JSON.stringify({request:$("folder").value})}),null,2)}catch(e){$("validateout").textContent=e.message}}
 async function qAnalyze(){$("qout").textContent="ANALYZING...";try{$("qout").textContent=JSON.stringify(await api("/quantum/analyze",{method:"POST",headers:headers(),body:JSON.stringify({request:$("qrequest").value})}),null,2)}catch(e){$("qout").textContent=e.message}}
-async function bell(){$("bellout").textContent="SIMULATING...";try{$("bellout").textContent=JSON.stringify(await api("/quantum/bell",{method:"POST"}),null,2)}catch(e){$("bellout").textContent=e.message}}
-async function tradingStatus(){try{let d=await api("/trading/status");const a=d.account||{},r=d.risk||{},p=d.positions||[];$("equity").textContent="$"+Number(a.equity||0).toFixed(2);$("equity0").textContent="$"+Number(a.equity||0).toFixed(2);$("positions").textContent=p.length;$("risk").textContent=Number(r.max_daily_loss_pct||0)+"%";$("tradeout").textContent=JSON.stringify(d,null,2)}catch(e){$("tradeout").textContent=e.message}}
+async function bell(){$("bellout").textContent="SIMULATING...";try{$("bellout").textContent=JSON.stringify(await api("/quantum/bell",{method:"POST",headers:headers()}),null,2)}catch(e){$("bellout").textContent=e.message}}
+async function tradingStatus(){try{let d=await api("/trading/status",{headers:headers()});const a=d.account||{},r=d.risk||{},p=d.positions||[];$("equity").textContent="$"+Number(a.equity||0).toFixed(2);$("equity0").textContent="$"+Number(a.equity||0).toFixed(2);$("positions").textContent=p.length;$("risk").textContent=Number(r.max_daily_loss_pct||0)+"%";$("tradeout").textContent=JSON.stringify(d,null,2)}catch(e){$("tradeout").textContent=e.message}}
 function show(id,b){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id).classList.add("active");document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));b.classList.add("active")}
 
 async function refreshProposals(){
   const box=$("proposals"); box.innerHTML="Checking...";
   try{
-    const d=await api("/code/pending");
+    const d=await api("/code/pending",{headers:headers()});
     if(!d.proposals.length){box.innerHTML='<p class="mini">No pending code changes.</p>';return;}
     box.innerHTML=d.proposals.map(p=>
       '<div class="panel" style="margin-top:10px"><b>'+escapeHtml(p.path)+'</b><p class="mini">'+escapeHtml(p.reason||"No reason supplied")+'</p><p class="mini">Proposal: '+p.id+'</p><div class="row"><button class="btn" onclick="decideCode(\''+p.id+'\',true)">APPROVE THIS CHANGE</button><button class="btn" onclick="decideCode(\''+p.id+'\',false)">REJECT</button></div></div>'
