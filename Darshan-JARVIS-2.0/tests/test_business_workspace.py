@@ -55,6 +55,13 @@ class BusinessWorkspaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Priority"):
             business.create_task(title="Bad priority", priority="urgent")
 
+    def test_task_rejects_invalid_dates_and_lead_updates(self):
+        with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+            business.create_task(title="Bad date", due_date="not-a-date")
+        task = business.create_task(title="Follow up")
+        with self.assertRaisesRegex(KeyError, "Lead not found"):
+            business.update_task(task["id"], {"lead_id": 9999})
+
     def test_notes_and_summary_are_local(self):
         business.create_note("Pricing", "Draft price list", "sales")
         notes = business.list_notes("price")
