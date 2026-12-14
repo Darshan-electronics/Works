@@ -134,9 +134,12 @@ The local dashboard provides a starter CRM and follow-up tracker:
 - tasks linked to leads, due dates and priorities
 - meeting/research notes
 - overview counts for open and overdue tasks
+- a Business Desk question box that answers from the stored records
 
-Records stay in the local SQLite database. This foundation does not send email,
-messages, invoices, payments or social posts.
+Records stay in the local SQLite database. Business-record prompts use Ollama
+by default; cloud models are blocked from receiving CRM data unless
+`BUSINESS_DATA_TO_CLOUD=true` is explicitly enabled in `.env`. This foundation
+does not send email, messages, invoices, payments or social posts.
 
 ### Android / voice / alerts
 The repository contains an Android companion foundation, optional voice and phone-alert infrastructure, and secure webhook handling. Phone calls require an external telephony provider and usually incur charges; local Ollama alone cannot place PSTN calls.
