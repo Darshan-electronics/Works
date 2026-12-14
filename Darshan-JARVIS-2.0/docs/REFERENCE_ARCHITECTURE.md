@@ -97,6 +97,8 @@ stop that cancels tasks and child processes.
 - [x] Require explicit approval before critical/emergency alert phone escalation.
 - [x] Validate Twilio HTTP webhook signatures and the Media Stream handshake.
 - [x] Send Media Stream custom parameters using TwiML `<Parameter>` entries.
+- [x] Add keyless DDGS web research fallback after SearXNG.
+- [x] Add Rocky Linux 10 installer, user service and GNOME autostart.
 - [x] Add Python unit tests and a GitHub Actions workflow.
 - [ ] Finish Android CI build and test on a physical Android device.
 - [ ] Add real end-to-end tests against an Ollama instance.
