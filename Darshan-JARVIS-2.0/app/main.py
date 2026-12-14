@@ -46,6 +46,13 @@ mobile_clients: set[WebSocket] = set()
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
 
+class AgentCommandRequest(BaseModel):
+    request: str = Field(min_length=1, max_length=4000)
+
+class AgentExecuteRequest(BaseModel):
+    plan_id: str = Field(min_length=12, max_length=128)
+    confirmed: bool = False
+
 class LearnRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=500)
     save: bool = True
@@ -189,6 +196,45 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
     result = await answer(req.message, context)
     audit("chat", "LOW", "ok", req.message[:300])
     return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
+
+@app.post("/agent/command")
+async def agent_command(req: AgentCommandRequest, authorization: str | None = Header(default=None)):
+    """Route a natural-language request to a registered, permission-checked local tool."""
+    auth(authorization)
+    from .services.agent_runtime import handle_request
+
+    try:
+        result = await handle_request(req.request)
+        audit("agent_plan", "LOW", "ok", str(result.get("tool", "unsupported"))[:120])
+        return result
+    except ValueError as exc:
+        audit("agent_plan", "LOW", "rejected", str(exc)[:300])
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        audit("agent_plan", "MEDIUM", "error", f"{type(exc).__name__}: {str(exc)[:250]}")
+        raise HTTPException(
+            502,
+            f"JARVIS could not plan this request ({type(exc).__name__}). Check the local AI service.",
+        ) from exc
+
+
+@app.post("/agent/execute")
+def agent_execute(req: AgentExecuteRequest, authorization: str | None = Header(default=None)):
+    """Execute a stored one-time plan only after the user confirms it."""
+    auth(authorization)
+    from .services.agent_runtime import execute_approved_plan
+
+    try:
+        result = execute_approved_plan(req.plan_id, req.confirmed)
+        audit("agent_execute", "MEDIUM", result.get("status", "unknown"), str(result.get("tool", ""))[:120])
+        return result
+    except ValueError as exc:
+        audit("agent_execute", "MEDIUM", "rejected", str(exc)[:300])
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        audit("agent_execute", "HIGH", "error", f"{type(exc).__name__}: {str(exc)[:250]}")
+        raise HTTPException(500, "The approved action failed. Check the JARVIS service logs.") from exc
+
 
 @app.post("/learn")
 async def learn(req: LearnRequest, authorization: str | None = Header(default=None)):
