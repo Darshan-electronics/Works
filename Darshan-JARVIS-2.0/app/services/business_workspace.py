@@ -350,9 +350,9 @@ def context_for_question(query: str, limit: int = 10) -> dict[str, Any]:
     return {
         "overview": overview(),
         "matching_leads": compact(matching_leads, ("notes",)),
-        "recent_leads": compact(list_leads(limit=5), ("notes",)) if not matching_leads else [],
+        "recent_leads": compact(list_leads(limit=limit), ("notes",)) if not matching_leads else [],
         "open_tasks": compact(list_tasks("open", limit=limit), ("description",)),
         "in_progress_tasks": compact(list_tasks("in_progress", limit=limit), ("description",)),
         "matching_notes": compact(matching_notes, ("content",)),
-        "recent_notes": compact(list_notes(limit=5), ("content",)) if not matching_notes else [],
+        "recent_notes": compact(list_notes(limit=limit), ("content",)) if not matching_notes else [],
     }
