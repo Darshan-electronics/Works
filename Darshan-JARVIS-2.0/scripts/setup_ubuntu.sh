@@ -59,7 +59,7 @@ else:
     print("Kept existing JARVIS access token.")
 PY
 
-ollama pull qwen3.5:9b
+ollama pull qwen3.5:2b
 ollama pull embeddinggemma || true
 
 # Only advertise web research when a local SearXNG endpoint is reachable.
