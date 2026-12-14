@@ -62,7 +62,6 @@ import shutil
 from vosk import Model
 from pathlib import Path
 
-root = Path(__file__).resolve().parent
 model = Path("models/vosk-model-small-en-in-0.4")
 assert model.is_dir(), f"Missing speech model: {model}"
 assert shutil.which("espeak-ng") or shutil.which("espeak"), "eSpeak NG is missing"
