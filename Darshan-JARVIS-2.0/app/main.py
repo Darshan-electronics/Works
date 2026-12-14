@@ -2,7 +2,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from .config import get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
 from .ai import answer, learn_from_research
@@ -21,13 +21,6 @@ from .services.quantum_engine import available_backends, bell_state, analyze_alg
 
 app = FastAPI(title="Darshan JARVIS 2.0")
 mobile_clients: set[WebSocket] = set()
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Authorization", "Content-Type"],
-)
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
@@ -42,6 +35,32 @@ def auth(authorization: str | None):
         raise HTTPException(503, "JARVIS_ACCESS_TOKEN is not configured")
     if authorization != f"Bearer {token}":
         raise HTTPException(401, "Invalid JARVIS token")
+
+# Default-deny API access. Only the local dashboard bootstrap, health checks,
+# research availability, and signature-validated Twilio webhooks are public.
+_PUBLIC_HTTP = {
+    ("/", "GET"),
+    ("/health", "GET"),
+    ("/ui/session", "GET"),
+    ("/research/status", "GET"),
+    ("/phone/twiml/start", "POST"),
+    ("/phone/twiml/turn", "POST"),
+    ("/phone/status", "POST"),
+}
+
+
+@app.middleware("http")
+async def require_api_token(request: Request, call_next):
+    if (request.url.path, request.method) not in _PUBLIC_HTTP:
+        token = get_access_token()
+        if not token:
+            return JSONResponse(
+                {"detail": "JARVIS_ACCESS_TOKEN is not configured"},
+                status_code=503,
+            )
+        if request.headers.get("authorization") != f"Bearer {token}":
+            return JSONResponse({"detail": "Invalid JARVIS token"}, status_code=401)
+    return await call_next(request)
 
 async def _twilio_form_params(request: Request) -> dict[str, str]:
     """Parse Twilio's application/x-www-form-urlencoded webhook body."""
@@ -112,8 +131,15 @@ def ui_session(request: Request):
     """Issue the local API token to the dashboard only when JARVIS is bound to localhost."""
     host = request.client.host if request.client else ""
     normalized_host = host.removeprefix("::ffff:")
-    if normalized_host not in {"127.0.0.1", "::1", "localhost"}:
-        raise HTTPException(403, "Dashboard session bootstrap is local-only")
+    allowed_hosts = {"127.0.0.1:8787", "localhost:8787"}
+    allowed_origins = {"http://127.0.0.1:8787", "http://localhost:8787"}
+    origin = request.headers.get("origin", "").rstrip("/")
+    if (
+        normalized_host not in {"127.0.0.1", "::1", "localhost"}
+        or request.headers.get("host", "").lower() not in allowed_hosts
+        or origin not in allowed_origins
+    ):
+        raise HTTPException(403, "Dashboard session bootstrap requires the local JARVIS origin")
     token = get_access_token()
     if not token:
         raise HTTPException(503, "JARVIS_ACCESS_TOKEN is not configured")
