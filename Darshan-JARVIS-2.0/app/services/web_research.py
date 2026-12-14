@@ -50,6 +50,15 @@ async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
     return normalize_results(payload)
 
 
+async def search_with_fallback(query: str, searxng_urls: list[str]) -> list[dict[str, str]]:
+    """Try configured search endpoints in order and use the first with results."""
+    for url in searxng_urls:
+        results = await search_web(query, url)
+        if results:
+            return results
+    return []
+
+
 async def fetch_page(url: str) -> str:
     """Fetch a page only when its URL is an absolute HTTP(S) URL."""
     parsed = urlparse(url)
