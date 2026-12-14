@@ -1,16 +1,33 @@
 # DARSHAN JARVIS 2.0
 
-Local-first personal engineering AI for **Ubuntu**, with a holographic JARVIS command-center dashboard.
+Local-first personal engineering AI for **Rocky Linux 10 and Ubuntu**, with a holographic JARVIS command-center dashboard.
 
-## One-command installation
+## Installation
 
-On Ubuntu:
+### Rocky Linux 10
+
+Clone the repository, enter the JARVIS project folder, and run the Rocky installer:
+
+```bash
+git clone https://github.com/Darshan-electronics/Works.git
+cd Works/Darshan-JARVIS-2.0
+bash scripts/install_rocky.sh
+```
+
+The installer prepares Ollama, Python dependencies, a local access token, a user
+systemd service, and a GNOME autostart entry. It also runs the Python checks. The
+desktop window opens when you sign in to GNOME.
+
+### Ubuntu
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Darshan-electronics/Works/main/Darshan-JARVIS-2.0/scripts/bootstrap_ubuntu.sh | bash
 ```
 
 The bootstrap clones/updates the repository and runs the Ubuntu setup.
+
+Both installers use Ollama with Qwen 3.5 2B by default. Keep the API bound to
+localhost; configure remote access separately with a private overlay network.
 
 The setup installs the core stack: Python/venv, FastAPI/Uvicorn, Ollama, Qwen 3.5 2B (lightweight default), embeddinggemma, Qiskit + Aer, KiCad/kicad-cli when available, Verilator, Icarus Verilog, Yosys, document-generation libraries, SQLite memory/knowledge, the engineering factory, quantum engine, paper-trading engine, and the dashboard.
 
@@ -46,7 +63,7 @@ When opened locally, the dashboard obtains a session token automatically from `/
 - Local embeddings
 - SQLite-backed knowledge and memory
 - Source-backed learning
-- Web research when SearXNG is configured
+- Keyless DDGS metasearch fallback; SearXNG can be added as a preferred local search source
 
 #### Model provider switching
 
@@ -111,7 +128,7 @@ Paper trading only by default:
 It does not promise profits and does not place real-money orders.
 
 ### Android / voice / alerts
-The repository also contains the Android companion foundation and optional voice, phone-alert and event infrastructure. These are additional setup stages after the local core is working.
+The repository contains an Android companion foundation, optional voice and phone-alert infrastructure, and secure webhook handling. Phone calls require an external telephony provider and usually incur charges; local Ollama alone cannot place PSTN calls.
 
 ## Start manually
 
@@ -153,3 +170,7 @@ bash scripts/start_desktop.sh
 ```
 
 The Electron shell opens the holographic JARVIS interface as its own application window rather than a normal browser tab.
+
+## Reference architecture
+
+See [docs/REFERENCE_ARCHITECTURE.md](docs/REFERENCE_ARCHITECTURE.md) for how OpenUltron, OpenDex and Aura informed the JARVIS design, the risk policy, and the staged roadmap.
