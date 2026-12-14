@@ -386,13 +386,44 @@ def _save_pending(tool: str, arguments: dict[str, Any], reason: str) -> str:
         return plan_id
 
 
+def _quick_plan(user_request: str) -> dict[str, Any] | None:
+    """Deterministic routing for common, explicitly named safe actions."""
+    text = user_request.strip().lower()
+    direct = [
+        (("run tests", "run the tests", "test this project", "execute tests"),
+         {"tool": "run_project_tests", "arguments": {}, "reason": "You explicitly requested the JARVIS test suite."}),
+        (("git status", "check git changes", "show git changes"),
+         {"tool": "terminal_diagnostic", "arguments": {"diagnostic": "git_status"}, "reason": "Read-only Git status."}),
+        (("ollama list", "show installed models", "list ollama models"),
+         {"tool": "terminal_diagnostic", "arguments": {"diagnostic": "ollama_models"}, "reason": "Read-only list of local Ollama models."}),
+        (("list files", "show files", "list workspace", "show workspace"),
+         {"tool": "list_workspace", "arguments": {"path": "."}, "reason": "List the configured JARVIS workspace."}),
+        (("check ram", "check memory", "system status", "system information", "check my system"),
+         {"tool": "system_status", "arguments": {}, "reason": "Read-only local system status."}),
+        (("open terminal",),
+         {"tool": "open_application", "arguments": {"application": "terminal"}, "reason": "Open the GNOME terminal application."}),
+        (("open files", "open file manager"),
+         {"tool": "open_application", "arguments": {"application": "files"}, "reason": "Open the GNOME file manager."}),
+        (("open browser", "launch browser"),
+         {"tool": "open_application", "arguments": {"application": "browser"}, "reason": "Open the configured browser."}),
+        (("open vscode", "open vs code", "open code editor"),
+         {"tool": "open_application", "arguments": {"application": "code_editor"}, "reason": "Open Visual Studio Code."}),
+        (("open kicad", "launch kicad"),
+         {"tool": "open_application", "arguments": {"application": "kicad"}, "reason": "Open KiCad."}),
+    ]
+    for phrases, plan in direct:
+        if any(phrase in text for phrase in phrases):
+            return plan
+    return None
+
+
 async def handle_request(user_request: str) -> dict[str, Any]:
     if not isinstance(user_request, str) or not user_request.strip():
         raise ValueError("Enter a command or question.")
     if len(user_request) > 4000:
         raise ValueError("Request exceeds the 4,000-character limit.")
 
-    plan = await _model_plan(user_request.strip())
+    plan = _quick_plan(user_request.strip()) or await _model_plan(user_request.strip())
     tool, arguments, reason = _validate_plan(plan)
 
     if tool == "ask_ai":
