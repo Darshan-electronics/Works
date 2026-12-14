@@ -58,7 +58,7 @@ mkdir -p "$APP_DIR" "$AUTOSTART_DIR" "$BIN_DIR"
 AUTOSTART_LAUNCHER="$BIN_DIR/darshan-jarvis-autostart"
 cat > "$AUTOSTART_LAUNCHER" <<EOF
 #!/usr/bin/env bash
-exec "$ROOT/scripts/start_desktop.sh"
+exec bash "$ROOT/scripts/start_desktop.sh"
 EOF
 chmod 755 "$AUTOSTART_LAUNCHER"
 
