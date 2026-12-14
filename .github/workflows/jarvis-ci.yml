@@ -1,0 +1,30 @@
+name: JARVIS CI
+
+on:
+  push:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  pull_request:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Darshan-JARVIS-2.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal test dependencies
+        run: python -m pip install --upgrade pip httpx
+      - name: Compile application and tests
+        run: python -m compileall -q app tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
