@@ -1,7 +1,6 @@
 from pathlib import Path
 from urllib.parse import parse_qsl
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from .config import get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
