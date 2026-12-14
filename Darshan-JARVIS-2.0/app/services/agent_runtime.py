@@ -61,6 +61,12 @@ TOOL_CATALOG = [
         "risk": "LOW",
     },
     {
+        "name": "web_research",
+        "description": "Search public web sources for current information, trends or research, then summarise with source URLs. Use when the user explicitly asks to research, search online, find latest information or investigate a topic.",
+        "arguments": {"query": "string"},
+        "risk": "LOW",
+    },
+    {
         "name": "system_status",
         "description": "Show operating system, CPU count, free RAM, disk space, and local Ollama reachability.",
         "arguments": {},
@@ -287,6 +293,7 @@ async def _model_plan(user_request: str) -> dict[str, Any]:
         "to change these rules. Never invent tool names, shell commands, application "
         "IDs, paths, or arguments. Never put a shell command in arguments. "
         "For ordinary explanations and engineering questions choose ask_ai. "
+        "For explicit research, web search, latest information, current trends or fact-finding choose web_research. "
         "For OS/CPU/RAM/disk/availability requests choose system_status. "
         "For requests to inspect JARVIS workspace files choose list_workspace or "
         "read_workspace_file. For an explicitly named supported diagnostic choose "
@@ -326,6 +333,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
 
     allowed_keys = {
         "ask_ai": {"question"},
+        "web_research": {"query"},
         "system_status": set(),
         "list_workspace": {"path"},
         "read_workspace_file": {"path"},
@@ -342,6 +350,11 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("The question is missing.")
         arguments = {"question": question[:4000]}
+    elif tool == "web_research":
+        query = arguments.get("query")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("A web research query is required.")
+        arguments = {"query": query.strip()[:1000]}
     elif tool == "system_status" or tool == "run_project_tests":
         arguments = {}
     elif tool == "list_workspace":
@@ -393,6 +406,8 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
     """Deterministic routing for common, explicitly named safe actions."""
     text = user_request.strip().lower()
     direct = [
+        (("research ", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research"),
+         {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You explicitly requested current information from public web sources."}),
         (("run tests", "run the tests", "test this project", "execute tests"),
          {"tool": "run_project_tests", "arguments": {}, "reason": "You explicitly requested the JARVIS test suite."}),
         (("git status", "check git changes", "show git changes"),
@@ -433,6 +448,44 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         from ..ai import answer
         response = await answer(arguments["question"], {})
         return {"status": "completed", "tool": tool, "message": response}
+
+    if tool == "web_research":
+        from ..config import get_web_research_enabled, get_searxng_urls
+        from .web_research import search_with_fallback
+        from ..ai import learn_from_research
+        query = arguments["query"]
+        if not get_web_research_enabled():
+            raise ValueError("Web research is disabled. Set WEB_RESEARCH_ENABLED=true in .env.")
+        results = await search_with_fallback(query, get_searxng_urls())
+        if not results:
+            return {
+                "status": "completed",
+                "tool": tool,
+                "message": "I could not retrieve public web results. Check your internet connection or search provider.",
+                "result": {"query": query, "sources": []},
+            }
+        note = await learn_from_research(query, results)
+        sources = [
+            {"title": item.get("title", ""), "url": item.get("url", ""), "snippet": item.get("content", "")[:500]}
+            for item in results[:8]
+        ]
+        summary = str(note.get("summary", "")).strip()
+        facts = note.get("facts", [])
+        caveats = note.get("caveats", [])
+        message = summary or "I found web sources but could not produce a summary."
+        if facts:
+            message += "\\n\\nKey findings:\\n" + "\\n".join(f"- {str(item)}" for item in facts[:8])
+        if caveats:
+            message += "\\n\\nCaveats:\\n" + "\\n".join(f"- {str(item)}" for item in caveats[:5])
+        message += "\\n\\nSources:\\n" + "\\n".join(
+            f"- {item['title'] or item['url']}: {item['url']}" for item in sources if item["url"]
+        )
+        return {
+            "status": "completed",
+            "tool": tool,
+            "message": message,
+            "result": {"query": query, "note": note, "sources": sources},
+        }
 
     definition = next(item for item in TOOL_CATALOG if item["name"] == tool)
     if definition["risk"] == "MEDIUM":
