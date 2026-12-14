@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+mkdir -p "$ROOT/logs"
 
 echo "=== DARSHAN JARVIS 2.0 — Rocky Linux installer ==="
 if ! command -v dnf >/dev/null 2>&1; then
