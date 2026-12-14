@@ -11,6 +11,7 @@ The local model is a planner, not a shell. It can select a registered tool and p
 
 | Tool | What it does | Approval |
 |---|---|---|
+| `web_research` | Search public web sources using configured SearXNG and keyless DDGS fallback; return a model summary and source URLs | Automatic, read-only |
 | `system_status` | OS, architecture, CPU count, available RAM, free disk and local Ollama reachability | Automatic, read-only |
 | `list_workspace` | List files inside the configured JARVIS workspace | Automatic, read-only |
 | `read_workspace_file` | Read UTF-8 text files inside that workspace (64 KiB maximum) | Automatic, read-only |
@@ -28,9 +29,11 @@ The local model is a planner, not a shell. It can select a registered tool and p
 - `Show installed Ollama models`
 - `Check Git status`
 - `Open the terminal`
+- `Research latest semiconductor packaging trends`
+- `Search the web for recent open-source EDA releases`
 - `Run tests`
 
-The first set of diagnostics is deterministic and does not require the model to invent a command. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
+The common diagnostic routes are deterministic and do not require the model to invent a command. Explicit public-web research requests use the configured SearXNG endpoints and then the keyless DDGS search fallback; returned notes include source URLs and caveats. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
 
 ## Approval flow
 
