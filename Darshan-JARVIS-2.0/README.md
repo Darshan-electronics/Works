@@ -127,6 +127,17 @@ Paper trading only by default:
 
 It does not promise profits and does not place real-money orders.
 
+### Business workspace
+The local dashboard provides a starter CRM and follow-up tracker:
+
+- lead/contact records with stages, sources and notes
+- tasks linked to leads, due dates and priorities
+- meeting/research notes
+- overview counts for open and overdue tasks
+
+Records stay in the local SQLite database. This foundation does not send email,
+messages, invoices, payments or social posts.
+
 ### Android / voice / alerts
 The repository contains an Android companion foundation, optional voice and phone-alert infrastructure, and secure webhook handling. Phone calls require an external telephony provider and usually incur charges; local Ollama alone cannot place PSTN calls.
 
