@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import parse_qsl
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -41,6 +42,35 @@ def auth(authorization: str | None):
         raise HTTPException(503, "JARVIS_ACCESS_TOKEN is not configured")
     if authorization != f"Bearer {token}":
         raise HTTPException(401, "Invalid JARVIS token")
+
+async def _twilio_form_params(request: Request) -> dict[str, str]:
+    """Parse Twilio's application/x-www-form-urlencoded webhook body."""
+    raw = await request.body()
+    try:
+        return dict(parse_qsl(raw.decode("utf-8"), keep_blank_values=True))
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400, "Invalid Twilio webhook body") from exc
+
+
+def _twilio_signed_url(request: Request) -> str:
+    from .services.phone_gateway import JARVIS_PUBLIC_BASE_URL
+
+    if not JARVIS_PUBLIC_BASE_URL:
+        raise HTTPException(503, "JARVIS_PUBLIC_BASE_URL is not configured")
+    url = JARVIS_PUBLIC_BASE_URL.rstrip("/") + request.url.path
+    if request.url.query:
+        url += "?" + request.url.query
+    return url
+
+
+async def _verify_twilio_request(request: Request) -> dict[str, str]:
+    from .services.phone_gateway import verify_twilio_signature
+
+    params = await _twilio_form_params(request)
+    signature = request.headers.get("X-Twilio-Signature", "")
+    if not verify_twilio_signature(_twilio_signed_url(request), params, signature):
+        raise HTTPException(403, "Invalid Twilio webhook signature")
+    return params
 
 @app.on_event("startup")
 def startup():
@@ -155,6 +185,17 @@ async def phone_call(req: PhoneCallRequest, authorization: str | None = Header(d
 
 @app.websocket("/phone/media")
 async def phone_media(websocket: WebSocket):
+    from .services.phone_gateway import verify_twilio_signature
+
+    base_url = __import__("os").getenv("JARVIS_PUBLIC_BASE_URL", "").rstrip("/")
+    signed_url = base_url + websocket.url.path
+    if websocket.url.query:
+        signed_url += "?" + websocket.url.query
+    signature = websocket.headers.get("X-Twilio-Signature", "")
+    if not base_url or not verify_twilio_signature(signed_url, {}, signature):
+        await websocket.close(code=1008, reason="Invalid Twilio stream signature")
+        return
+
     await websocket.accept()
     from .services.realtime_phone import run_call_bridge
     try:
@@ -168,35 +209,23 @@ async def phone_media(websocket: WebSocket):
             pass
 
 @app.post("/phone/twiml/start")
-async def phone_twiml_start(opening: str = ""):
+async def phone_twiml_start(request: Request, opening: str = ""):
+    await _verify_twilio_request(request)
     from .services.phone_gateway import start_twiml
     return start_twiml(opening)
 
 @app.post("/phone/twiml/turn")
-async def phone_twiml_turn(
-    SpeechResult: str = "",
-    CallSid: str = "",
-):
+async def phone_twiml_turn(request: Request):
+    params = await _verify_twilio_request(request)
     from .services.phone_gateway import turn_twiml
-    return await turn_twiml(SpeechResult, CallSid, answer)
+    return await turn_twiml(params.get("SpeechResult", ""), params.get("CallSid", ""), answer)
 
 @app.post("/phone/status")
-async def phone_status(
-    CallSid: str = "",
-    CallStatus: str = "",
-    CallDuration: str = "",
-    From: str = "",
-    To: str = "",
-):
+async def phone_status(request: Request):
+    params = await _verify_twilio_request(request)
     from .services.phone_gateway import status
-    payload = status({
-        "CallSid": CallSid,
-        "CallStatus": CallStatus,
-        "CallDuration": CallDuration,
-        "From": From,
-        "To": To,
-    })
-    audit("phone_status", "LOW", CallStatus or "unknown", CallSid)
+    payload = status(params)
+    audit("phone_status", "LOW", payload.get("status") or "unknown", payload.get("call_sid") or "")
     return {"ok": True, "status": payload}
 
 
@@ -211,7 +240,7 @@ class AlertRequest(BaseModel):
 async def evaluate_alert(req: AlertRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
     from .services.urgency import decide
-    decision = decide(req.level, req.event_key)
+    decision = decide(req.level, req.event_key, allow_call=req.confirmed)
     call_result = None
 
     if decision.call:
@@ -221,7 +250,14 @@ async def evaluate_alert(req: AlertRequest, authorization: str | None = Header(d
             raise HTTPException(503, "JARVIS_PHONE_NUMBER is not configured")
         call_result = await create_call(target, f"Important JARVIS alert: {req.message}")
 
-    event = {"type": "alert", "event_key": req.event_key, "level": decision.level, "message": req.message, "call": decision.call}
+    event = {
+        "type": "alert",
+        "event_key": req.event_key,
+        "level": decision.level,
+        "message": req.message,
+        "call": decision.call,
+        "call_confirmation_required": decision.call_requires_confirmation,
+    }
     stale = []
     for client in mobile_clients:
         try:
@@ -235,6 +271,7 @@ async def evaluate_alert(req: AlertRequest, authorization: str | None = Header(d
         "level": decision.level,
         "notify": decision.notify,
         "call": decision.call,
+        "call_confirmation_required": decision.call_requires_confirmation,
         "reason": decision.reason,
         "message": req.message,
         "call_result": call_result,
