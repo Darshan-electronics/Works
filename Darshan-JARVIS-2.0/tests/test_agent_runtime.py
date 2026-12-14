@@ -1,0 +1,72 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app.services import agent_runtime as agent
+
+
+class AgentRuntimeTests(unittest.TestCase):
+    def test_path_traversal_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(agent, "WORKSPACE", Path(temp)):
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    agent._safe_workspace_path("../.env")
+
+    def test_workspace_list_stays_inside_workspace(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "notes.txt").write_text("hello", encoding="utf-8")
+            with patch.object(agent, "WORKSPACE", root):
+                result = agent._execute_registered("list_workspace", {"path": "."})
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["items"][0]["name"], "notes.txt")
+
+    def test_workspace_read_is_text_only_and_bounded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "notes.txt").write_text("safe text", encoding="utf-8")
+            with patch.object(agent, "WORKSPACE", root):
+                result = agent._execute_registered("read_workspace_file", {"path": "notes.txt"})
+            self.assertEqual(result["content"], "safe text")
+
+    def test_unknown_diagnostic_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "not approved"):
+            agent._validate_plan({
+                "tool": "terminal_diagnostic",
+                "arguments": {"diagnostic": "rm_everything"},
+                "reason": "",
+            })
+
+    def test_unexpected_model_arguments_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            agent._validate_plan({
+                "tool": "terminal_diagnostic",
+                "arguments": {"diagnostic": "system_info", "command": "rm -rf /"},
+                "reason": "",
+            })
+
+    def test_terminal_command_uses_fixed_args_without_shell(self):
+        fake = type("Result", (), {"returncode": 0, "stdout": "Linux\n", "stderr": ""})()
+        with patch.object(agent.subprocess, "run", return_value=fake) as run:
+            result = agent._execute_registered("terminal_diagnostic", {"diagnostic": "system_info"})
+        self.assertTrue(result["ok"])
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], ["uname", "-a"])
+        self.assertIs(kwargs["shell"], False)
+
+    def test_medium_risk_action_requires_single_use_approval(self):
+        plan_id = agent._save_pending("run_project_tests", {}, "Test suite execution")
+        with self.assertRaisesRegex(ValueError, "expired or was already used"):
+            agent.execute_approved_plan(plan_id, False)
+        # A denied plan is consumed; it cannot be replayed.
+        with self.assertRaisesRegex(ValueError, "expired or was already used"):
+            agent.execute_approved_plan(plan_id, True)
+
+    def test_plan_parser_accepts_plain_json(self):
+        value = agent._parse_json_object('{"tool":"system_status","arguments":{},"reason":"status"}')
+        self.assertEqual(value["tool"], "system_status")
+
+
+if __name__ == "__main__":
+    unittest.main()
