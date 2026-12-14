@@ -2,12 +2,13 @@ const { app, BrowserWindow, shell, session } = require("electron");
 const path = require("path");
 const http = require("http");
 
-const URL = "http://127.0.0.1:8787";
+const APP_URL = "http://127.0.0.1:8787";
+const APP_ORIGIN = new URL(APP_URL).origin;
 
 function waitForServer(retries = 60) {
   return new Promise((resolve, reject) => {
     const check = () => {
-      const req = http.get(URL + "/health", res => {
+      const req = http.get(APP_URL + "/health", res => {
         res.resume();
         if (res.statusCode >= 200 && res.statusCode < 500) return resolve();
         retry();
@@ -46,13 +47,30 @@ function createWindow() {
     shell.openExternal(url);
     return { action: "deny" };
   });
-  win.loadURL(URL);
+  win.webContents.on("will-navigate", (event, navigationUrl) => {
+    let targetOrigin = "";
+    try { targetOrigin = new URL(navigationUrl).origin; } catch (_) {}
+    if (targetOrigin !== APP_ORIGIN) {
+      event.preventDefault();
+      if (targetOrigin.startsWith("http")) shell.openExternal(navigationUrl);
+    }
+  });
+  win.loadURL(APP_URL);
 }
 
 app.whenReady().then(async () => {
   // Allow microphone access for the local JARVIS UI.
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    callback(permission === "media" || permission === "microphone");
+    let requestingOrigin = "";
+    try { requestingOrigin = new URL(webContents.getURL()).origin; } catch (_) {}
+    const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
+      candidate.webContents === webContents
+    );
+    callback(
+      trustedWindow &&
+      requestingOrigin === APP_ORIGIN &&
+      (permission === "media" || permission === "microphone")
+    );
   });
 
   try {
