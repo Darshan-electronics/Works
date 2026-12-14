@@ -57,8 +57,8 @@ class AgentRuntimeTests(unittest.TestCase):
 
     def test_medium_risk_action_requires_single_use_approval(self):
         plan_id = agent._save_pending("run_project_tests", {}, "Test suite execution")
-        with self.assertRaisesRegex(ValueError, "expired or was already used"):
-            agent.execute_approved_plan(plan_id, False)
+        cancelled = agent.execute_approved_plan(plan_id, False)
+        self.assertEqual(cancelled["status"], "cancelled")
         # A denied plan is consumed; it cannot be replayed.
         with self.assertRaisesRegex(ValueError, "expired or was already used"):
             agent.execute_approved_plan(plan_id, True)
