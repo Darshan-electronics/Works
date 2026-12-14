@@ -545,7 +545,6 @@ async function health(){
     $("server").textContent="SYSTEM ONLINE";
     if($("coreStatus"))$("coreStatus").textContent="ONLINE";
     if($("ai"))$("ai").textContent=d.ai;
-    if($("equity0"))$("equity0").textContent="loading";
   }catch(e){
     $("dot").className="dot";
     $("server").textContent="SYSTEM OFFLINE";
@@ -553,18 +552,23 @@ async function health(){
     console.error("JARVIS health:",e);
     return;
   }
-  try{
-    const q=await api("/quantum/status",{headers:headers()});
-    $("qstate").textContent=q.backends?.qiskit?"READY":"CHECK";
-  }catch(e){$("qstate").textContent="ERROR"}
-  tradingStatus();
-  researchStatus();
+  // Optional legacy telemetry panels are absent in the voice-first layout.
+  if($("qstate")){
+    try{
+      const q=await api("/quantum/status",{headers:headers()});
+      $("qstate").textContent=q.backends?.qiskit?"READY":"CHECK";
+    }catch(e){$("qstate").textContent="ERROR"}
+  }
+  if($("tradeout")) tradingStatus();
+  if($("web")) researchStatus();
 }
 async function researchStatus(){
+  const target=$("web");
+  if(!target)return;
   try{
     const d=await api("/research/status");
-    $("web").textContent=!d.enabled?"DISABLED":(d.ready?"READY":"OFFLINE");
-  }catch(e){$("web").textContent="CHECK"}
+    target.textContent=!d.enabled?"DISABLED":(d.ready?"READY":"OFFLINE");
+  }catch(e){target.textContent="CHECK"}
 }
 async function chat(){
   $("agentApproval").replaceChildren();
