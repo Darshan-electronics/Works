@@ -251,7 +251,7 @@ The desktop must have a working microphone and GNOME/Electron microphone permiss
 
 ## Local agent and tool execution
 
-The **PLAN / EXECUTE** command-console action routes requests through a permission-controlled local tool registry. It supports system status, workspace listing and text reading, fixed read-only terminal diagnostics, opening approved desktop applications, running project tests and creating new workspace files. Actions that can change state require an explicit approval click. Model-generated shell strings are never executed.
+The **PLAN / EXECUTE** command-console action routes requests through a permission-controlled tool registry. It supports public web research (SearXNG with keyless DDGS fallback), system status, workspace listing and text reading, fixed read-only terminal diagnostics, opening approved desktop applications, running project tests and creating new workspace files. Actions that can change state require an explicit approval click. Model-generated shell strings are never executed.
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
