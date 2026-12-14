@@ -24,24 +24,147 @@ main{max-width:1500px;margin:auto;padding:18px 22px 45px}.topgrid{display:grid;g
 input,textarea{width:100%;background:#050505;color:#ffe8d2;border:1px solid #4b2109;border-radius:7px;padding:11px;outline:none}input:focus,textarea:focus{border-color:#ff8425;box-shadow:0 0 12px #ff6b1825}textarea{resize:vertical}.row{display:flex;gap:8px}.row>*{flex:1}pre{white-space:pre-wrap;word-break:break-word;max-height:330px;overflow:auto;background:#030303;border:1px solid #261006;padding:12px;color:#d8b18b;font:12px ui-monospace,monospace;border-radius:7px}
 .command{display:flex;gap:8px;margin-top:12px}.command input{flex:1}.mini{font-size:11px;color:#806957}.bars{display:flex;gap:4px;height:35px;align-items:end}.bar{width:8px;background:#8e360b;box-shadow:0 0 7px #ff7b1a;animation:bar 1.2s ease-in-out infinite}.bar:nth-child(2){height:75%;animation-delay:.1s}.bar:nth-child(3){height:100%;animation-delay:.2s}.bar:nth-child(4){height:55%;animation-delay:.3s}.bar:nth-child(5){height:85%;animation-delay:.4s}.bar:nth-child(1){height:45%}@keyframes bar{50%{height:20%}}
 @media(max-width:950px){.topgrid{grid-template-columns:1fr}.c4,.c6,.c8{grid-column:span 12}.orbpanel{min-height:440px}.orb{width:270px;height:270px}}
+
+/* Voice-first assistant workspace */
+.brand{display:flex;align-items:center;gap:11px;letter-spacing:.16em}
+.brand-mark{display:grid;place-items:center;width:30px;height:30px;border:1px solid #a84b17;border-radius:8px;color:#ffc17b;font-size:18px;box-shadow:0 0 18px #ff721c30}
+.header-divider{height:16px;width:1px;background:#392012;margin:0 5px}
+.header-local{font-size:10px;letter-spacing:.14em;color:#8d725d}
+.app-shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 64px)}
+.app-sidebar{position:sticky;top:64px;height:calc(100vh - 64px);display:flex;flex-direction:column;padding:22px 13px 16px;background:#050505;border-right:1px solid #271409;min-width:0}
+.sidebar-caption{font-size:10px;color:#77604d;letter-spacing:.16em;margin:0 12px 12px}
+.side-nav{display:flex;flex-direction:column;gap:5px}
+.nav-link{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:#bba58f;font-size:13px;cursor:pointer}
+.nav-link:hover{background:#120b07;color:#ffe0c0}
+.nav-link.active{background:linear-gradient(90deg,#261104,#120a06);border-color:#54270f;color:#ffb15b;box-shadow:inset 2px 0 #ff8628}
+.nav-symbol{font-size:17px;width:20px;text-align:center;color:#b87a4e}
+.nav-link.active .nav-symbol{color:#ff9a42}
+.sidebar-spacer{flex:1}
+.sidebar-bottom{border-top:1px solid #281407;padding-top:17px}
+.sidebar-engine{display:flex;align-items:center;gap:8px;color:#9c8671;font-size:11px;padding:7px 11px}
+.mini-dot{width:7px;height:7px;border-radius:50%;background:#625449;flex:none}
+.mini-dot.live{background:#e88635;box-shadow:0 0 10px #e88635}
+.sidebar-reconnect{background:transparent;border:0;color:#c18b61;font-size:11px;padding:10px 11px;cursor:pointer}
+main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
+.voice-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin:2px 0 22px}
+.voice-heading h1{font-size:28px;letter-spacing:-.03em;margin:7px 0 5px;color:#ffead8}
+.voice-heading p{font-size:13px;color:#a48c77;margin:0}
+.eyebrow{font:10px ui-monospace,monospace;letter-spacing:.18em;color:#a9754a}
+.voice-mode-pill{padding:8px 12px;border:1px solid #3b200e;border-radius:20px;color:#b99d7f;font-size:10px;letter-spacing:.1em;display:flex;gap:8px;align-items:center}
+.voice-workspace{display:grid;grid-template-columns:minmax(420px,1.2fr) minmax(300px,.8fr);gap:16px;align-items:stretch}
+.voice-stage{min-height:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid #4b2109;border-radius:12px;background:radial-gradient(ellipse at 50% 47%,#281004 0,#0a0705 42%,#050404 76%);box-shadow:inset 0 0 90px #1c0902}
+.voice-stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#6a2d0d15 1px,transparent 1px),linear-gradient(90deg,#6a2d0d15 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse,#000 20%,transparent 80%)}
+.voice-stage-top{position:absolute;top:21px;left:22px;right:22px;display:flex;justify-content:space-between}
+.voice-timer{font:11px ui-monospace,monospace;color:#94765d}
+.voice-orbit-wrap{width:310px;height:310px;display:grid;place-items:center;position:relative;margin:18px auto 10px}
+.voice-orbit{position:absolute;border:1px solid #e9782b55;border-radius:50%;box-shadow:0 0 18px #a43e0d20}
+.orbit-one{inset:30px;transform:rotate(28deg) scaleY(.48)}
+.orbit-two{inset:0;transform:rotate(-30deg) scaleY(.34)}
+.orbit-three{inset:48px;border-style:dashed;opacity:.55}
+.voice-orbit-wrap.active .voice-orbit{animation:voiceOrbit 5s linear infinite}
+.voice-orbit-wrap.active .orbit-two{animation-direction:reverse}
+.voice-button{position:relative;z-index:2;width:154px;height:154px;border:1px solid #bd5a1e;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 50% 45%,#ffd19a 0 4%,#ed7f27 8%,#8f310b 31%,#260b02 68%);box-shadow:0 0 22px #f47720,0 0 70px #b74a132f,inset 0 0 28px #090301;transition:transform .2s,box-shadow .2s}
+.voice-button:hover{transform:scale(1.035);box-shadow:0 0 32px #ff9d43,0 0 100px #b74a1355}
+.voice-mic-icon{font-size:44px;filter:drop-shadow(0 0 12px #fff0d2)}
+.voice-orbit-wrap.recording .voice-button{animation:micPulse 1.15s ease-in-out infinite;box-shadow:0 0 35px #ff8a22,0 0 120px #f06119a0,inset 0 0 28px #090301}
+.voice-orbit-wrap.speaking .voice-button{box-shadow:0 0 26px #ffbb65,0 0 95px #e77a20a0,inset 0 0 28px #090301}
+.voice-status{position:relative;z-index:1;font-size:13px;font-weight:750;letter-spacing:.17em;color:#ffb15d;margin-top:6px}
+.voice-hint{position:relative;z-index:1;color:#99836d;font-size:12px;text-align:center;margin:8px 20px 12px;min-height:18px}
+.voice-waveform{height:42px;display:flex;align-items:center;justify-content:center;gap:5px;position:relative;z-index:1}
+.voice-waveform i{display:block;width:4px;height:7px;border-radius:8px;background:#884016;opacity:.6}
+.voice-waveform.active i{animation:wave .7s ease-in-out infinite alternate;opacity:1;background:#ff9b3d;box-shadow:0 0 10px #ff781e}
+.voice-waveform i:nth-child(3n){animation-delay:.18s}.voice-waveform i:nth-child(3n + 1){animation-delay:.35s}.voice-waveform i:nth-child(4n){animation-delay:.48s}
+.voice-controls{display:flex;gap:9px;position:relative;z-index:1;margin-top:12px}
+.voice-primary{min-width:180px;background:#9c410f;color:#fff0df;border-color:#d46c22;font-weight:700;letter-spacing:.08em}
+.voice-secondary{min-width:125px}
+.voice-caption{font-size:10px;color:#78624e;margin-top:13px;position:relative;z-index:1}
+.voice-conversation{min-height:600px;background:linear-gradient(150deg,#0d0b09,#070606);border:1px solid #35200f;border-radius:12px;display:flex;flex-direction:column;padding:22px}
+.conversation-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2e1a0c;padding-bottom:17px}
+.conversation-header h2{font-size:14px;letter-spacing:.08em;margin:7px 0 0}
+.session-indicator{width:8px;height:8px;border-radius:50%;background:#a45b2a;box-shadow:0 0 12px #b66a34}
+.conversation-block{padding:23px 0}
+.speaker-label{font-size:10px;letter-spacing:.16em;color:#a77b55;font-weight:700;margin-bottom:11px;display:flex;align-items:center;gap:7px}
+.conversation-text{font-size:14px;line-height:1.75;color:#ffe5cf;white-space:pre-wrap;overflow-wrap:anywhere}
+.muted-text{color:#7c6a59}
+.conversation-divider{height:1px;background:#2b190e}
+.answer-block{flex:1}
+.answer-dot{width:7px;height:7px;border-radius:50%;background:#ff942e;box-shadow:0 0 10px #ff7c21}
+.conversation-footer{border-top:1px solid #2b190e;padding-top:14px;display:flex;justify-content:space-between;gap:8px;color:#806b57;font-size:10px}
+.voice-approval{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:14px}
+.voice-approval:empty{display:none}
+.voice-footer{display:flex;justify-content:space-between;gap:15px;color:#705944;font:9px ui-monospace,monospace;letter-spacing:.12em;margin-top:15px}
+#command .cards{margin-top:6px}
+@keyframes wave{from{height:6px}to{height:34px}}
+@keyframes micPulse{50%{transform:scale(1.045);filter:brightness(1.23)}}
+@keyframes voiceOrbit{to{transform:rotate(360deg) scaleY(.45)}}
+@media(max-width:1100px){.app-shell{grid-template-columns:78px minmax(0,1fr)}.sidebar-caption,.nav-link span:not(.nav-symbol),.sidebar-engine span:not(.mini-dot),.sidebar-reconnect{display:none}.app-sidebar{padding:18px 9px}.nav-link{justify-content:center;padding:12px 6px}.nav-symbol{font-size:20px}.voice-workspace{grid-template-columns:1fr}.voice-stage,.voice-conversation{min-height:470px}}
+@media(max-width:680px){header{padding:0 13px}.app-shell{grid-template-columns:1fr}.app-sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid #271409;padding:8px;overflow-x:auto}.side-nav{flex-direction:row;width:max-content}.nav-link{width:auto;padding:9px 12px}.nav-link span:not(.nav-symbol){display:inline}.sidebar-caption,.sidebar-bottom{display:none}main{padding:20px 13px}.voice-heading{flex-direction:column}.voice-stage{min-height:510px}.voice-orbit-wrap{transform:scale(.83);margin:-3px auto}.voice-footer{flex-direction:column}.voice-conversation{min-height:430px}.header-local,.header-divider{display:none}}
+
 </style>
 </head>
 <body>
-<header><div class="brand">DARSHAN // JARVIS 2.0</div><div class="status"><span id="dot" class="dot"></span><span id="server">SYSTEM OFFLINE</span></div></header>
-<main>
-<div class="topgrid">
-<section class="orbpanel"><div class="gridlines"></div><div class="orb"><div class="core"></div></div><div class="scan"></div><div class="hud"><div class="hudlabel tl">JARVIS CORE // LOCAL AI</div><div class="hudlabel tr">SECURE LOCAL NODE</div><div class="hudlabel bl">VLSI • QUANTUM • ENGINEERING</div><div class="hudlabel br">ONLINE // READY</div></div></section>
-<aside class="side">
-<div class="panel"><div class="muted">Core Status</div><div id="coreStatus" class="metric">OFFLINE</div><div class="mini">Ollama / Qwen local inference</div></div>
-<div class="panel"><div class="muted">Engineering Stack</div><div class="oktext">KiCad • Verilator • Yosys • Qiskit</div><div class="mini">PCB / ASIC / Quantum workflows</div></div>
-<div class="panel"><div class="muted">Activity</div><div class="bars"><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i></div></div>
-<div class="panel"><div class="muted">JARVIS Connection</div><div id="tokenStatus" class="oktext">AUTO-CONNECTING...</div><div class="mini">Local desktop session — token is managed automatically</div><button class="btn" onclick="connect()">RECONNECT</button></div>
+<header><div class="brand"><span class="brand-mark">J</span><span>DARSHAN // JARVIS 2.0</span></div><div class="status"><span id="dot" class="dot"></span><span id="server">SYSTEM OFFLINE</span><span class="header-divider"></span><span class="header-local">LOCAL AI NODE</span></div></header>
+<div class="app-shell">
+<aside class="app-sidebar">
+  <div class="sidebar-caption">WORKSPACE</div>
+  <nav class="side-nav">
+    <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
+    <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
+    <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Factory</span></button>
+    <button class="nav-link" onclick="show('vlsi',this)"><span class="nav-symbol">▦</span><span>VLSI / ASIC</span></button>
+    <button class="nav-link" onclick="show('quantum',this)"><span class="nav-symbol">⚛</span><span>Quantum</span></button>
+    <button class="nav-link" onclick="show('learning',this)"><span class="nav-symbol">⌕</span><span>Research & Learning</span></button>
+    <button class="nav-link" onclick="show('business',this)"><span class="nav-symbol">▣</span><span>Business Desk</span></button>
+    <button class="nav-link" onclick="show('trading',this)"><span class="nav-symbol">▥</span><span>Paper Trading</span></button>
+    <button class="nav-link" onclick="show('selfmod',this)"><span class="nav-symbol">⚙</span><span>Self-Modification</span></button>
+  </nav>
+  <div class="sidebar-spacer"></div>
+  <div class="sidebar-bottom">
+    <div class="sidebar-caption">VOICE SYSTEM</div>
+    <div class="sidebar-engine"><span id="sidebarSttDot" class="mini-dot"></span><span id="sidebarStt">Speech input checking</span></div>
+    <div class="sidebar-engine"><span id="sidebarTtsDot" class="mini-dot"></span><span id="sidebarTts">Speech output checking</span></div>
+    <button class="sidebar-reconnect" onclick="connect()">↻ Reconnect services</button>
+  </div>
 </aside>
+<main>
+<section id="voiceMode" class="section active">
+<div class="voice-heading">
+  <div><div class="eyebrow">PERSONAL VOICE ASSISTANT</div><h1>Talk to JARVIS</h1><p>Speak naturally. JARVIS will listen, understand, and answer aloud.</p></div>
+  <div class="voice-mode-pill"><span class="mini-dot live"></span> PRIVATE · ON-DEVICE</div>
 </div>
+<div class="voice-workspace">
+  <section class="voice-stage">
+    <div class="voice-stage-top"><span class="eyebrow">VOICE INTERFACE</span><span id="voiceDuration" class="voice-timer">00:00</span></div>
+    <div class="voice-orbit-wrap" id="voiceOrbit">
+      <div class="voice-orbit orbit-one"></div><div class="voice-orbit orbit-two"></div><div class="voice-orbit orbit-three"></div>
+      <button id="voiceButton" class="voice-button" onclick="toggleVoiceCapture()" aria-label="Start speaking to JARVIS">
+        <span class="voice-mic-icon">🎙</span>
+      </button>
+    </div>
+    <div id="voiceStatus" class="voice-status">CHECKING VOICE SERVICES</div>
+    <div id="voiceHint" class="voice-hint">Your microphone and offline speech engines are being checked.</div>
+    <div class="voice-waveform" id="voiceWaveform" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="voice-controls">
+      <button id="voiceButtonLabel" class="btn voice-primary" onclick="toggleVoiceCapture()">START TALKING</button>
+      <button id="voiceOutputToggle" class="btn voice-secondary" onclick="toggleVoiceOutput()">🔊 VOICE ON</button>
+    </div>
+    <div class="voice-caption">Tap the microphone to start. Tap again when you finish speaking.</div>
+  </section>
+  <aside class="voice-conversation">
+    <div class="conversation-header"><div><div class="eyebrow">LIVE CONVERSATION</div><h2>JARVIS SESSION</h2></div><span class="session-indicator"></span></div>
+    <div class="conversation-block"><div class="speaker-label">YOU SAID</div><div id="voiceTranscript" class="conversation-text muted-text">Your spoken words will appear here.</div></div>
+    <div class="conversation-divider"></div>
+    <div class="conversation-block answer-block"><div class="speaker-label"><span class="answer-dot"></span> JARVIS</div><div id="voiceReply" class="conversation-text">I'm ready. Tap the microphone and speak to me.</div></div>
+    <div id="voiceApproval" class="voice-approval" aria-live="polite"></div>
+    <div class="conversation-footer"><span id="sttState">Speech input: checking</span><span id="ttsState">Speech output: checking</span></div>
+  </aside>
+</div>
+<div class="voice-footer"><span>JARVIS 2.0 · LOCAL INFERENCE</span><span>Speech is processed on this computer. No cloud speech account required.</span></div>
+</section>
 
-<div class="tabs"><button class="active" onclick="show('command',this)">COMMAND</button><button onclick="show('engineering',this)">ENGINEERING</button><button onclick="show('vlsi',this)">VLSI / ASIC</button><button onclick="show('quantum',this)">QUANTUM</button><button onclick="show('trading',this)">PAPER TRADING</button><button onclick="show('business',this)">BUSINESS</button><button onclick="show('learning',this)">LEARNING</button><button onclick="show('selfmod',this)">SELF-MODIFICATION</button></div>
-
-<section id="command" class="section active"><div class="cards">
+<section id="command" class="section"><div class="cards">
 <div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Design a VLSI accelerator... Create a PCB... Explain a quantum architecture..."></textarea><div class="row"><button class="btn" onclick="agentCommand()">PLAN / EXECUTE</button><button class="btn" onclick="chat()">ASK JARVIS</button><button class="btn" id="listenBtn" onclick="toggleListening()">🎤 START LISTENING</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre><div id="agentApproval" class="mini" aria-live="polite"></div></div>
 <div class="card c4"><div class="muted">System Telemetry</div><p>AI: <b id="ai">—</b></p><p>Web Research: <b id="web">—</b></p><p>Quantum: <b id="qstate">—</b></p><p>Paper Equity: <b id="equity0">—</b></p></div>
 </div></section>
@@ -126,7 +249,7 @@ Ollama / Qwen 3.5 9B</pre></div>
 <section id="selfmod" class="section"><div class="cards">
 <div class="card c8"><div class="muted">JARVIS SELF-MODIFICATION CONTROL</div><h2>Every code change requires your approval</h2><p class="mini">JARVIS may propose improvements, including tiny changes, but it cannot modify its code until you explicitly approve the exact proposal.</p><button class="btn" onclick="refreshProposals()">CHECK PENDING CHANGES</button><div id="proposals"></div></div>
 <div class="card c4"><div class="muted">SAFETY LOCK</div><div class="metric">USER APPROVAL</div><p class="mini">No permanent "auto-approve" mode. Each proposal is individually approved or rejected.</p></div>
-</div></section></main>
+</div></section></main></div>
 <script>
 const $=id=>document.getElementById(id);
 let token=sessionStorage.getItem("jarvis_token")||"";
