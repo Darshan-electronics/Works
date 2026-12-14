@@ -332,10 +332,14 @@ def overview() -> dict[str, int]:
 def context_for_question(query: str, limit: int = 20) -> dict[str, Any]:
     """Collect a bounded local CRM context for a user-requested question."""
     text = query.strip()
+    matching_leads = list_leads(text, limit=limit) if text else []
+    matching_notes = list_notes(text, limit=limit) if text else []
     return {
         "overview": overview(),
-        "matching_leads": list_leads(text, limit=limit) if text else list_leads(limit=10),
+        "matching_leads": matching_leads,
+        "recent_leads": list_leads(limit=10) if not matching_leads else [],
         "open_tasks": list_tasks("open", limit=limit),
         "in_progress_tasks": list_tasks("in_progress", limit=limit),
-        "matching_notes": list_notes(text, limit=limit) if text else list_notes(limit=10),
+        "matching_notes": matching_notes,
+        "recent_notes": list_notes(limit=5) if not matching_notes else [],
     }
