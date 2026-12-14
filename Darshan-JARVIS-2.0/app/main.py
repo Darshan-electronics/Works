@@ -119,7 +119,23 @@ async def research_status():
                     break
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
-    return {"enabled": enabled, "reachable": reachable, "url": active_url or urls[0], "candidates": urls, "ready": enabled and reachable, "error": error}
+    try:
+        import importlib.util
+        ddgs_available = importlib.util.find_spec("ddgs") is not None
+    except (ImportError, ValueError):
+        ddgs_available = False
+    ready = enabled and (reachable or ddgs_available)
+    provider = active_url if reachable else ("ddgs" if ddgs_available else "")
+    return {
+        "enabled": enabled,
+        "reachable": reachable,
+        "url": active_url or urls[0],
+        "provider": provider,
+        "fallback_available": ddgs_available,
+        "candidates": urls,
+        "ready": ready,
+        "error": error,
+    }
 
 @app.get("/")
 def index():
