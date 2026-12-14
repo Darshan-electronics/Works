@@ -4,6 +4,9 @@ const http = require("http");
 
 const APP_URL = "http://127.0.0.1:8787";
 const APP_ORIGIN = new URL(APP_URL).origin;
+// JARVIS is a local trusted desktop app; allow its returned WAV reply to autoplay
+// after the user starts a voice session. Navigation remains locked to APP_ORIGIN.
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 let mainWindow = null;
@@ -126,16 +129,30 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     // Permit microphone access only to the local JARVIS window and origin.
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+      if (permission !== "media" || !webContents) return false;
+      const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
+        candidate.webContents === webContents
+      );
+      let currentOrigin = "";
+      try { currentOrigin = new URL(webContents.getURL()).origin; } catch (_) {}
+      return trustedWindow &&
+        currentOrigin === APP_ORIGIN &&
+        requestingOrigin === APP_ORIGIN;
+    });
+
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
       let requestingOrigin = "";
       try { requestingOrigin = new URL(webContents.getURL()).origin; } catch (_) {}
       const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
         candidate.webContents === webContents
       );
+      const audioOnly = !details?.mediaTypes || details.mediaTypes.every(type => type === "audio");
       callback(
         trustedWindow &&
         requestingOrigin === APP_ORIGIN &&
-        (permission === "media" || permission === "microphone")
+        permission === "media" &&
+        audioOnly
       );
     });
 
