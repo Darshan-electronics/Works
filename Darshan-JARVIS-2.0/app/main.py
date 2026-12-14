@@ -2,9 +2,11 @@ import json
 import os
 from pathlib import Path
 from urllib.parse import parse_qsl
+
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+
 from .config import get_access_token, get_web_research_enabled, get_searxng_urls
 from .ai import answer, chat, learn_from_research
 from .knowledge import init_knowledge, remember, search_knowledge
@@ -12,14 +14,31 @@ from .memory import add_memory, search_memories, audit
 from .services.web_research import search_with_fallback
 from .services import business_workspace
 from .services.work_engine import create_project
-from .services.self_modification import create_proposal, get_proposal, apply_proposal, list_pending
+from .services.self_modification import (
+    create_proposal,
+    get_proposal,
+    apply_proposal,
+    list_pending,
+)
 from .services.trading_engine import TradingEngine
-from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
-from .services.trading_analysis import load_csv, run_paper_cycle, daily_report, technical_snapshot, walk_forward_sma, paper_signal, fetch_csv_url, normalize_ohlcv, backtest_sma_cross, compare_strategies
-from .services.trading_engine import TradingEngine
-from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
-from .services.trading_engine import TradingEngine
-from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
+from .services.quantum_engine import (
+    available_backends,
+    bell_state,
+    analyze_algorithm,
+    quantum_vlsi_plan,
+)
+from .services.trading_analysis import (
+    load_csv,
+    run_paper_cycle,
+    daily_report,
+    technical_snapshot,
+    walk_forward_sma,
+    paper_signal,
+    fetch_csv_url,
+    normalize_ohlcv,
+    backtest_sma_cross,
+    compare_strategies,
+)
 
 app = FastAPI(title="Darshan JARVIS 2.0")
 mobile_clients: set[WebSocket] = set()
