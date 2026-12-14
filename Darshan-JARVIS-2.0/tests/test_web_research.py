@@ -1,7 +1,8 @@
 import asyncio
 import unittest
+from unittest.mock import AsyncMock, patch
 
-from app.services.web_research import normalize_results, search_web
+from app.services.web_research import normalize_results, search_web, search_with_fallback
 
 
 class WebResearchTests(unittest.TestCase):
@@ -31,6 +32,20 @@ class WebResearchTests(unittest.TestCase):
 
     def test_empty_query_does_not_make_network_request(self):
         self.assertEqual(asyncio.run(search_web(" ", "http://127.0.0.1:8081")), [])
+
+    def test_search_fallback_uses_second_provider_when_first_is_empty(self):
+        async def fake_search(_query, url):
+            return [{"title": "found", "url": url, "content": "ok"}] if "second" in url else []
+
+        with patch(
+            "app.services.web_research.search_web",
+            new=AsyncMock(side_effect=fake_search),
+        ) as mocked:
+            result = asyncio.run(
+                search_with_fallback("test", ["http://first", "http://second"])
+            )
+        self.assertEqual(result[0]["title"], "found")
+        self.assertEqual(mocked.await_count, 2)
 
 
 if __name__ == "__main__":
