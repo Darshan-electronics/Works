@@ -91,6 +91,8 @@ Ollama / Qwen 3.5 9B</pre></div>
 <button class="btn" onclick="businessCreateLead()">SAVE LEAD</button>
 <input id="bizSearch" placeholder="Search leads" oninput="businessSearchLeads()">
 <pre id="bizLeadsOut"></pre>
+<div class="row"><input id="bizLeadUpdateId" type="number" min="1" placeholder="Lead ID"><input id="bizLeadUpdateStage" value="contacted" placeholder="New stage"></div>
+<button class="btn" onclick="businessUpdateLead()">UPDATE LEAD STAGE</button>
 </div>
 <div class="card c6"><div class="muted">FOLLOW-UP TASK</div>
 <input id="bizTaskTitle" placeholder="Task title *">
@@ -99,6 +101,8 @@ Ollama / Qwen 3.5 9B</pre></div>
 <textarea id="bizTaskDescription" rows="3" placeholder="Task details"></textarea>
 <button class="btn" onclick="businessCreateTask()">CREATE TASK</button>
 <pre id="bizTasksOut"></pre>
+<div class="row"><input id="bizTaskUpdateId" type="number" min="1" placeholder="Task ID"><input id="bizTaskUpdateStatus" value="done" placeholder="Status: open / in_progress / done"></div>
+<button class="btn" onclick="businessUpdateTask()">UPDATE TASK STATUS</button>
 </div>
 <div class="card c12"><div class="muted">BUSINESS NOTE</div>
 <input id="bizNoteTitle" placeholder="Note title">
@@ -355,6 +359,25 @@ async function businessCreateNote(){
   }catch(e){$("bizNotesOut").textContent=e.message}
 }
 
+
+async function businessUpdateLead(){
+  try{
+    const id=Number($("bizLeadUpdateId").value);
+    if(!Number.isInteger(id)||id<1) throw Error("Enter a valid lead ID.");
+    const data=await api("/business/leads/"+id,{method:"PATCH",headers:headers(),body:JSON.stringify({stage:$("bizLeadUpdateStage").value})});
+    $("bizLeadsOut").textContent=JSON.stringify(data,null,2);
+    await businessRefresh();
+  }catch(e){$("bizLeadsOut").textContent=e.message}
+}
+async function businessUpdateTask(){
+  try{
+    const id=Number($("bizTaskUpdateId").value);
+    if(!Number.isInteger(id)||id<1) throw Error("Enter a valid task ID.");
+    const data=await api("/business/tasks/"+id,{method:"PATCH",headers:headers(),body:JSON.stringify({status:$("bizTaskUpdateStatus").value})});
+    $("bizTasksOut").textContent=JSON.stringify(data,null,2);
+    await businessRefresh();
+  }catch(e){$("bizTasksOut").textContent=e.message}
+}
 async function businessAsk(){
   try{
     const question=$("bizQuestion").value.trim();
