@@ -30,7 +30,7 @@ def _available_memory_mb() -> int:
 
 
 def _ollama_model() -> str:
-    configured = os.getenv("OLLAMA_MODEL", "qwen3.5:4b").strip()
+    configured = os.getenv("OLLAMA_MODEL", "qwen3.5:2b").strip()
     safe = os.getenv("OLLAMA_SAFE_MODEL", "llama3.2:1b").strip()
     allow_heavy = os.getenv("JARVIS_ALLOW_HEAVY_MODEL", "false").strip().lower() in {
         "1", "true", "yes", "on"
