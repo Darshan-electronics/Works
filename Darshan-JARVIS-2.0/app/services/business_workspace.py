@@ -329,17 +329,30 @@ def overview() -> dict[str, int]:
     }
 
 
-def context_for_question(query: str, limit: int = 20) -> dict[str, Any]:
-    """Collect a bounded local CRM context for a user-requested question."""
+def context_for_question(query: str, limit: int = 10) -> dict[str, Any]:
+    """Collect a bounded and compact local CRM context for a user question."""
     text = query.strip()
+    limit = max(1, min(int(limit), 10))
     matching_leads = list_leads(text, limit=limit) if text else []
     matching_notes = list_notes(text, limit=limit) if text else []
+
+    def compact(rows: list[dict[str, Any]], fields: tuple[str, ...]) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            for field in fields:
+                value = item.get(field)
+                if isinstance(value, str) and len(value) > 600:
+                    item[field] = value[:600] + "…"
+            result.append(item)
+        return result
+
     return {
         "overview": overview(),
-        "matching_leads": matching_leads,
-        "recent_leads": list_leads(limit=10) if not matching_leads else [],
-        "open_tasks": list_tasks("open", limit=limit),
-        "in_progress_tasks": list_tasks("in_progress", limit=limit),
-        "matching_notes": matching_notes,
-        "recent_notes": list_notes(limit=5) if not matching_notes else [],
+        "matching_leads": compact(matching_leads, ("notes",)),
+        "recent_leads": compact(list_leads(limit=5), ("notes",)) if not matching_leads else [],
+        "open_tasks": compact(list_tasks("open", limit=limit), ("description",)),
+        "in_progress_tasks": compact(list_tasks("in_progress", limit=limit), ("description",)),
+        "matching_notes": compact(matching_notes, ("content",)),
+        "recent_notes": compact(list_notes(limit=5), ("content",)) if not matching_notes else [],
     }
