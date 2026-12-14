@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/Darshan-electronics/Works/main/Dars
 
 The bootstrap clones/updates the repository and runs the Ubuntu setup.
 
-The setup installs the core stack: Python/venv, FastAPI/Uvicorn, Ollama, Qwen 3.5 9B, embeddinggemma, Qiskit + Aer, KiCad/kicad-cli when available, Verilator, Icarus Verilog, Yosys, document-generation libraries, SQLite memory/knowledge, the engineering factory, quantum engine, paper-trading engine, and the dashboard.
+The setup installs the core stack: Python/venv, FastAPI/Uvicorn, Ollama, Qwen 3.5 2B (lightweight default), embeddinggemma, Qiskit + Aer, KiCad/kicad-cli when available, Verilator, Icarus Verilog, Yosys, document-generation libraries, SQLite memory/knowledge, the engineering factory, quantum engine, paper-trading engine, and the dashboard.
 
 It creates a strong local `.env` token **only if one does not already exist**, compiles the application, starts JARVIS on localhost, and opens the dashboard.
 
@@ -42,11 +42,27 @@ When opened locally, the dashboard obtains a session token automatically from `/
 ## Capabilities
 
 ### AI
-- Local Qwen 3.5 9B chat/reasoning
+- Local Qwen 3.5 2B chat/reasoning (change `OLLAMA_MODEL` to use another installed model)
 - Local embeddings
 - SQLite-backed knowledge and memory
 - Source-backed learning
 - Web research when SearXNG is configured
+
+#### Model provider switching
+
+Ollama is the default and needs no API key. To use a cloud provider later, edit
+`.env`, set the provider, add its key and model identifier, then restart JARVIS:
+
+| Provider | `AI_PROVIDER` | Required settings |
+|---|---|---|
+| Ollama | `ollama` | `OLLAMA_MODEL` |
+| OpenAI | `openai` | `OPENAI_API_KEY`, `OPENAI_MODEL` |
+| NVIDIA API (OpenAI-compatible) | `nvidia` | `NVIDIA_API_KEY`, `OPENAI_COMPATIBLE_MODEL` |
+| OpenRouter (OpenAI-compatible) | `openrouter` | `OPENROUTER_API_KEY`, `OPENAI_COMPATIBLE_MODEL` |
+| Other compatible endpoint | `openai_compatible` | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_MODEL` |
+
+Do not place API keys in source files, frontend code, Android builds, or GitHub.
+Provider APIs may be rate-limited or billable; check the provider's current terms.
 
 ### Engineering Factory
 A project request can generate:
