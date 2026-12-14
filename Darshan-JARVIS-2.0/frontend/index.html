@@ -543,13 +543,13 @@ async function health(){
     const d=await api("/health");
     $("dot").className="dot ok";
     $("server").textContent="SYSTEM ONLINE";
-    $("coreStatus").textContent="ONLINE";
-    $("ai").textContent=d.ai;
-    $("equity0").textContent="loading";
+    if($("coreStatus"))$("coreStatus").textContent="ONLINE";
+    if($("ai"))$("ai").textContent=d.ai;
+    if($("equity0"))$("equity0").textContent="loading";
   }catch(e){
     $("dot").className="dot";
     $("server").textContent="SYSTEM OFFLINE";
-    $("coreStatus").textContent="OFFLINE";
+    if($("coreStatus"))$("coreStatus").textContent="OFFLINE";
     console.error("JARVIS health:",e);
     return;
   }
