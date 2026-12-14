@@ -255,6 +255,12 @@ The **PLAN / EXECUTE** command-console action routes requests through a permissi
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
+## Instagram creator automation roadmap
+
+See [docs/CREATOR_AUTOMATION.md](docs/CREATOR_AUTOMATION.md) for the planned research-to-Reels pipeline: dated trend research, original ideas and scripts, video production, rights checks, review queue, scheduled publishing and analytics. The initial target is 3–4 Reels per day only when enough original, approved content is ready.
+
+Instagram publishing is not connected yet. It requires a professional Creator/Business account, Meta OAuth consent, an approved publishing permission, secure token storage and a public HTTPS media host for Meta to fetch the video. The first release will create drafts and require approval; auto-publishing can be enabled later as an explicit opt-in. Revenue is not guaranteed and depends on account eligibility, audience and monetization policies.
+
 ## Reference architecture
 
 See [docs/REFERENCE_ARCHITECTURE.md](docs/REFERENCE_ARCHITECTURE.md) for how OpenUltron, OpenDex and Aura informed the JARVIS design, the risk policy, and the staged roadmap.
