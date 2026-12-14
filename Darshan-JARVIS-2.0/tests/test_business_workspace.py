@@ -70,6 +70,16 @@ class BusinessWorkspaceTests(unittest.TestCase):
         self.assertEqual(summary["leads"], 0)
         self.assertEqual(summary["notes"], 1)
 
+    def test_business_question_context_is_bounded_and_relevant(self):
+        lead = business.create_lead(company="Photonics Demo", contact_name="Meera")
+        business.create_task(title="Call photonics buyer", lead_id=lead["id"])
+        business.create_note("Photonics meeting", "Discuss prototype scope", "sales")
+        context = business.context_for_question("Photonics", limit=5)
+        self.assertEqual(len(context["matching_leads"]), 1)
+        self.assertEqual(len(context["open_tasks"]), 1)
+        self.assertEqual(len(context["matching_notes"]), 1)
+        self.assertEqual(context["overview"]["leads"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
