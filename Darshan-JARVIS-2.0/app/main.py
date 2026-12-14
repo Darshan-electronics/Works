@@ -581,7 +581,10 @@ def business_leads(q: str = "", stage: str = "", limit: int = 100):
 
 @app.post("/business/leads")
 def business_create_lead(req: BusinessLeadCreate):
-    return business_workspace.create_lead(**req.model_dump())
+    try:
+        return business_workspace.create_lead(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.patch("/business/leads/{lead_id}")
@@ -590,6 +593,8 @@ def business_update_lead(lead_id: int, req: BusinessLeadUpdate):
         return business_workspace.update_lead(lead_id, req.model_dump(exclude_unset=True))
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/business/tasks")
@@ -626,4 +631,7 @@ def business_notes(q: str = "", limit: int = 100):
 
 @app.post("/business/notes")
 def business_create_note(req: BusinessNoteCreate):
-    return business_workspace.create_note(**req.model_dump())
+    try:
+        return business_workspace.create_note(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
