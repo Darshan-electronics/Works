@@ -342,7 +342,7 @@ function stopSpeaking(){
   }
   $("voiceOrbit")?.classList.remove("speaking");
 }
-sync function speak(text){
+async function speak(text){
   if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
   stopSpeaking();
   try{
