@@ -197,6 +197,8 @@ by default, and cybersecurity functions are defensive-only.
 https://github.com/Darshan-electronics/Works/tree/main/Darshan-JARVIS-2.0
 ```
 
+For local terminal development with Codex CLI, see [docs/LOCAL_TERMINAL_ACCESS.md](docs/LOCAL_TERMINAL_ACCESS.md).
+
 
 ## Standalone desktop app
 
