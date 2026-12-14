@@ -18,6 +18,28 @@ The installer prepares Ollama, Python dependencies, a local access token, a user
 systemd service, and a GNOME autostart entry. It also runs the Python checks. The
 desktop window opens when you sign in to GNOME.
 
+At every GNOME sign-in, the JARVIS desktop window opens automatically after the
+backend is healthy and displays a desktop notification:
+
+**DARSHAN JARVIS — “Sir, any help?”**
+
+The backend is managed by the user systemd service. The desktop autostart waits
+for it instead of launching a second server process. The startup launcher does
+not request `sudo`; Electron's Linux sandbox helper is configured once by the
+installer.
+
+For an existing installation, enable/update desktop startup without rerunning
+the full model setup:
+
+```bash
+cd ~/Works/Darshan-JARVIS-2.0
+bash scripts/enable_desktop_autostart.sh
+```
+
+The graphical app starts after you sign in to GNOME. A desktop window cannot be
+shown before a graphical user session has started; the backend service can run
+earlier in the boot process.
+
 ### Ubuntu
 
 ```bash
