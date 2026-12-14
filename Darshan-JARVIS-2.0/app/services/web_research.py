@@ -3,16 +3,31 @@
 from __future__ import annotations
 
 from urllib.parse import urlparse
+from typing import Any
 
 import httpx
 
 
-async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
-    """Return up to eight normalized SearXNG results.
+def normalize_results(payload: Any, limit: int = 8) -> list[dict[str, str]]:
+    """Convert SearXNG's result payload into stable, bounded records."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+        return []
+    normalized: list[dict[str, str]] = []
+    for item in payload["results"][: max(0, limit)]:
+        if not isinstance(item, dict):
+            continue
+        normalized.append(
+            {
+                "title": str(item.get("title") or ""),
+                "url": str(item.get("url") or ""),
+                "content": str(item.get("content") or ""),
+            }
+        )
+    return normalized
 
-    An unavailable search service is represented by an empty list so callers
-    can show a useful "research unavailable" state without crashing chat.
-    """
+
+async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
+    """Return up to eight normalized SearXNG results, or [] when unavailable."""
     if not query or not query.strip() or not searxng_url:
         return []
 
@@ -32,22 +47,11 @@ async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
     except (httpx.HTTPError, ValueError):
         return []
 
-    results = payload.get("results", []) if isinstance(payload, dict) else []
-    normalized: list[dict[str, str]] = []
-    for item in results[:8]:
-        if not isinstance(item, dict):
-            continue
-        normalized.append(
-            {
-                "title": str(item.get("title") or ""),
-                "url": str(item.get("url") or ""),
-                "content": str(item.get("content") or ""),
-            }
-        )
-    return normalized
+    return normalize_results(payload)
 
 
 async def fetch_page(url: str) -> str:
+    """Fetch a page only when its URL is an absolute HTTP(S) URL."""
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("Only absolute HTTP(S) URLs can be fetched")
