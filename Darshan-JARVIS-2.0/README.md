@@ -233,6 +233,12 @@ bash scripts/start_desktop.sh
 
 The Electron shell opens the holographic JARVIS interface as its own application window rather than a normal browser tab.
 
+## Local agent and tool execution
+
+The **PLAN / EXECUTE** command-console action routes requests through a permission-controlled local tool registry. It supports system status, workspace listing and text reading, fixed read-only terminal diagnostics, opening approved desktop applications, running project tests and creating new workspace files. Actions that can change state require an explicit approval click. Model-generated shell strings are never executed.
+
+See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
+
 ## Reference architecture
 
 See [docs/REFERENCE_ARCHITECTURE.md](docs/REFERENCE_ARCHITECTURE.md) for how OpenUltron, OpenDex and Aura informed the JARVIS design, the risk policy, and the staged roadmap.
