@@ -129,8 +129,9 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     // Permit microphone access only to the local JARVIS window and origin.
-    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
       if (permission !== "media" || !webContents) return false;
+      if (details?.mediaType && details.mediaType !== "audio") return false;
       const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
         candidate.webContents === webContents
       );
