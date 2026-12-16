@@ -31,8 +31,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check Electron main-process syntax
-        run: node --check desktop/main.js
+      - name: Check Electron main and preload syntax
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
       - name: Extract and check dashboard JavaScript
         run: |
           python - <<'PY'
