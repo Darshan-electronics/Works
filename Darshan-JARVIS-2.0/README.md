@@ -255,6 +255,14 @@ The **PLAN / EXECUTE** command-console action routes requests through a permissi
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
+## Internet research, Google and Permission Guardian
+
+JARVIS can search public web sources using SearXNG, an optional Brave Search API key, and a keyless DDGS fallback. Say **"Google the latest ..."** for sourced web research, or **"Open Google for ..."** to open a browser search after explicit approval. The project does not depend on Google's Custom Search JSON API because Google has closed it to new customers; see [docs/BROWSING_AND_PERMISSIONS.md](docs/BROWSING_AND_PERMISSIONS.md).
+
+The **Permission Guardian** monitors protected agent actions, records requests and user decisions, and sends a native desktop notification when you need to approve something. The notification never grants permission; approve or reject the request in JARVIS. Recent tool activity and permission decisions are shown in the Guardian panel.
+
+Optional Brave setup: place `BRAVE_SEARCH_API_KEY` in the local ignored `.env` file. No key is needed for the SearXNG/DDGS fallback.
+
 ## Self-improvement and GitHub approval
 
 The **Self-Modification** workspace can run a read-only self-audit and prepare one-file source patches for review. The complete diff is shown before an explicit approval commits the exact patch to `jarvis/reliability-foundation` in the existing draft PR. The default branch is blocked, and secrets/runtime data are excluded. Configure GitHub CLI credentials with `gh auth login` or use a local `GITHUB_TOKEN` with repository Contents write permission. See [docs/SELF_IMPROVEMENT.md](docs/SELF_IMPROVEMENT.md).
