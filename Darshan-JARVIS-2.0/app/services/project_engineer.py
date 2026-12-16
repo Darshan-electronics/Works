@@ -29,7 +29,7 @@ APPROVED_BRANCH = "jarvis/reliability-foundation"
 
 MAX_SCAN_FILES = 700
 MAX_FILE_BYTES = 96 * 1024
-MAX_CONTEXT_CHARS = 30_000
+MAX_CONTEXT_CHARS = 16_000
 MAX_CONTEXT_FILES = 18
 MAX_PATCH_FILES = 4
 MAX_PATCH_FILE_BYTES = 32 * 1024
@@ -93,7 +93,10 @@ def _safe_project_path(relative: str, *, require_existing: bool = True) -> Path:
         raise ValueError("This file or directory is protected from project repair.")
     if Path(raw).suffix.lower() not in PATCH_SUFFIXES:
         raise ValueError("This file type is not approved for source repair.")
-    target = (PROJECT_ROOT / raw).resolve()
+    unresolved = PROJECT_ROOT / raw
+    if unresolved.is_symlink():
+        raise ValueError("Symbolic-link source files are not eligible for repair.")
+    target = unresolved.resolve()
     root = PROJECT_ROOT.resolve()
     if target != root and root not in target.parents:
         raise ValueError("Project path escapes the JARVIS source root.")
@@ -203,6 +206,8 @@ def _select_context(request: str, files: list[Path]) -> list[Path]:
     scored: list[tuple[int, Path]] = []
     explicit = _extract_trace_paths(request, files)
     explicit_map = {path: line for path, line in explicit}
+    search_hits: list[dict[str, Any]] = []
+    scanned_bytes = 0
     for path in files:
         rel = path.relative_to(PROJECT_ROOT).as_posix()
         score = 100 if path in explicit_map else 0
@@ -210,6 +215,24 @@ def _select_context(request: str, files: list[Path]) -> list[Path]:
         for word in keywords:
             if word in lower:
                 score += 8
+        source = None
+        if scanned_bytes < 8 * 1024 * 1024:
+            source = _read_utf8(path)
+            if source is not None:
+                scanned_bytes += len(source.encode("utf-8", errors="ignore"))
+        if source:
+            source_lower = source.lower()
+            matches = [word for word in keywords if len(word) >= 4 and word in source_lower]
+            if matches:
+                score += min(36, 5 * len(matches))
+                hit_lines = []
+                for line_no, line in enumerate(source.splitlines(), start=1):
+                    if any(word in line.lower() for word in matches):
+                        hit_lines.append({"line": line_no, "text": line.strip()[:220]})
+                        if len(hit_lines) >= 5:
+                            break
+                if hit_lines and len(search_hits) < 60:
+                    search_hits.append({"path": rel, "matches": matches[:8], "lines": hit_lines})
         if path.name in {"main.py", "ai.py", "agent_runtime.py", "index.html", "desktop/main.js"}:
             score += 3
         if "test" in lower or "/tests/" in lower:
@@ -290,6 +313,7 @@ def inspect_project(request: str) -> dict[str, Any]:
         "syntax_findings": syntax,
         "trace_paths": trace_paths,
         "context_paths": [p.relative_to(PROJECT_ROOT).as_posix() for p in selected],
+        "content_search_hits": search_hits,
         "inventory": inventory,
         "_selected_paths": selected,
     }
@@ -317,13 +341,18 @@ def _model_context(paths: list[Path], inventory: dict[str, Any]) -> str:
     )
     return (
         "PROJECT FILE INVENTORY (all eligible source files scanned):\n"
-        + manifest[:12_000]
+        + manifest[:6_000]
+        + "\n\nPROJECT-WIDE CONTENT SEARCH HITS:\n"
+        + json.dumps(inventory.get("content_search_hits", []), ensure_ascii=False)[:5_000]
         + "\n\nREADABLE SOURCE CONTEXT (selected relevant files):\n"
         + "".join(chunks)
     )
 
 
-def _validate_model_patch(payload: dict[str, Any]) -> list[dict[str, Any]]:
+def _validate_model_patch(
+    payload: dict[str, Any],
+    allowed_paths: set[str] | None = None,
+) -> list[dict[str, Any]]:
     raw_files = payload.get("files")
     if not isinstance(raw_files, list):
         raise ProjectEngineerError("The project model did not return a files array.")
@@ -341,6 +370,10 @@ def _validate_model_patch(payload: dict[str, Any]) -> list[dict[str, Any]]:
             raise ProjectEngineerError("Each proposed file needs a path and complete replacement content.")
         path = _safe_project_path(relative, require_existing=True)
         normalized = path.relative_to(PROJECT_ROOT.resolve()).as_posix()
+        if allowed_paths is not None and normalized not in allowed_paths:
+            raise ProjectEngineerError(
+                f"The model proposed {normalized}, which was not included in the inspected source context."
+            )
         if normalized in seen:
             raise ProjectEngineerError("The model proposed the same file more than once.")
         seen.add(normalized)
@@ -387,6 +420,16 @@ def _render_diff(patches: list[dict[str, Any]]) -> str:
 
 async def prepare_repair(request: str) -> dict[str, Any]:
     """Index the project, inspect relevant files, and ask the model for a diff."""
+    provider = os.getenv("AI_PROVIDER", "ollama").strip().lower()
+    cloud_review_allowed = os.getenv("JARVIS_ALLOW_CLOUD_CODE_REVIEW", "false").strip().lower() in {"1", "true", "yes", "on"}
+    if provider != "ollama" and not cloud_review_allowed:
+        raise ProjectEngineerError(
+            "Project source review is local-only by default. Set JARVIS_ALLOW_CLOUD_CODE_REVIEW=true only if you explicitly want source code sent to the configured cloud model."
+        )
+    if _current_branch() != APPROVED_BRANCH:
+        raise ProjectEngineerError(
+            f"Project review is restricted to {APPROVED_BRANCH}. Switch the Works checkout to that feature branch first."
+        )
     inventory = inspect_project(request)
     selected: list[Path] = inventory.pop("_selected_paths")
     findings = inventory["syntax_findings"]
@@ -430,7 +473,10 @@ async def prepare_repair(request: str) -> dict[str, Any]:
     if not isinstance(model_findings, list):
         model_findings = []
     model_findings = [str(item)[:500] for item in model_findings[:12]]
-    patches = _validate_model_patch(payload)
+    patches = _validate_model_patch(
+        payload,
+        allowed_paths=set(inventory["context_paths"]),
+    )
     report = {
         "project_root": inventory["project_root"],
         "scanned_source_files": inventory["source_file_count"],
