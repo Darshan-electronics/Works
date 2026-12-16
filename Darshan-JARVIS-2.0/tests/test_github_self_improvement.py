@@ -112,7 +112,7 @@ class GitHubSelfImprovementTests(unittest.TestCase):
         )
         args, kwargs = self.mock_api.call_args
         self.assertEqual(args[0], "PUT")
-        self.assertIn("jarvis/reliability-foundation", kwargs["payload"]["branch"])
+        self.assertIn("jarvis/reliability-foundation", args[2]["branch"])
         self.assertEqual(applied["status"], "APPLIED_TO_GITHUB")
         self.assertEqual(applied["commit_sha"], "new-commit")
 
