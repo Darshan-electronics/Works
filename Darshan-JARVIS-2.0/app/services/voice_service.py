@@ -44,8 +44,24 @@ def _load_model():
             raise VoiceUnavailableError(
                 "Vosk is not installed in the JARVIS Python environment. Run: bash scripts/setup_voice.sh"
             ) from exc
+        missing = [
+            path for path in (
+                MODEL_PATH / "am" / "final.mdl",
+                MODEL_PATH / "conf" / "model.conf",
+            )
+            if not path.is_file()
+        ]
+        if missing:
+            raise VoiceUnavailableError(
+                "Vosk model is incomplete. Missing: " + ", ".join(str(path) for path in missing)
+            )
         SetLogLevel(-1)
-        _model = Model(str(MODEL_PATH))
+        try:
+            _model = Model(str(MODEL_PATH))
+        except Exception as exc:
+            raise VoiceUnavailableError(
+                f"Could not load Vosk model at {MODEL_PATH}: {type(exc).__name__}: {str(exc)[:300]}"
+            ) from exc
         return _model
 
 
