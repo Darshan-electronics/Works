@@ -397,20 +397,68 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
     return tool, arguments, reason
 
 
-def _save_pending(tool: str, arguments: dict[str, Any], reason: str) -> str:
+def _save_pending(
+    tool: str,
+    arguments: dict[str, Any],
+    reason: str,
+    preview: str,
+    risk: str = "MEDIUM",
+) -> str:
     now = time.time()
     with _PENDING_LOCK:
         expired = [key for key, item in _PENDING.items() if now - item["created_at"] > PLAN_TTL_SECONDS]
         for key in expired:
-            _PENDING.pop(key, None)
+            old = _PENDING.pop(key, None)
+            if old:
+                from .permission_guardian import request_decided
+                request_decided(key, old["tool"], False, "EXPIRED")
         plan_id = secrets.token_urlsafe(18)
-        _PENDING[plan_id] = {
+        item = {
             "tool": tool,
             "arguments": arguments,
             "reason": reason,
+            "preview": preview,
+            "risk": risk,
             "created_at": now,
+            "expires_at": now + PLAN_TTL_SECONDS,
         }
-        return plan_id
+        _PENDING[plan_id] = item
+
+    from .permission_guardian import request_created
+    request_created(
+        plan_id,
+        tool,
+        reason,
+        risk,
+        preview,
+        item["expires_at"],
+    )
+    return plan_id
+
+
+def pending_permissions() -> list[dict[str, Any]]:
+    now = time.time()
+    expired: list[tuple[str, dict[str, Any]]] = []
+    pending: list[dict[str, Any]] = []
+    with _PENDING_LOCK:
+        for key, item in list(_PENDING.items()):
+            if now - item["created_at"] > PLAN_TTL_SECONDS:
+                expired.append((key, _PENDING.pop(key)))
+            else:
+                pending.append({
+                    "plan_id": key,
+                    "tool": item["tool"],
+                    "reason": item["reason"],
+                    "preview": item["preview"],
+                    "risk": item["risk"],
+                    "created_at": item["created_at"],
+                    "expires_at": item["expires_at"],
+                })
+    if expired:
+        from .permission_guardian import request_decided
+        for key, item in expired:
+            request_decided(key, item["tool"], False, "EXPIRED")
+    return sorted(pending, key=lambda item: item["created_at"])
 
 
 def _quick_plan(user_request: str) -> dict[str, Any] | None:
@@ -502,7 +550,6 @@ async def handle_request(user_request: str) -> dict[str, Any]:
 
     definition = next(item for item in TOOL_CATALOG if item["name"] == tool)
     if definition["risk"] == "MEDIUM":
-        plan_id = _save_pending(tool, arguments, reason)
         if tool == "run_project_tests":
             preview = "Command: python -m unittest discover -s tests -v"
         elif tool == "self_audit":
@@ -513,6 +560,7 @@ async def handle_request(user_request: str) -> dict[str, Any]:
             preview = f"New workspace file: {arguments['path']}\\nFull content to be written:\\n{arguments['content']}"
         else:
             preview = definition["description"]
+        plan_id = _save_pending(tool, arguments, reason, preview, definition["risk"])
         return {
             "status": "approval_required",
             "plan_id": plan_id,
@@ -537,9 +585,22 @@ def execute_approved_plan(plan_id: str, confirmed: bool) -> dict[str, Any]:
         item = _PENDING.pop(plan_id, None)
     if item is None:
         raise ValueError("This approval request has expired or was already used.")
+
+    from .permission_guardian import request_decided, action_completed
+    if time.time() > item.get("expires_at", item["created_at"] + PLAN_TTL_SECONDS):
+        request_decided(plan_id, item["tool"], False, "EXPIRED")
+        raise ValueError("This approval request has expired. Ask JARVIS to prepare it again.")
     if not confirmed:
+        request_decided(plan_id, item["tool"], False, "REJECTED")
         return {"status": "cancelled", "message": "Action cancelled. Nothing was executed."}
-    result = _execute_registered(item["tool"], item["arguments"])
+
+    request_decided(plan_id, item["tool"], True, "APPROVED")
+    try:
+        result = _execute_registered(item["tool"], item["arguments"])
+    except Exception as exc:
+        action_completed(item["tool"], "ERROR", type(exc).__name__)
+        raise
+    action_completed(item["tool"], "COMPLETED", "Approved action executed.")
     return {
         "status": "completed",
         "tool": item["tool"],
