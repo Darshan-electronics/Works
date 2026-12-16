@@ -10,5 +10,14 @@ contextBridge.exposeInMainWorld("jarvisDesktop", {
   openGoogleSearch(query) {
     if (typeof query !== "string" || !query.trim()) return;
     ipcRenderer.send("jarvis:open-google-search", query.trim().slice(0, 500));
+  },
+  getScreenSources() {
+    return ipcRenderer.invoke("jarvis:get-screen-sources");
+  },
+  captureScreen(sourceId) {
+    if (typeof sourceId !== "string" || !sourceId) {
+      return Promise.reject(new Error("Invalid screen source selection."));
+    }
+    return ipcRenderer.invoke("jarvis:capture-screen-source", sourceId);
   }
 });
