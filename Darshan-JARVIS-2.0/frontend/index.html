@@ -1040,8 +1040,7 @@ async function connect(){
     token=d.token;
     sessionStorage.setItem("jarvis_token",token);
     await health();
-    await refreshVoiceStatus();
-    await refreshMissionControl();
+    await refreshVoiceCockpit();
   }catch(e){
     $("server").textContent="CONNECTION ERROR";
     $("voiceStatus").textContent="JARVIS CONNECTION ERROR";
@@ -1917,6 +1916,46 @@ async function missionAskJarvis(){
   }
 }
 
+async function refreshVoiceCockpit(){
+  await Promise.allSettled([refreshVoiceStatus(),refreshMissionControl()]);
+  const mirror=[
+    ["mcAiStatus","vcAiStatus"],["mcAiDetail","vcAiDetail"],
+    ["mcResearchStatus","vcResearchStatus"],["mcResearchDetail","vcResearchDetail"],
+    ["mcVisionStatus","vcVisionStatus"],["mcVisionDetail","vcVisionDetail"],
+    ["mcApprovalCount","vcApprovalCount"],["mcApprovalDetail","vcApprovalDetail"]
+  ];
+  for(const [source,target] of mirror){
+    const from=$(source),to=$(target);
+    if(from&&to)to.textContent=from.textContent;
+  }
+  const stt=!!voiceServices?.speech_input_ready;
+  const tts=!!voiceServices?.speech_output_ready;
+  const voice=$("vcVoiceStatus"),detail=$("vcVoiceDetail");
+  if(voice)voice.textContent=stt&&tts?"READY":!stt?"INPUT NEEDED":"OUTPUT NEEDED";
+  if(detail)detail.textContent="Input "+(stt?"ready":"unavailable")+" · Output "+(tts?"ready":"unavailable");
+}
+
+async function voiceQuickAsk(){
+  const prompt=$("vcQuickPrompt").value.trim();
+  if(!prompt){
+    $("voiceQuickOutput").textContent="Type a request first, or use the central microphone.";
+    return;
+  }
+  await submitAgentRequest(prompt,"voiceQuickOutput","voiceQuickApproval",true);
+}
+
+function initVoiceCockpit(){
+  const prompt=$("vcQuickPrompt");
+  if(prompt){
+    prompt.addEventListener("keydown",event=>{
+      if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){
+        event.preventDefault();
+        voiceQuickAsk();
+      }
+    });
+  }
+}
+
 function show(id,b){
   const workspaceNames={
     missionControl:"OVERVIEW",engineering:"ENGINEERING WORKBENCH",voiceMode:"VOICE MODE",
@@ -1933,7 +1972,7 @@ function show(id,b){
   if(id==="missionControl")refreshMissionControl();
   if(id==="business")businessRefresh();
   if(id==="engineering")refreshWorkbench();
-  if(id==="voiceMode")refreshVoiceStatus();
+  if(id==="voiceMode")refreshVoiceCockpit();
   if(id==="visionMode")refreshVisionStatus();
   if(id==="permissions")refreshPermissionGuardian();
   if(id==="selfmod")refreshSelfImprovement();
@@ -2547,6 +2586,7 @@ function initVisionInput(){
 
 initVisionInput();
 initWorkbenchInputs();
+initVoiceCockpit();
 connect();setInterval(connect,30000);setInterval(refreshPermissionGuardian,5000);
 </script>
 </body></html>
