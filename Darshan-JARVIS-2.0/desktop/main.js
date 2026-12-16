@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, session, Notification, ipcMain } = require("electron");
+const { app, BrowserWindow, shell, session, Notification, ipcMain, desktopCapturer } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const http = require("http");
@@ -11,6 +11,17 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 let mainWindow = null;
+const screenSourceCache = new Map();
+const MAX_SCREEN_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function isTrustedSender(sender) {
+  const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
+    candidate.webContents === sender
+  );
+  let senderOrigin = "";
+  try { senderOrigin = new URL(sender.getURL()).origin; } catch (_) {}
+  return trustedWindow && senderOrigin === APP_ORIGIN;
+}
 
 function focusMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -130,6 +141,59 @@ if (!gotSingleInstanceLock) {
   }
 
   app.whenReady().then(async () => {
+    ipcMain.handle("jarvis:get-screen-sources", async event => {
+      if (!isTrustedSender(event.sender)) {
+        throw new Error("Screen capture is only available to the local JARVIS window.");
+      }
+      screenSourceCache.clear();
+      const sources = await desktopCapturer.getSources({
+        types: ["screen", "window"],
+        thumbnailSize: { width: 1440, height: 900 },
+        fetchWindowIcons: false
+      });
+      const available = [];
+      for (const source of sources) {
+        if (!source.thumbnail || source.thumbnail.isEmpty()) continue;
+        screenSourceCache.set(source.id, source);
+        available.push({
+          id: source.id,
+          name: String(source.name || "Screen or window").slice(0, 160),
+          thumbnail: source.thumbnail.toDataURL()
+        });
+      }
+      return available;
+    });
+
+    ipcMain.handle("jarvis:capture-screen-source", async (event, sourceId) => {
+      if (!isTrustedSender(event.sender)) {
+        throw new Error("Screen capture is only available to the local JARVIS window.");
+      }
+      if (typeof sourceId !== "string" || !sourceId) {
+        throw new Error("A screen source must be selected first.");
+      }
+      const source = screenSourceCache.get(sourceId);
+      if (!source || !source.thumbnail || source.thumbnail.isEmpty()) {
+        throw new Error("That screen preview expired. Open the screen picker and select again.");
+      }
+
+      let image = source.thumbnail;
+      let encoded = image.toJPEG(82);
+      if (encoded.length > MAX_SCREEN_IMAGE_BYTES) {
+        image = image.resize({ width: 1280, height: 800, quality: "good" });
+        encoded = image.toJPEG(68);
+      }
+      screenSourceCache.clear();
+      if (!encoded.length || encoded.length > MAX_SCREEN_IMAGE_BYTES) {
+        throw new Error("The selected screen image is larger than 5 MiB. Choose a smaller window or reduce display resolution.");
+      }
+      return {
+        mime_type: "image/jpeg",
+        data_base64: encoded.toString("base64"),
+        size_bytes: encoded.length,
+        source_name: String(source.name || "Screen or window").slice(0, 160)
+      };
+    });
+
     ipcMain.on("jarvis:open-google-search", (event, rawQuery) => {
       const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
         candidate.webContents === event.sender
