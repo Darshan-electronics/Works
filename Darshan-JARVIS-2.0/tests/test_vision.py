@@ -51,7 +51,7 @@ class VisionValidationTests(unittest.TestCase):
             validate_image_attachments([item] * (MAX_IMAGES + 1))
 
     def test_rejects_images_with_empty_or_oversized_data(self):
-        with self.assertRaisesRegex(ValueError, "empty"):
+        with self.assertRaisesRegex(ValueError, "no image data"):
             validate_image_attachments([{
                 "mime_type": "image/png",
                 "data_base64": base64.b64encode(b"").decode(),
