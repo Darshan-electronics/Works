@@ -248,13 +248,25 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 @media(max-width:560px){.wb-panel{padding:11px}.wb-app-launchers{grid-template-columns:1fr}.wb-editor-actions{align-items:flex-start;flex-direction:column}.wb-workspace-bar{align-items:flex-start;flex-direction:column}.wb-footer{flex-direction:column}}
 </style>
 </head>
-<body>
-<header><div class="brand"><span class="brand-mark">J</span><span>DARSHAN // JARVIS 2.0</span></div><div class="status"><span id="dot" class="dot"></span><span id="server">SYSTEM OFFLINE</span><span class="header-divider"></span><span class="header-local">LOCAL AI NODE</span></div></header>
+<body class="mission-control-ui">
+<header class="mc-header">
+  <div class="mc-brand"><span class="mc-brand-mark">J</span><span class="mc-brand-name">DARSHAN <b>JARVIS</b><small>ENGINEERING INTELLIGENCE</small></span></div>
+  <div class="mc-header-context"><span class="mc-context-kicker">WORKSPACE</span><span class="mc-context-name">MISSION CONTROL <i>/</i> <b id="mcCurrentWorkspace">OVERVIEW</b></span></div>
+  <div class="mc-header-actions">
+    <span class="mc-build-tag">MISSION CONTROL · V2</span>
+    <div class="mc-connection"><span id="dot" class="dot"></span><span id="server">SYSTEM OFFLINE</span><small>LOCAL NODE</small></div>
+    <button class="mc-header-button" onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))"><span>◈</span> APPROVALS</button>
+    <button class="mc-header-button mc-header-primary" onclick="show('voiceMode',document.querySelector('.nav-link[onclick*=\'voiceMode\']'))"><span>◉</span> VOICE</button>
+  </div>
+</header>
 <div class="app-shell">
 <aside class="app-sidebar">
   <div class="sidebar-caption">WORKSPACE</div>
   <nav class="side-nav">
-    <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
+    <div class="sidebar-caption mc-side-group">OVERVIEW</div>
+    <button class="nav-link active" onclick="show('missionControl',this)"><span class="nav-symbol">▦</span><span>Mission Control</span></button>
+    <div class="sidebar-caption mc-side-group">ASSISTANT</div>
+    <button class="nav-link" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
     <button class="nav-link" onclick="show('visionMode',this)"><span class="nav-symbol">▧</span><span>Vision & Screen</span></button>
     <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
     <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Workbench</span></button>
@@ -275,7 +287,47 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
   </div>
 </aside>
 <main>
-<section id="voiceMode" class="section active">
+<section id="missionControl" class="section active">
+  <div class="mc-page-top">
+    <div><div class="mc-eyebrow">ENGINEERING OPERATIONS · PRIVATE NODE</div><h1>Mission Control</h1><p>Your engineering workspace, AI research and desktop tools in one command centre.</p></div>
+    <div class="mc-page-actions"><span class="mc-session-chip"><i></i> PRIVATE WORKSTATION</span><button class="mc-outline-button" onclick="refreshMissionControl()">↻ REFRESH STATUS</button></div>
+  </div>
+  <div class="mc-hero">
+    <div class="mc-hero-content">
+      <span class="mc-eyebrow">DARSHAN JARVIS 2.0 · PERSONAL ENGINEERING SYSTEM</span>
+      <h2>Build. Simulate. <em>Discover.</em></h2>
+      <p>Move from an idea to a circuit, from RTL to waveforms, or from a technical question to sourced research. Your tools and JARVIS copilot are ready in one workspace.</p>
+      <div class="mc-hero-actions">
+        <button class="mc-hero-primary" onclick="show('engineering',document.querySelector('.nav-link[onclick*=\'engineering\']'))">OPEN ENGINEERING WORKBENCH <span>↗</span></button>
+        <button class="mc-hero-secondary" onclick="show('command',document.querySelector('.nav-link[onclick*=\'command\']'))">ASK JARVIS <span>→</span></button>
+      </div>
+      <div class="mc-hero-foot"><span><i></i> LOCAL-FIRST AI</span><span>HDL · PCB · QUANTUM · RESEARCH</span></div>
+    </div>
+    <div class="mc-hero-visual" aria-hidden="true"><div class="mc-orbit mc-orbit-a"></div><div class="mc-orbit mc-orbit-b"></div><div class="mc-orbit mc-orbit-c"></div><div class="mc-core"><span>J</span></div><div class="mc-visual-label mc-visual-top">ENGINEERING NODE <b>01</b></div><div class="mc-visual-label mc-visual-bottom">INTELLIGENCE SYSTEM / ACTIVE</div></div>
+  </div>
+  <div class="mc-status-grid">
+    <div class="mc-status-card"><div class="mc-card-top"><span>AI ENGINE</span><span class="mc-card-icon">✦</span></div><strong id="mcAiStatus">CHECKING</strong><small id="mcAiDetail">Local model connection</small><div class="mc-card-line"><i id="mcAiBar"></i></div></div>
+    <div class="mc-status-card"><div class="mc-card-top"><span>WEB RESEARCH</span><span class="mc-card-icon">⌕</span></div><strong id="mcResearchStatus">CHECKING</strong><small id="mcResearchDetail">Search providers</small><div class="mc-card-line"><i id="mcResearchBar"></i></div></div>
+    <div class="mc-status-card"><div class="mc-card-top"><span>VISION ENGINE</span><span class="mc-card-icon">▧</span></div><strong id="mcVisionStatus">CHECKING</strong><small id="mcVisionDetail">Image-capable model</small><div class="mc-card-line"><i id="mcVisionBar"></i></div></div>
+    <div class="mc-status-card"><div class="mc-card-top"><span>APPROVAL QUEUE</span><span class="mc-card-icon">◈</span></div><strong id="mcApprovalCount">—</strong><small id="mcApprovalDetail">Waiting for your review</small><div class="mc-card-line"><i id="mcApprovalBar"></i></div></div>
+  </div>
+  <div class="mc-section-heading"><div><span class="mc-eyebrow">YOUR ENVIRONMENT</span><h2>Workspaces</h2></div><span>SELECT A MODULE TO CONTINUE <b>↘</b></span></div>
+  <div class="mc-workspace-grid">
+    <button class="mc-workspace-card mc-feature-card" onclick="show('engineering',document.querySelector('.nav-link[onclick*=\'engineering\']'))"><span class="mc-workspace-symbol">⌘</span><span class="mc-workspace-meta">01 / BUILD & DEBUG</span><strong>Engineering Workbench</strong><p>Project explorer, source editor, diagnostics, EDA launchers and waveform viewer.</p><span class="mc-workspace-link">OPEN WORKBENCH ↗</span></button>
+    <button class="mc-workspace-card" onclick="show('vlsi',document.querySelector('.nav-link[onclick*=\'vlsi\']'))"><span class="mc-workspace-symbol">▦</span><span class="mc-workspace-meta">02 / DIGITAL DESIGN</span><strong>VLSI / ASIC</strong><p>RTL architecture, verification, synthesis and implementation planning.</p><span class="mc-workspace-link">OPEN MODULE ↗</span></button>
+    <button class="mc-workspace-card" onclick="show('quantum',document.querySelector('.nav-link[onclick*=\'quantum\']'))"><span class="mc-workspace-symbol">⚛</span><span class="mc-workspace-meta">03 / COMPUTING</span><strong>Quantum Lab</strong><p>Quantum circuits, Qiskit analysis and simulation workflows.</p><span class="mc-workspace-link">OPEN MODULE ↗</span></button>
+    <button class="mc-workspace-card" onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))"><span class="mc-workspace-symbol">▧</span><span class="mc-workspace-meta">04 / MULTIMODAL</span><strong>Vision & Screen</strong><p>Paste a screenshot or capture a window and ask JARVIS what it sees.</p><span class="mc-workspace-link">OPEN MODULE ↗</span></button>
+    <button class="mc-workspace-card" onclick="show('learning',document.querySelector('.nav-link[onclick*=\'learning\']'))"><span class="mc-workspace-symbol">⌕</span><span class="mc-workspace-meta">05 / KNOWLEDGE</span><strong>Research Studio</strong><p>Browse technical topics, collect sources and build a research library.</p><span class="mc-workspace-link">OPEN MODULE ↗</span></button>
+    <button class="mc-workspace-card" onclick="show('business',document.querySelector('.nav-link[onclick*=\'business\']'))"><span class="mc-workspace-symbol">▣</span><span class="mc-workspace-meta">06 / OPERATIONS</span><strong>Business Desk</strong><p>Organise leads, follow-ups, business notes and tasks.</p><span class="mc-workspace-link">OPEN MODULE ↗</span></button>
+  </div>
+  <div class="mc-bottom-grid">
+    <div class="mc-quick-console"><div class="mc-console-head"><div><span class="mc-eyebrow">JARVIS COPILOT</span><h3>What are we working on?</h3></div><span class="mc-copilot-mark">J</span></div><textarea id="mcPrompt" rows="3" placeholder="Ask about a circuit, debug an error, research a component, plan a project..."></textarea><div class="mc-console-actions"><button onclick="missionAskJarvis()">SEND TO JARVIS <span>↗</span></button><button class="mc-quiet-action" onclick="show('voiceMode',document.querySelector('.nav-link[onclick*=\'voiceMode\']'))">◉ START VOICE</button></div><pre id="mcCopilotOutput">Your engineering copilot is ready.</pre></div>
+    <div class="mc-activity-card"><div class="mc-console-head"><div><span class="mc-eyebrow">SYSTEM SNAPSHOT</span><h3>Workstation status</h3></div><span class="mc-snapshot-icon">◫</span></div><div class="mc-snapshot-row"><span>Platform</span><b>Rocky Linux · GNOME</b></div><div class="mc-snapshot-row"><span>Backend</span><b id="mcBackendStatus">Connecting…</b></div><div class="mc-snapshot-row"><span>Voice input</span><b id="mcSttStatus">Checking…</b></div><div class="mc-snapshot-row"><span>Voice output</span><b id="mcTtsStatus">Checking…</b></div><button class="mc-activity-link" onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))">REVIEW PERMISSIONS & ACTIVITY ↗</button></div>
+  </div>
+  <div class="mc-footer-note"><span>DARSHAN JARVIS 2.0</span><span>MISSION CONTROL BUILD · MC-2026.12.16</span></div>
+</section>
+
+<section id="voiceMode" class="section">
 <div class="voice-heading">
   <div><div class="eyebrow">PERSONAL VOICE ASSISTANT</div><h1>Talk to JARVIS</h1><p>Speak naturally. JARVIS will listen, understand, and answer aloud.</p></div>
   <div class="voice-mode-pill"><span class="mini-dot live"></span> PRIVATE · ON-DEVICE</div>
