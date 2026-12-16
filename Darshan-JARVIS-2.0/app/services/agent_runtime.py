@@ -543,6 +543,16 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
     for phrases, plan in direct:
         if any(phrase in text for phrase in phrases):
             return plan
+
+    # Robustly catch natural phrasings beyond the exact examples above.
+    project_actions = ("fix", "debug", "repair", "change", "edit", "modify", "update", "improve", "inspect", "find", "trace")
+    project_targets = ("code", "codebase", "project", "master", "bug", "bugs", "error", "errors", "application", "app", "repository", "repo")
+    if any(action in text for action in project_actions) and any(target in text for target in project_targets):
+        return {
+            "tool": "project_engineer",
+            "arguments": {"request": user_request.strip()},
+            "reason": "You asked JARVIS to inspect the project, trace the reported defect/change across relevant files and tests, and prepare an approval-gated repair.",
+        }
     return None
 
 
