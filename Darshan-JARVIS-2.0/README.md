@@ -248,9 +248,13 @@ The desktop must have a working microphone and GNOME/Electron microphone permiss
 
 ## Local agent and tool execution
 
-The **PLAN / EXECUTE** command-console action routes requests through a permission-controlled tool registry. It supports public web research (SearXNG with keyless DDGS fallback), system status, workspace listing and text reading, fixed read-only terminal diagnostics, opening approved desktop applications, running project tests and creating new workspace files. Actions that can change state require an explicit approval click. Model-generated shell strings are never executed.
+The **PLAN / DEBUG / EXECUTE** command-console action routes requests through a permission-controlled tool registry. It supports public web research, system status, workspace inspection, fixed read-only diagnostics, approved application launches, tests, and the **Project Engineer** repair workflow.
 
-See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
+Say "there is an error in the JARVIS project", "debug the voice service", or "change the master code". Project Engineer indexes the eligible source tree, searches file contents for error symbols, inspects relevant modules and tests, and prepares a bounded multi-file diff. The exact patch is shown in Permission Guardian and nothing changes until you approve it. After approval, JARVIS applies the patch on `jarvis/reliability-foundation`, checks file hashes and Git state, runs the self-audit, and automatically restores the touched files if verification fails. Successful edits remain local and uncommitted for your review; JARVIS does not push them automatically.
+
+Project source is sent to local Ollama by default. Cloud code review is blocked unless you explicitly set `JARVIS_ALLOW_CLOUD_CODE_REVIEW=true` in the ignored local `.env`. The project repair tool does not run arbitrary model-generated shell commands.
+
+See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) and [docs/PROJECT_ENGINEER.md](docs/PROJECT_ENGINEER.md) for prompts, repair scope, approval flow and security boundaries.
 
 ## Mission Control Engineering Workbench
 
