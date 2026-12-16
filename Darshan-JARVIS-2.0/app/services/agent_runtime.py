@@ -15,7 +15,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 from urllib.parse import quote_plus
 from typing import Any
@@ -200,13 +199,11 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         query = arguments.get("query")
         if not isinstance(query, str) or not query.strip():
             raise ValueError("A Google search query is required.")
-        search_url = "https://www.google.com/search?q=" + quote_plus(query.strip()[:500])
-        opened = webbrowser.open_new_tab(search_url)
         return {
-            "ok": bool(opened),
-            "search_engine": "Google",
-            "url": search_url,
-            "message": "Opened Google Search in the default browser." if opened else "Could not launch the default browser.",
+            "ok": True,
+            "action": "open_google_search",
+            "query": query.strip()[:500],
+            "message": "Google Search is ready to open in your desktop browser.",
         }
 
     if name == "list_workspace":
