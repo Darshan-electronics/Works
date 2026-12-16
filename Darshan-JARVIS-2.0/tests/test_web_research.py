@@ -53,6 +53,14 @@ class WebResearchTests(unittest.TestCase):
             result = asyncio.run(search_with_fallback("test", []))
         self.assertEqual(result, expected)
 
+    def test_brave_provider_is_tried_before_keyless_ddgs(self):
+        expected = [{"title": "Brave", "url": "https://example.com", "content": "snippet"}]
+        with patch("app.services.web_research._brave_search_sync", return_value=expected):
+            with patch("app.services.web_research._ddgs_search_sync") as ddgs:
+                result = asyncio.run(search_with_fallback("test", []))
+        self.assertEqual(result, expected)
+        ddgs.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
