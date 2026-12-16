@@ -92,12 +92,52 @@ class AgentRuntimeTests(unittest.TestCase):
         cancelled = agent.execute_approved_plan(result["plan_id"], False)
         self.assertEqual(cancelled["status"], "cancelled")
 
-    def test_fix_yourself_request_routes_to_read_only_self_audit(self):
+    def test_fix_yourself_request_routes_to_project_engineer(self):
         plan = agent._quick_plan(
             "I give you permission to fix yourself and all the bugs and places you can improve"
         )
-        self.assertEqual(plan["tool"], "self_audit")
-        self.assertEqual(plan["arguments"], {})
+        self.assertEqual(plan["tool"], "project_engineer")
+        self.assertIn("fix yourself", plan["arguments"]["request"])
+
+    def test_natural_debug_phrases_route_to_project_engineer(self):
+        for request in (
+            "There is some error in the JARVIS project",
+            "Please debug the voice recognition code",
+            "Change the master code to fix this bug",
+            "The app is not working, find and repair the error",
+        ):
+            with self.subTest(request=request):
+                plan = agent._quick_plan(request)
+                self.assertIsNotNone(plan)
+                self.assertEqual(plan["tool"], "project_engineer")
+                self.assertEqual(plan["arguments"]["request"], request)
+
+    def test_project_engineer_plan_requires_a_concrete_request(self):
+        with self.assertRaisesRegex(ValueError, "exact error"):
+            agent._validate_plan({
+                "tool": "project_engineer",
+                "arguments": {},
+                "reason": "debug project",
+            })
+
+    def test_project_engineer_request_requires_approval_before_patch(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        proposal = {
+            "status": "patch_ready",
+            "message": "Inspected 40 source files and prepared a repair.",
+            "preview": "Unified diff: app/main.py",
+            "report": {"source_file_count": 40, "context_paths": ["app/main.py"]},
+            "patches": [{"path": "app/main.py", "content": "new", "original_content": "old"}],
+        }
+        with patch("app.services.project_engineer.prepare_repair", new=AsyncMock(return_value=proposal)):
+            result = asyncio.run(agent.handle_request("fix the error in the project"))
+        self.assertEqual(result["status"], "approval_required")
+        self.assertEqual(result["risk"], "HIGH")
+        self.assertIn("Unified diff", result["preview"])
+        cancelled = agent.execute_approved_plan(result["plan_id"], False)
+        self.assertEqual(cancelled["status"], "cancelled")
 
     def test_self_audit_action_is_approval_gated(self):
         import asyncio
