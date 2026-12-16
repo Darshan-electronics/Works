@@ -1042,6 +1042,419 @@ async function validateProject(){$("validateout").textContent="VALIDATING...";tr
 async function qAnalyze(){$("qout").textContent="ANALYZING...";try{$("qout").textContent=JSON.stringify(await api("/quantum/analyze",{method:"POST",headers:headers(),body:JSON.stringify({request:$("qrequest").value})}),null,2)}catch(e){$("qout").textContent=e.message}}
 async function bell(){$("bellout").textContent="SIMULATING...";try{$("bellout").textContent=JSON.stringify(await api("/quantum/bell",{method:"POST",headers:headers()}),null,2)}catch(e){$("bellout").textContent=e.message}}
 async function tradingStatus(){try{let d=await api("/trading/status",{headers:headers()});const a=d.account||{},r=d.risk||{},p=d.positions||[];$("equity").textContent="$"+Number(a.equity||0).toFixed(2);$("equity0").textContent="$"+Number(a.equity||0).toFixed(2);$("positions").textContent=p.length;$("risk").textContent=Number(r.max_daily_loss_pct||0)+"%";$("tradeout").textContent=JSON.stringify(d,null,2)}catch(e){$("tradeout").textContent=e.message}}
+let workbenchSchematicUrl = "";
+
+function setWorkbenchPanel(name,button){
+  document.querySelectorAll(".wb-tab").forEach(item=>item.classList.remove("active"));
+  document.querySelectorAll(".wb-panel").forEach(item=>item.classList.remove("active"));
+  if(button)button.classList.add("active");
+  const panel=$("wbPanel"+name.charAt(0).toUpperCase()+name.slice(1));
+  if(panel)panel.classList.add("active");
+  if(name==="wave"&&window.lastWorkbenchVcd)drawWorkbenchVcd(window.lastWorkbenchVcd);
+}
+
+function setWorkbenchPrompt(value){
+  $("wbCopilotPrompt").value=value;
+  $("wbCopilotPrompt").focus();
+}
+
+async function refreshWorkbench(){
+  const count=$("wbToolCount");
+  const summary=$("wbToolSummary");
+  if(!token)return;
+  count.textContent="Checking tools…";
+  try{
+    const status=await api("/workbench/status",{headers:headers()});
+    count.textContent=status.installed+" / "+status.total+" available";
+    summary.textContent=status.message;
+    const grid=$("wbToolCards");
+    grid.replaceChildren();
+    for(const item of status.tools){
+      const pill=document.createElement("div");
+      pill.className="wb-tool-pill"+(item.installed?" ready":"");
+      const dot=document.createElement("i");
+      const name=document.createElement("span");
+      name.textContent=item.name;
+      pill.title=item.installed?item.path:item.command+" was not found in the JARVIS service PATH";
+      pill.append(dot,name);
+      grid.append(pill);
+    }
+  }catch(error){
+    count.textContent="Status unavailable";
+    summary.textContent=error.message;
+  }
+  await refreshWorkbenchFiles();
+}
+
+async function refreshWorkbenchFiles(){
+  const target=$("wbFileTree");
+  if(!target)return;
+  const path=$("wbExplorerPath").value.trim()||".";
+  target.textContent="Loading workspace...";
+  try{
+    const result=await api("/workbench/files?path="+encodeURIComponent(path),{headers:headers()});
+    $("wbExplorerTitle").textContent=result.path==="."?"JARVIS WORKSPACE":result.path.toUpperCase();
+    target.replaceChildren();
+
+    if(result.path!=="."){
+      const parent=document.createElement("button");
+      parent.className="wb-file-row dir";
+      parent.innerHTML='<span class="wb-file-symbol">↰</span><span class="wb-file-name">.. parent folder</span>';
+      parent.onclick=()=>{
+        const parts=result.path.split("/").filter(Boolean);
+        parts.pop();
+        $("wbExplorerPath").value=parts.join("/")||".";
+        refreshWorkbenchFiles();
+      };
+      target.append(parent);
+    }
+
+    if(!result.items.length){
+      const empty=document.createElement("div");
+      empty.className="wb-empty";
+      empty.textContent="This folder is empty.";
+      target.append(empty);
+      return;
+    }
+
+    for(const item of result.items){
+      const button=document.createElement("button");
+      button.className="wb-file-row "+(item.type==="directory"?"dir":"file");
+      const symbol=document.createElement("span");
+      symbol.className="wb-file-symbol";
+      symbol.textContent=item.type==="directory"?"▰":item.type==="symlink"?"↗":"‹/›";
+      const label=document.createElement("span");
+      label.className="wb-file-name";
+      label.textContent=item.name;
+      const size=document.createElement("span");
+      size.className="wb-file-size";
+      size.textContent=item.type==="file"?formatWorkbenchBytes(item.size_bytes):"";
+      button.append(symbol,label,size);
+      button.title=item.name;
+      if(item.type==="directory"){
+        button.onclick=()=>{
+          $("wbExplorerPath").value=(result.path==="."?"":result.path+"/")+item.name;
+          refreshWorkbenchFiles();
+        };
+      }else if(item.type==="file"){
+        const relative=(result.path==="."?"":result.path+"/")+item.name;
+        button.onclick=()=>workbenchOpenFile(relative);
+      }else{
+        button.disabled=true;
+      }
+      target.append(button);
+    }
+  }catch(error){
+    target.textContent="FILE EXPLORER ERROR: "+error.message;
+  }
+}
+
+function formatWorkbenchBytes(value){
+  if(value===null||value===undefined)return "";
+  if(value<1024)return value+" B";
+  if(value<1024*1024)return (value/1024).toFixed(1)+" KB";
+  return (value/(1024*1024)).toFixed(1)+" MB";
+}
+
+async function workbenchOpenFile(path){
+  const requested=(path||$("wbEditorPath").value).trim();
+  if(!requested){
+    $("wbWorkbenchFeedback").textContent="Enter or select a workspace-relative file path.";
+    return;
+  }
+  $("wbEditorStatus").textContent="Reading "+requested+"…";
+  $("wbEditorContent").value="";
+  try{
+    const result=await api("/workbench/file?path="+encodeURIComponent(requested),{headers:headers()});
+    $("wbEditorPath").value=result.path;
+    $("wbEditorContent").value=result.content;
+    $("wbEditorStatus").textContent="Loaded "+result.path+" · "+formatWorkbenchBytes(result.size_bytes)+" · read-only source";
+    setWorkbenchPanel("code",document.querySelector('.wb-tab[onclick*="code"]'));
+  }catch(error){
+    $("wbEditorStatus").textContent="Could not open file";
+    $("wbWorkbenchFeedback").textContent="EDITOR: "+error.message;
+  }
+}
+
+async function workbenchCopyCode(){
+  try{
+    await navigator.clipboard.writeText($("wbEditorContent").value);
+    $("wbEditorStatus").textContent="Editor contents copied to clipboard.";
+  }catch(error){
+    $("wbEditorStatus").textContent="Clipboard unavailable: "+error.message;
+  }
+}
+
+async function workbenchProposeFile(){
+  const path=$("wbEditorPath").value.trim();
+  const content=$("wbEditorContent").value;
+  if(!path||!content){
+    $("wbWorkbenchFeedback").textContent="Enter a new file path and its content before requesting approval.";
+    return;
+  }
+  $("wbWorkbenchFeedback").textContent="Preparing a new-file proposal...";
+  try{
+    const result=await api("/workbench/file-proposals",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({
+        path,
+        content,
+        reason:"Create a new engineering source file from the Workbench editor."
+      })
+    });
+    $("wbWorkbenchFeedback").textContent=result.message+" "+result.preview+" Open Permission Guardian to approve or reject.";
+    $("wbEditorStatus").textContent="Awaiting your approval in Permission Guardian.";
+    await refreshPermissionGuardian();
+  }catch(error){
+    $("wbWorkbenchFeedback").textContent="FILE PROPOSAL FAILED: "+error.message;
+  }
+}
+
+async function runWorkbenchDiagnostic(){
+  const id=$("wbDiagnostic").value;
+  const output=$("wbTerminalOutput");
+  output.textContent="Running registered diagnostic: "+id+"…";
+  $("wbTerminalResult").textContent="RUNNING";
+  try{
+    const result=await api("/workbench/diagnostic",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({diagnostic:id})
+    });
+    const lines=[
+      "$ "+id,
+      "exit code: "+(result.exit_code??"—"),
+      ""
+    ];
+    if(result.stdout)lines.push(result.stdout.trimEnd());
+    if(result.stderr)lines.push("\\nSTDERR:\\n"+result.stderr.trimEnd());
+    if(result.error)lines.push("ERROR: "+result.error);
+    if(!result.stdout&&!result.stderr&&!result.error)lines.push(JSON.stringify(result,null,2));
+    output.textContent=lines.join("\\n");
+    $("wbTerminalResult").textContent=result.ok?"COMPLETED":"EXIT "+(result.exit_code??"ERROR");
+  }catch(error){
+    output.textContent="DIAGNOSTIC FAILED: "+error.message;
+    $("wbTerminalResult").textContent="FAILED";
+  }
+}
+
+function launchWorkbenchApp(application){
+  const requests={
+    kicad:"open kicad",
+    klayout:"open klayout",
+    ngspice:"open ngspice",
+    gtkwave:"open gtkwave",
+    code_editor:"open vscode"
+  };
+  const request=requests[application];
+  if(!request){
+    $("wbWorkbenchFeedback").textContent="Unsupported application shortcut.";
+    return;
+  }
+  submitAgentRequest(request,"wbCopilotOutput","wbCopilotApproval",false);
+}
+
+async function askWorkbenchCopilot(){
+  const prompt=$("wbCopilotPrompt").value.trim();
+  if(!prompt){
+    $("wbCopilotOutput").textContent="Enter an engineering question first.";
+    return;
+  }
+  $("wbCopilotOutput").textContent="JARVIS IS THINKING…";
+  try{
+    const result=await api("/chat",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({message:prompt})
+    });
+    $("wbCopilotOutput").textContent=result.answer||"No response was returned.";
+    if(voiceEnabled&&voiceServices.speech_output_ready)await speak(result.answer);
+  }catch(error){
+    $("wbCopilotOutput").textContent="COPILOT ERROR: "+error.message;
+  }
+}
+
+async function researchWorkbenchCopilot(){
+  const prompt=$("wbCopilotPrompt").value.trim();
+  if(!prompt){
+    $("wbCopilotOutput").textContent="Enter a research question first.";
+    return;
+  }
+  submitAgentRequest("research "+prompt,"wbCopilotOutput","wbCopilotApproval",false);
+}
+
+function showWorkbenchSchematic(file){
+  const preview=$("wbSchematicPreview");
+  if(workbenchSchematicUrl)URL.revokeObjectURL(workbenchSchematicUrl);
+  if(!file){
+    preview.textContent="No design export selected.";
+    return;
+  }
+  const allowed=["image/png","image/jpeg","image/webp","application/pdf"];
+  if(!allowed.includes(file.type)){
+    preview.textContent="Unsupported file type. Select PNG, JPEG, WebP or PDF.";
+    return;
+  }
+  if(file.size>15*1024*1024){
+    preview.textContent="The preview file must be 15 MiB or smaller.";
+    return;
+  }
+  workbenchSchematicUrl=URL.createObjectURL(file);
+  preview.replaceChildren();
+  if(file.type==="application/pdf"){
+    const object=document.createElement("object");
+    object.type="application/pdf";
+    object.data=workbenchSchematicUrl;
+    object.width="100%";
+    object.height="360";
+    object.textContent="PDF preview is not available in this desktop runtime.";
+    preview.append(object);
+  }else{
+    const image=document.createElement("img");
+    image.src=workbenchSchematicUrl;
+    image.alt="Local schematic or PCB preview";
+    preview.append(image);
+  }
+  const label=document.createElement("span");
+  label.textContent=file.name+" · "+formatWorkbenchBytes(file.size)+" · preview stays in this desktop session";
+  preview.append(label);
+}
+
+async function loadWorkbenchVcd(file){
+  if(!file)return;
+  if(file.size>5*1024*1024){
+    $("wbWaveStatus").textContent="VCD exceeds the 5 MiB limit.";
+    return;
+  }
+  $("wbWaveStatus").textContent="Parsing "+file.name+"…";
+  try{
+    const text=await file.text();
+    const parsed=parseWorkbenchVcd(text);
+    if(!parsed.signals.length)throw Error("No supported signal definitions were found in the VCD file.");
+    window.lastWorkbenchVcd=parsed;
+    $("wbWaveEmpty").hidden=true;
+    $("wbWaveStatus").textContent=file.name+" · "+parsed.signals.length+" signals";
+    $("wbWaveTime").textContent="TIME "+parsed.minTime+" → "+parsed.maxTime;
+    drawWorkbenchVcd(parsed);
+  }catch(error){
+    $("wbWaveStatus").textContent="VCD ERROR: "+error.message;
+    $("wbWaveEmpty").hidden=false;
+  }
+}
+
+function parseWorkbenchVcd(source){
+  const lines=source.split(/\\r?\\n/);
+  const vars=[];
+  const byId=new Map();
+  let inDefinitions=true;
+  let currentTime=0;
+  let minTime=Infinity;
+  let maxTime=0;
+  for(const rawLine of lines){
+    const line=rawLine.trim();
+    if(!line)continue;
+    if(inDefinitions){
+      const match=line.match(/^\\$var\\s+\\S+\\s+(\\d+)\\s+(\\S+)\\s+(.+?)\\s+\\$end$/);
+      if(match){
+        const item={width:Number(match[1]),id:match[2],name:match[3],events:[]};
+        if(!byId.has(item.id)&&vars.length<16){
+          vars.push(item);
+          byId.set(item.id,item);
+        }
+      }
+      if(line.startsWith("$enddefinitions"))inDefinitions=false;
+      continue;
+    }
+    if(line[0]==="#"){
+      const time=Number(line.slice(1));
+      if(Number.isFinite(time)){
+        currentTime=time;
+        minTime=Math.min(minTime,time);
+        maxTime=Math.max(maxTime,time);
+      }
+      continue;
+    }
+    let value="",id="";
+    const scalar=line.match(/^([01xXzZ])([^\\s]+)$/);
+    const vector=line.match(/^b([01xXzZ]+)\\s+([^\\s]+)$/i);
+    if(scalar){value=scalar[1].toLowerCase();id=scalar[2];}
+    else if(vector){value=vector[1].toLowerCase();id=vector[2];}
+    else continue;
+    const signal=byId.get(id);
+    if(!signal)continue;
+    signal.events.push({time:currentTime,value});
+  }
+  if(!Number.isFinite(minTime))minTime=0;
+  for(const signal of vars)signal.events.sort((a,b)=>a.time-b.time);
+  return {signals:vars.filter(item=>item.events.length),minTime,maxTime};
+}
+
+function drawWorkbenchVcd(data){
+  const canvas=$("wbWaveCanvas");
+  const wrap=canvas.parentElement;
+  const width=Math.max(wrap.clientWidth-2,860);
+  const labelWidth=155;
+  const top=24;
+  const rowHeight=38;
+  const height=top+data.signals.length*rowHeight+28;
+  canvas.width=width;
+  canvas.height=height;
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle="#070c12";
+  ctx.fillRect(0,0,width,height);
+  const x0=labelWidth;
+  const x1=width-18;
+  const span=Math.max(1,data.maxTime-data.minTime);
+  ctx.font="10px ui-monospace,monospace";
+  for(let grid=0;grid<=10;grid++){
+    const x=x0+(x1-x0)*grid/10;
+    ctx.strokeStyle="#24313d";
+    ctx.beginPath();ctx.moveTo(x,8);ctx.lineTo(x,height-16);ctx.stroke();
+    ctx.fillStyle="#708397";
+    const value=Math.round(data.minTime+span*grid/10);
+    ctx.fillText(String(value),x-8,height-4);
+  }
+  data.signals.forEach((signal,index)=>{
+    const y=top+index*rowHeight;
+    ctx.strokeStyle="#182431";
+    ctx.beginPath();ctx.moveTo(0,y+rowHeight-5);ctx.lineTo(width,y+rowHeight-5);ctx.stroke();
+    ctx.fillStyle="#b5c0cb";
+    ctx.font="10px ui-monospace,monospace";
+    ctx.fillText(signal.name.slice(0,22),8,y+17);
+    ctx.fillStyle="#73879a";
+    ctx.fillText(signal.width>1?"["+signal.width+"]":"",8,y+29);
+    let state="x";
+    let previousX=x0;
+    const level=value=>value==="1"||(/^b[01]+$/i.test(value)&&parseInt(value.slice(1),2)>0)?"high":/^[01]+$/.test(value)?"low":"unknown";
+    const yFor=value=>value==="high"?y+8:value==="low"?y+25:y+16;
+    ctx.strokeStyle="#e1a75f";
+    ctx.lineWidth=1.6;
+    ctx.beginPath();
+    ctx.moveTo(x0,yFor("low"));
+    for(const event of signal.events){
+      const x=x0+(x1-x0)*((event.time-data.minTime)/span);
+      const next=level(event.value);
+      const current=state==="x"?"low":state;
+      ctx.lineTo(x,yFor(current));
+      ctx.lineTo(x,yFor(next));
+      previousX=x;
+      state=next;
+    }
+    ctx.lineTo(x1,yFor(state==="x"?"low":state));
+    ctx.stroke();
+    ctx.lineWidth=1;
+  });
+}
+
+function initWorkbenchInputs(){
+  const schematic=$("wbSchematicFile");
+  const vcd=$("wbVcdFile");
+  if(schematic)schematic.addEventListener("change",()=>showWorkbenchSchematic(schematic.files[0]));
+  if(vcd)vcd.addEventListener("change",()=>loadWorkbenchVcd(vcd.files[0]));
+}
+
 function show(id,b){
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const target=$(id);
@@ -1049,6 +1462,7 @@ function show(id,b){
   document.querySelectorAll(".nav-link").forEach(x=>x.classList.remove("active"));
   if(b)b.classList.add("active");
   if(id==="business")businessRefresh();
+  if(id==="engineering")refreshWorkbench();
   if(id==="voiceMode")refreshVoiceStatus();
   if(id==="visionMode")refreshVisionStatus();
   if(id==="permissions")refreshPermissionGuardian();
@@ -1662,6 +2076,7 @@ function initVisionInput(){
 }
 
 initVisionInput();
+initWorkbenchInputs();
 connect();setInterval(connect,30000);setInterval(refreshPermissionGuardian,5000);
 </script>
 </body></html>
