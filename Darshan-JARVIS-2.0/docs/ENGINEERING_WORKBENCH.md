@@ -2,6 +2,16 @@
 
 The Engineering Workbench is the engineering surface inside the existing Mission Control shell. It keeps the JARVIS voice, vision, research and Permission Guardian functions while bringing common engineering tools into one page.
 
+## Workspace root
+
+By default, the explorer uses the project's local `workspace/` directory. To browse an existing engineering repository instead, set `JARVIS_WORKSPACE` in the local ignored `.env` file to a trusted directory, for example:
+
+```dotenv
+JARVIS_WORKSPACE=/home/your-user/Works
+```
+
+Use the actual Linux username and only point this at a directory you intend JARVIS to inspect. Restart the backend after changing the setting. The explorer still hides protected directories and file types and stays inside the configured root.
+
 ## Layout
 
 - **Toolchain strip** — checks which engineering executables and Python packages are available in the JARVIS backend environment. A missing command is shown as unavailable; the UI does not assume it is installed.
