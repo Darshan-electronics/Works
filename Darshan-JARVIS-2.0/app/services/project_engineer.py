@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tomllib
@@ -633,7 +634,9 @@ def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
             if temp_path.exists() or temp_path.is_symlink():
                 raise ProjectEngineerError(f"Temporary repair file already exists: {temp_path.name}")
             temporary_files.append(temp_path)
+            original_mode = stat.S_IMODE(path.stat().st_mode)
             temp_path.write_text(patch["content"], encoding="utf-8")
+            os.chmod(temp_path, original_mode)
             os.replace(temp_path, path)
             written.append((path, original))
         checks = _post_change_checks()
