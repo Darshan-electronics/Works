@@ -40,9 +40,10 @@ def _load_model():
             )
         try:
             from vosk import Model, SetLogLevel
-        except ImportError as exc:
+        except Exception as exc:
             raise VoiceUnavailableError(
-                "Vosk is not installed in the JARVIS Python environment. Run: bash scripts/setup_voice.sh"
+                f"Vosk could not be imported in the JARVIS Python environment: {type(exc).__name__}: {str(exc)[:250]}. "
+                "Run: bash scripts/setup_voice.sh"
             ) from exc
         missing = [
             path for path in (
@@ -71,9 +72,9 @@ def status() -> dict:
         import vosk  # noqa: F401
         vosk_installed = True
         vosk_error = ""
-    except ImportError as exc:
+    except Exception as exc:
         vosk_installed = False
-        vosk_error = f"Vosk import failed: {exc}"
+        vosk_error = f"Vosk import failed: {type(exc).__name__}: {str(exc)[:250]}"
 
     required_model_files = (
         MODEL_PATH / "am" / "final.mdl",
