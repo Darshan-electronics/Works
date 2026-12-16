@@ -67,7 +67,9 @@ class ProjectEngineerTests(unittest.TestCase):
             engineer._safe_project_path(".env", require_existing=False)
         with self.assertRaises(ValueError):
             engineer._safe_project_path("../outside.py", require_existing=False)
-        with self.assertRaises(ValueError):
+        real_file = self.write("app/real.py", "value = 1\\n")
+        (self.root / "app/link.py").symlink_to(real_file)
+        with self.assertRaisesRegex(ValueError, "Symbolic-link"):
             engineer._safe_project_path("app/link.py", require_existing=False)
 
     def test_model_patch_rejects_too_many_files_and_oversized_content(self):
