@@ -88,7 +88,7 @@ class AgentRuntimeTests(unittest.TestCase):
         import asyncio
         result = asyncio.run(agent.handle_request("audit yourself and find bugs"))
         self.assertEqual(result["status"], "approval_required")
-        self.assertIn("does not modify source", result["preview"])
+        self.assertIn("No files are modified", result["preview"])
         cancelled = agent.execute_approved_plan(result["plan_id"], False)
         self.assertEqual(cancelled["status"], "cancelled")
 
