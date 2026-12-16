@@ -492,7 +492,6 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
          {"tool": "open_google_search", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to open a Google search page in your browser."}),
         (("google ", "google search", "search google for", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research", "research "),
          {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to search public web sources for current information."}),
-         {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You explicitly requested current information from public web sources."}),
         (("fix yourself", "fix your own bugs", "audit yourself", "self audit", "self-audit", "review your own code", "find bugs in yourself", "places you can improve", "improve yourself"),
          {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to inspect its own project and report defects. This first step is read-only; every GitHub patch will need separate approval."}),
         (("run tests", "run the tests", "test this project", "execute tests"),
