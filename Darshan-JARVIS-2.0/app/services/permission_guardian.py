@@ -97,14 +97,21 @@ def recent_events(limit: int = 50) -> list[dict[str, Any]]:
 
 def status() -> dict[str, Any]:
     events = recent_events(100)
+    request_states: dict[str, str] = {}
+    for item in reversed(events):
+        request_id = item.get("request_id")
+        if not request_id:
+            continue
+        if item.get("event") == "permission_requested":
+            request_states.setdefault(request_id, "PENDING")
+        elif item.get("event") == "permission_decided":
+            request_states[request_id] = str(item.get("outcome", "DECIDED"))
+    pending_count = sum(1 for state in request_states.values() if state == "PENDING")
     return {
         "name": "JARVIS Permission Guardian",
         "state": "MONITORING",
         "events_logged": len(events),
-        "pending_approval_events": sum(
-            1 for item in events
-            if item.get("event") == "permission_requested" and item.get("status") == "PENDING"
-        ),
+        "pending_approval_events": pending_count,
         "audit_log": str(EVENT_PATH),
         "policy": "State-changing tools require per-action approval; no blanket approval or silent execution.",
     }
