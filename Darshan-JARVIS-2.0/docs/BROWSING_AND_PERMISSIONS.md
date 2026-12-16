@@ -67,6 +67,25 @@ systemctl --user restart jarvis.service
 
 Then verify the endpoint and inspect its diagnostic message from the desktop UI. This does not grant microphone permission by itself; Electron must allow audio capture for the local JARVIS origin and the physical microphone must be available to the signed-in GNOME session.
 
+## Image paste and screen understanding
+
+The **Vision & Screen** workspace and the normal Text Chat composer accept images by:
+
+- Pasting a screenshot or image with `Ctrl+V` into the prompt.
+- Dragging an image onto the Vision drop zone.
+- Selecting PNG, JPEG or WebP files.
+- Clicking **Capture Screen / Window**, then choosing a preview.
+
+The Electron main process uses `desktopCapturer.getSources()` behind a trusted preload bridge. The renderer never receives Node.js access or arbitrary source capture APIs. On Linux with PipeWire, Electron may return the single source chosen through the desktop portal; under other desktop configurations it may return multiple windows/screens for the user to choose.
+
+The selected source is attached as one static JPEG image. This is not continuous screen streaming. It is captured only after a user clicks the capture button. JARVIS does not watch the desktop in the background.
+
+Images are kept in the renderer's in-memory attachment list until the user removes them or closes the app. They are sent to `POST /chat` only after **ASK JARVIS** is pressed. The backend does not write image files to the workspace or model log. Images are sent to whichever provider is configured in `.env`; with the default `AI_PROVIDER=ollama`, image analysis stays on the local Ollama server. If a cloud provider is selected, its image-input and data policies apply.
+
+The backend accepts at most four attachments, with a maximum of 5 MiB per image and 12 MiB combined. Accepted formats are PNG, JPEG and WebP; MIME type and file signatures are checked before sending the image to the model. The current vision status endpoint checks the configured Ollama model's `vision` capability through `/api/show`.
+
+The default `qwen3.5:2b` model must report `vision` in its Ollama capabilities. If it does not, use an image-capable model and update `OLLAMA_MODEL` locally. Do not assume that every text-only model can inspect images.
+
 ## Network boundary
 
 The JARVIS FastAPI service and Ollama remain bound to loopback. Outbound web research does not require exposing port 8787 or 11434. Do not port-forward either service to the public Internet. For remote use, deploy a separate authenticated service behind a VPN/reverse proxy with TLS and explicit inbound controls.
