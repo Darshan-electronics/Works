@@ -131,7 +131,10 @@ async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> st
                         "keep_alive": "0",
                         "options": {
                             "temperature": temperature,
-                            "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "1024")),
+                            "num_ctx": max(
+                                int(os.getenv("OLLAMA_NUM_CTX", "1024")),
+                                4096 if any(message.get("images") for message in messages) else 0,
+                            ),
                             "num_predict": int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
                         },
                     },
