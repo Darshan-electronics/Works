@@ -137,7 +137,15 @@ if (!gotSingleInstanceLock) {
       }
     });
 
-    mainWindow.loadURL(APP_URL);
+    // Force the current Mission Control bundle on each app launch.
+    // The versioned query plus no-store response headers avoids a stale local UI.
+    mainWindow.webContents.session.clearCache()
+      .catch(error => console.warn("Could not clear dashboard cache:", error.message))
+      .finally(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.loadURL(APP_URL + "/?ui=mission-control-v2-2026-12-16");
+        }
+      });
   }
 
   app.whenReady().then(async () => {
