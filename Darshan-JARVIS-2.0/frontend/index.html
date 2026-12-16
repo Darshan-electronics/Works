@@ -125,6 +125,127 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 .vision-source img{display:block;width:100%;height:105px;object-fit:contain;background:#020202;border-radius:4px;margin-bottom:8px}
 .vision-source span{font-size:11px;overflow-wrap:anywhere}
 @media(max-width:1000px){.vision-layout{grid-template-columns:1fr}.vision-side{order:-1}}
+
+/* Mission-control engineering workstation */
+.wb-page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:2px 0 18px}
+.wb-page-head h1{font-size:27px;letter-spacing:-.035em;margin:7px 0 5px;color:#f4eee7}
+.wb-page-head p{font-size:12px;color:#938779;margin:0}
+.wb-head-actions{display:flex;align-items:center;gap:10px}
+.wb-live{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:.13em;color:#a8a094;white-space:nowrap}
+.wb-live i,.wb-copilot-bottom i{width:7px;height:7px;border-radius:50%;display:inline-block;background:#71c89d;box-shadow:0 0 8px #71c89d}
+.wb-toolchain-strip{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;padding:13px 15px;border:1px solid #282f39;border-radius:11px;background:linear-gradient(110deg,#131920,#0a0e13);margin-bottom:12px}
+.wb-toolchain-summary{display:flex;flex-direction:column;justify-content:center;gap:8px}
+.wb-toolchain-summary strong{display:block;font-size:19px;color:#f1ede8}
+.wb-toolchain-summary span{display:block;font-size:10px;color:#8d99a7;margin-top:3px}
+.wb-tool-cards{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.wb-tool-pill{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid #303a46;border-radius:7px;background:#0b1118;color:#aab5c0;font-size:10px}
+.wb-tool-pill i{width:6px;height:6px;border-radius:50%;background:#bd6b54;display:inline-block}
+.wb-tool-pill.ready i{background:#65c496;box-shadow:0 0 7px #65c496}
+.wb-shortcuts{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 13px}
+.wb-shortcuts button{border:1px solid #303844;background:#101720;color:#c1c9d2;border-radius:7px;padding:8px 11px;font-size:10px;cursor:pointer}
+.wb-shortcuts button:hover{border-color:#d89149;color:#ffd4a2}
+.wb-shortcuts button span{color:#e7a65d;margin-right:5px}
+.wb-grid{display:grid;grid-template-columns:220px minmax(420px,1fr) 285px;gap:12px;align-items:stretch;min-height:700px}
+.wb-explorer,.wb-center,.wb-copilot{min-width:0;border:1px solid #29323d;border-radius:11px;background:#0b1016;overflow:hidden}
+.wb-explorer{display:flex;flex-direction:column}
+.wb-pane-heading{display:flex;align-items:center;justify-content:space-between;padding:15px 14px;border-bottom:1px solid #222b35}
+.wb-pane-heading h3{font-size:14px;color:#f0eee9;margin:5px 0 0}
+.wb-icon-btn{border:1px solid #303a45;background:#121923;color:#d3a06a;border-radius:6px;width:29px;height:29px;cursor:pointer}
+.wb-path-row{display:flex;gap:5px;padding:10px;border-bottom:1px solid #202833}
+.wb-path-row input{min-width:0;padding:8px;font-size:11px}
+.wb-path-row .btn{padding:7px 9px;font-size:9px}
+.wb-explorer-root{display:flex;align-items:center;gap:8px;color:#d9d0c5;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.08em}
+.wb-root-dot{width:7px;height:7px;border-radius:50%;background:#dc9b52}
+.wb-file-tree{padding:0 7px 10px;overflow:auto;max-height:475px;flex:1}
+.wb-file-row{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:#9facb9;text-align:left;padding:8px 9px;border-radius:6px;font-size:11px;cursor:pointer;min-width:0}
+.wb-file-row:hover{background:#17212c;color:#e8d2b7}
+.wb-file-row .wb-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.wb-file-row .wb-file-size{font-size:9px;color:#637282}
+.wb-file-row.dir .wb-file-symbol{color:#e5a85e}
+.wb-file-symbol{width:14px;text-align:center;color:#83a6c2}
+.wb-empty{color:#768392;font-size:11px;padding:14px}
+.wb-explorer-footer{display:flex;justify-content:space-between;gap:6px;border-top:1px solid #222b35;padding:10px;color:#76818d;font-size:8px;letter-spacing:.1em}
+.wb-explorer-footer b{color:#d39b5b}
+.wb-center{display:flex;flex-direction:column}
+.wb-workspace-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#101720;border-bottom:1px solid #29323d;padding:8px 10px}
+.wb-workspace-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.wb-tab{border:1px solid transparent;background:transparent;color:#8995a1;padding:8px 9px;border-radius:6px;font-size:10px;cursor:pointer}
+.wb-tab.active{color:#ffd09a;background:#261a12;border-color:#5e4127}
+.wb-private-tag{font-size:8px;letter-spacing:.1em;color:#718092;white-space:nowrap}
+.wb-panel{display:none;padding:16px;min-width:0;flex:1}
+.wb-panel.active{display:flex;flex-direction:column}
+.wb-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:15px}
+.wb-panel-head h2{font-size:20px;color:#f1eee8;margin:5px 0}
+.wb-panel-head p{font-size:11px;color:#84909e;margin:0}
+.wb-status-chip{font-size:8px;letter-spacing:.1em;color:#8fc6ad;border:1px solid #315744;background:#102018;padding:6px 8px;border-radius:20px;white-space:nowrap}
+.wb-terminal-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.wb-terminal-toolbar label{font-size:10px;color:#9ca7b4}
+.wb-terminal-toolbar select{min-width:150px;flex:1;max-width:360px;background:#0a1118;color:#dbe2ea;border:1px solid #303a45;border-radius:7px;padding:9px;font-size:11px}
+.wb-run-btn{background:#7a491f;border-color:#a66e3b;color:#fff0dc}
+.wb-terminal-window{border:1px solid #263443;border-radius:8px;background:#06090d;overflow:hidden;min-height:360px;display:flex;flex-direction:column}
+.wb-terminal-title{height:34px;display:flex;align-items:center;gap:10px;padding:0 11px;background:#121922;border-bottom:1px solid #242d38}
+.wb-terminal-title span{display:flex;gap:4px}
+.wb-terminal-title i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#7b6260}
+.wb-terminal-title i:first-child{background:#c17b64}.wb-terminal-title i:nth-child(2){background:#d6b16e}.wb-terminal-title i:nth-child(3){background:#71ae89}
+.wb-terminal-title b{font-size:9px;color:#aeb9c4;font-weight:500}
+.wb-terminal-title small{font-size:8px;color:#627182;margin-left:auto;letter-spacing:.1em}
+.wb-terminal-output{flex:1;max-height:440px;min-height:300px;border:0;border-radius:0;margin:0;padding:15px;background:#06090d;color:#b8d2c0;font-size:11px;line-height:1.6}
+.wb-terminal-foot{display:flex;justify-content:space-between;gap:8px;color:#6f7d8a;font-size:8px;letter-spacing:.1em;padding:9px 2px}
+.wb-terminal-foot span:last-child{color:#d1a16b}
+.wb-editor-toolbar{display:flex;align-items:center;gap:7px;padding:8px;background:#101720;border:1px solid #2b3541;border-radius:7px}
+.wb-editor-toolbar input{min-width:0;flex:1;background:#080d13;border:0;font:11px ui-monospace,monospace}
+.wb-editor-toolbar .btn{padding:8px 10px;font-size:9px}
+.wb-file-icon{color:#85b6d1}
+.wb-code-editor{flex:1;min-height:390px;margin-top:10px;background:#070b10;border:1px solid #283442;border-radius:7px;color:#c3d3e0;font:12px/1.65 ui-monospace,SFMono-Regular,monospace;tab-size:4;white-space:pre;overflow:auto;resize:vertical}
+.wb-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.wb-editor-actions>div{display:flex;gap:7px;align-items:center;color:#8895a3;font-size:10px}
+.wb-status-dot{width:6px;height:6px;border-radius:50%;background:#6fba8b}
+.wb-editor-note{color:#758392;font-size:9px;line-height:1.5;margin:9px 0 0}
+.wb-app-launchers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:17px}
+.wb-launch-card{display:flex;align-items:center;gap:9px;border:1px solid #2c3946;border-radius:8px;background:#0e1720;color:#b9c4cf;padding:12px;text-align:left;cursor:pointer;min-width:0}
+.wb-launch-card:hover{border-color:#c78c53;background:#191b1e}
+.wb-launch-card>b{font-size:20px;color:#e5a863}
+.wb-launch-card span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wb-launch-card strong{font-size:11px;color:#e4e7e9}
+.wb-launch-card small{font-size:9px;color:#82909e}
+.wb-launch-card i{font-style:normal;font-size:8px;color:#d6a36c;margin-left:auto;white-space:nowrap}
+.wb-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 10px}
+.wb-preview-head strong{font-size:11px;color:#c7d0d9;display:block;margin-top:4px}
+.wb-preview-head .btn{font-size:9px;padding:8px}
+.wb-schematic-preview{min-height:230px;border:1px dashed #344351;border-radius:8px;background:repeating-linear-gradient(0deg,#0a1117,#0a1117 24px,#0d151d 25px),repeating-linear-gradient(90deg,transparent,transparent 24px,#17222d 25px);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:12px;overflow:hidden;color:#7e8b98;font-size:10px;text-align:center}
+.wb-schematic-preview img{max-width:100%;max-height:360px;object-fit:contain}
+.wb-schematic-preview object{width:100%;height:360px;background:#fff}
+.wb-placeholder-symbol{font-size:42px;color:#d19a5e}
+.wb-app-note{font-size:9px;color:#788695;line-height:1.5;margin-top:10px}
+.wb-wave-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px}
+.wb-wave-toolbar .btn{font-size:9px}
+.wb-wave-toolbar span{font-size:10px;color:#8c9baa;flex:1}
+.wb-wave-canvas-wrap{position:relative;min-height:300px;border:1px solid #2c3946;border-radius:8px;background:#070c12;overflow:auto}
+#wbWaveCanvas{display:block;width:100%;min-width:760px;height:auto}
+.wb-wave-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#708092;font-size:11px;pointer-events:none}
+.wb-wave-foot{display:flex;justify-content:space-between;gap:8px;color:#738191;font-size:8px;letter-spacing:.1em;margin-top:9px}
+.wb-feedback{min-height:26px;padding:0 16px;color:#dbac75;font-size:10px}
+.wb-copilot{display:flex;flex-direction:column;padding-bottom:0}
+.wb-ai-orb{display:grid;place-items:center;width:28px;height:28px;border:1px solid #81592e;border-radius:50%;background:#24190f;color:#ffca80}
+.wb-copilot-greeting{display:flex;flex-direction:column;align-items:center;text-align:center;padding:19px 15px 12px}
+.wb-ai-orb-large{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;font-size:28px;font-weight:800;color:#ffe4bd;background:radial-gradient(circle at 50% 40%,#e6b678 0,#7e4925 27%,#1c2430 65%,#0b1016 100%);border:1px solid #8f6037;box-shadow:0 0 24px #c8894930}
+.wb-copilot-greeting strong{margin-top:13px;color:#ebe9e5;font-size:13px}
+.wb-copilot-greeting p{font-size:10px;line-height:1.5;color:#82909d;margin:6px 0 0}
+.wb-prompt-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 12px}
+.wb-prompt-chips button{border:1px solid #2a3541;border-radius:14px;background:#101821;color:#9eabb7;padding:6px 8px;font-size:8px;cursor:pointer}
+.wb-prompt-chips button:hover{border-color:#c78c53;color:#efd0a9}
+.wb-copilot textarea{margin:0 12px 8px;width:calc(100% - 24px);background:#080e14;border:1px solid #2d3946;border-radius:8px;color:#e4e9ed;font-size:11px;resize:vertical}
+.wb-copilot-actions{display:flex;gap:6px;padding:0 12px}
+.wb-copilot-actions .btn{flex:1;padding:8px 6px;font-size:9px}
+.wb-approval-slot{padding:0 12px}
+.wb-copilot-output{margin:11px 12px;flex:1;min-height:190px;max-height:360px;background:#080d12;border:1px solid #283542;color:#c3cbd3;font-size:10px;line-height:1.6}
+.wb-copilot-bottom{display:flex;justify-content:space-between;gap:5px;align-items:center;border-top:1px solid #232d37;padding:11px 12px;color:#718393;font-size:8px}
+.wb-copilot-bottom span{display:flex;align-items:center;gap:6px}
+.wb-copilot-bottom button{border:0;background:transparent;color:#d2a16b;font-size:8px;cursor:pointer}
+.wb-footer{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:#71808e;font-size:8px;letter-spacing:.1em}
+@media(max-width:1250px){.wb-grid{grid-template-columns:200px minmax(0,1fr)}.wb-copilot{grid-column:1/-1;min-height:360px}.wb-copilot-output{min-height:100px}.wb-toolchain-strip{grid-template-columns:1fr}}
+@media(max-width:900px){.wb-grid{grid-template-columns:1fr}.wb-explorer{min-height:280px}.wb-file-tree{max-height:180px}.wb-page-head{flex-direction:column}.wb-head-actions{width:100%;justify-content:space-between}}
+@media(max-width:560px){.wb-panel{padding:11px}.wb-app-launchers{grid-template-columns:1fr}.wb-editor-actions{align-items:flex-start;flex-direction:column}.wb-workspace-bar{align-items:flex-start;flex-direction:column}.wb-footer{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -136,7 +257,7 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
     <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
     <button class="nav-link" onclick="show('visionMode',this)"><span class="nav-symbol">▧</span><span>Vision & Screen</span></button>
     <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
-    <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Factory</span></button>
+    <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Workbench</span></button>
     <button class="nav-link" onclick="show('vlsi',this)"><span class="nav-symbol">▦</span><span>VLSI / ASIC</span></button>
     <button class="nav-link" onclick="show('quantum',this)"><span class="nav-symbol">⚛</span><span>Quantum</span></button>
     <button class="nav-link" onclick="show('learning',this)"><span class="nav-symbol">⌕</span><span>Research & Learning</span></button>
@@ -240,10 +361,158 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 <div class="card c4"><div class="muted">System Telemetry</div><p>AI: <b id="ai">—</b></p><p>Web Research: <b id="web">—</b></p><p>Quantum: <b id="qstate">—</b></p><p>Paper Equity: <b id="equity0">—</b></p></div>
 </div></section>
 
-<section id="engineering" class="section"><div class="cards">
-<div class="card c8"><div class="muted">PROJECT FACTORY</div><h2>Generate an engineering package</h2><textarea id="project" rows="7" placeholder="Example: ESP32 environmental monitor with custom PCB, battery, OLED and BLE."></textarea><button class="btn" onclick="createProject()">GENERATE PROJECT</button><pre id="projectout"></pre></div>
-<div class="card c4"><div class="muted">VALIDATION</div><input id="folder" placeholder="/path/to/project"><button class="btn" onclick="validateProject()">RUN VALIDATION</button><pre id="validateout"></pre></div>
-</div></section>
+<section id="engineering" class="section">
+<div class="wb-page-head">
+  <div>
+    <div class="eyebrow">DARSHAN JARVIS · ENGINEERING MISSION CONTROL</div>
+    <h1>Engineering Workbench</h1>
+    <p>Projects, code, terminal diagnostics, circuits, waveforms and engineering AI in one workspace.</p>
+  </div>
+  <div class="wb-head-actions">
+    <span class="wb-live"><i></i> LOCAL WORKSTATION</span>
+    <button class="btn" onclick="refreshWorkbench()">↻ REFRESH</button>
+  </div>
+</div>
+<div class="wb-toolchain-strip">
+  <div class="wb-toolchain-summary">
+    <div class="eyebrow">TOOLCHAIN DETECTION</div>
+    <div><strong id="wbToolCount">Checking tools…</strong><span id="wbToolSummary">Reading the JARVIS service environment</span></div>
+  </div>
+  <div id="wbToolCards" class="wb-tool-cards"></div>
+</div>
+<div class="wb-shortcuts">
+  <button onclick="show('vlsi',document.querySelector('.nav-link[onclick*=\'vlsi\']'))"><span>◫</span> VLSI / ASIC</button>
+  <button onclick="show('quantum',document.querySelector('.nav-link[onclick*=\'quantum\']'))"><span>⚛</span> Quantum Lab</button>
+  <button onclick="show('learning',document.querySelector('.nav-link[onclick*=\'learning\']'))"><span>⌕</span> Research Library</button>
+  <button onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))"><span>▧</span> Vision & Screen</button>
+  <button onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))"><span>🛡</span> Approvals</button>
+</div>
+<div class="wb-grid">
+  <aside class="wb-explorer">
+    <div class="wb-pane-heading"><div><div class="eyebrow">PROJECT FILES</div><h3>Explorer</h3></div><button class="wb-icon-btn" onclick="refreshWorkbenchFiles()" title="Refresh files">↻</button></div>
+    <div class="wb-path-row"><input id="wbExplorerPath" value="." aria-label="Workspace folder"><button class="btn" onclick="refreshWorkbenchFiles()">GO</button></div>
+    <div class="wb-explorer-root"><span class="wb-root-dot"></span><span id="wbExplorerTitle">JARVIS WORKSPACE</span></div>
+    <div id="wbFileTree" class="wb-file-tree"><div class="wb-empty">Loading workspace files…</div></div>
+    <div class="wb-explorer-footer"><span>READ / WRITE SAFETY</span><b>APPROVAL REQUIRED</b></div>
+  </aside>
+
+  <div class="wb-center">
+    <div class="wb-workspace-bar">
+      <div class="wb-workspace-tabs">
+        <button class="wb-tab active" onclick="setWorkbenchPanel('terminal',this)">⌘ Terminal</button>
+        <button class="wb-tab" onclick="setWorkbenchPanel('code',this)">‹/› Code Editor</button>
+        <button class="wb-tab" onclick="setWorkbenchPanel('circuit',this)">▦ Schematic Lab</button>
+        <button class="wb-tab" onclick="setWorkbenchPanel('wave',this)">∿ Waveforms</button>
+      </div>
+      <span class="wb-private-tag">LOCAL SESSION</span>
+    </div>
+
+    <section id="wbPanelTerminal" class="wb-panel active">
+      <div class="wb-panel-head">
+        <div><div class="eyebrow">READ-ONLY SHELL DIAGNOSTICS</div><h2>Terminal</h2><p>Run registered diagnostics against your Rocky Linux workstation.</p></div>
+        <span class="wb-status-chip">SAFE COMMAND SET</span>
+      </div>
+      <div class="wb-terminal-toolbar">
+        <label for="wbDiagnostic">Diagnostic command</label>
+        <select id="wbDiagnostic">
+          <option value="system_info">System information</option>
+          <option value="memory">Memory usage</option>
+          <option value="disk">Disk usage</option>
+          <option value="uptime">System uptime</option>
+          <option value="python_version">Python version</option>
+          <option value="git_status">Git working tree</option>
+          <option value="git_log">Recent Git commits</option>
+          <option value="ollama_models">Installed Ollama models</option>
+          <option value="jarvis_service">JARVIS service status</option>
+          <option value="iverilog_version">Icarus Verilog version</option>
+          <option value="verilator_version">Verilator version</option>
+          <option value="yosys_version">Yosys version</option>
+          <option value="listening_ports">Listening ports</option>
+        </select>
+        <button class="btn wb-run-btn" onclick="runWorkbenchDiagnostic()">RUN DIAGNOSTIC</button>
+      </div>
+      <div class="wb-terminal-window">
+        <div class="wb-terminal-title"><span><i></i><i></i><i></i></span><b>jarvis@workstation:~</b><small>TERMINAL OUTPUT</small></div>
+        <pre id="wbTerminalOutput" class="wb-terminal-output">Select a registered diagnostic and press RUN DIAGNOSTIC.
+Arbitrary shell strings are disabled. State-changing actions require approval.</pre>
+      </div>
+      <div class="wb-terminal-foot"><span>FIXED ARGUMENTS · NO SHELL EVALUATION</span><span id="wbTerminalResult">READY</span></div>
+    </section>
+
+    <section id="wbPanelCode" class="wb-panel">
+      <div class="wb-panel-head">
+        <div><div class="eyebrow">SOURCE INSPECTOR</div><h2>Code Editor</h2><p>Open UTF-8 source files from the JARVIS workspace or prepare a new file.</p></div>
+        <span class="wb-status-chip">BOUNDED FILE ACCESS</span>
+      </div>
+      <div class="wb-editor-toolbar">
+        <span class="wb-file-icon">‹/›</span>
+        <input id="wbEditorPath" placeholder="relative/path/to/file.py" aria-label="Editor file path">
+        <button class="btn" onclick="workbenchOpenFile()">OPEN FILE</button>
+        <button class="btn" onclick="workbenchCopyCode()">COPY</button>
+      </div>
+      <textarea id="wbEditorContent" class="wb-code-editor" spellcheck="false" placeholder="// Open a file from the project explorer, or start writing a new source file here."></textarea>
+      <div class="wb-editor-actions">
+        <div><span class="wb-status-dot"></span><span id="wbEditorStatus">No file loaded</span></div>
+        <button class="btn wb-run-btn" onclick="workbenchProposeFile()">SAVE AS NEW FILE · REQUEST APPROVAL</button>
+      </div>
+      <p class="wb-editor-note">Existing files are read-only in this embedded editor. Saving creates a new file only; overwrites are blocked. Use OPEN VS CODE for full editing of existing projects.</p>
+    </section>
+
+    <section id="wbPanelCircuit" class="wb-panel">
+      <div class="wb-panel-head">
+        <div><div class="eyebrow">PCB · SCHEMATIC · LAYOUT</div><h2>Schematic Lab</h2><p>Preview design exports and launch your installed EDA applications.</p></div>
+        <span class="wb-status-chip">LOCAL DESIGN FILES</span>
+      </div>
+      <div class="wb-app-launchers">
+        <button class="wb-launch-card" onclick="launchWorkbenchApp('kicad')"><b>▦</b><span><strong>KiCad</strong><small>Schematic & PCB editor</small></span><i>OPEN ↗</i></button>
+        <button class="wb-launch-card" onclick="launchWorkbenchApp('klayout')"><b>▧</b><span><strong>KLayout</strong><small>IC layout viewer / editor</small></span><i>OPEN ↗</i></button>
+        <button class="wb-launch-card" onclick="launchWorkbenchApp('ngspice')"><b>∿</b><span><strong>ngspice</strong><small>Analog circuit simulation</small></span><i>OPEN ↗</i></button>
+        <button class="wb-launch-card" onclick="launchWorkbenchApp('code_editor')"><b>‹/›</b><span><strong>VS Code</strong><small>Full project editor</small></span><i>OPEN ↗</i></button>
+      </div>
+      <div class="wb-preview-head"><div><div class="eyebrow">DESIGN PREVIEW</div><strong>Schematic / PCB export</strong></div><label class="btn" for="wbSchematicFile">LOAD IMAGE / PDF</label><input id="wbSchematicFile" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden></div>
+      <div id="wbSchematicPreview" class="wb-schematic-preview"><div class="wb-placeholder-symbol">⌗</div><span>Load a PNG, JPEG, WebP or PDF export to preview the design here.</span></div>
+      <div class="wb-app-note">KiCad, KLayout and ngspice must be installed on the workstation. Launch requests go through the Permission Guardian.</div>
+    </section>
+
+    <section id="wbPanelWave" class="wb-panel">
+      <div class="wb-panel-head">
+        <div><div class="eyebrow">DIGITAL DESIGN · SIMULATION</div><h2>Waveform Viewer</h2><p>Load a VCD file from a Verilog / SystemVerilog simulation.</p></div>
+        <span class="wb-status-chip">VCD · LOCAL PARSER</span>
+      </div>
+      <div class="wb-wave-toolbar">
+        <label class="btn" for="wbVcdFile">LOAD VCD FILE</label>
+        <input id="wbVcdFile" type="file" accept=".vcd,text/plain" hidden>
+        <span id="wbWaveStatus">No waveform loaded</span>
+        <button class="btn" onclick="launchWorkbenchApp('gtkwave')">OPEN GTKWave</button>
+      </div>
+      <div class="wb-wave-canvas-wrap"><canvas id="wbWaveCanvas" width="1200" height="320"></canvas><div id="wbWaveEmpty" class="wb-wave-empty">Load a VCD file to inspect signal transitions.</div></div>
+      <div class="wb-wave-foot"><span>MAX FILE SIZE 5 MiB · UP TO 16 SIGNALS DISPLAYED</span><span id="wbWaveTime">TIME RANGE —</span></div>
+    </section>
+
+    <div id="wbWorkbenchFeedback" class="wb-feedback" aria-live="polite"></div>
+  </div>
+
+  <aside class="wb-copilot">
+    <div class="wb-pane-heading"><div><div class="eyebrow">JARVIS ENGINEERING AI</div><h3>Copilot</h3></div><span class="wb-ai-orb">✦</span></div>
+    <div class="wb-copilot-greeting"><span class="wb-ai-orb-large">J</span><strong>What are we building?</strong><p>Ask about your code, circuits, VLSI flow, simulation or engineering research.</p></div>
+    <div class="wb-prompt-chips">
+      <button onclick="setWorkbenchPrompt('Review this project structure and explain the entry points.')">Review project</button>
+      <button onclick="setWorkbenchPrompt('Plan an end-to-end KiCad PCB design for an ESP32 sensor board.')">PCB design</button>
+      <button onclick="setWorkbenchPrompt('Explain a Verilog testbench and identify likely simulation bugs.')">Debug RTL</button>
+      <button onclick="setWorkbenchPrompt('Research the latest open-source EDA tools and cite sources.')">Research tools</button>
+    </div>
+    <textarea id="wbCopilotPrompt" rows="5" placeholder="Ask JARVIS about your engineering task..."></textarea>
+    <div class="wb-copilot-actions">
+      <button class="btn wb-run-btn" onclick="askWorkbenchCopilot()">ASK JARVIS</button>
+      <button class="btn" onclick="researchWorkbenchCopilot()">WEB RESEARCH</button>
+    </div>
+    <div id="wbCopilotApproval" class="wb-approval-slot"></div>
+    <pre id="wbCopilotOutput" class="wb-copilot-output">JARVIS Engineering Copilot is ready.</pre>
+    <div class="wb-copilot-bottom"><span><i></i> LOCAL AI · APPROVAL GUARD ACTIVE</span><button onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))">PERMISSIONS ↗</button></div>
+  </aside>
+</div>
+<div class="wb-footer"><span>ENGINEERING WORKBENCH · JARVIS 2.0</span><span>Workspace changes require individual approval · Diagnostics are read-only</span></div>
+</section>
 
 <section id="vlsi" class="section"><div class="cards">
 <div class="card c6"><div class="muted">VLSI / ASIC WORKBENCH</div><h2>RTL → verification → synthesis</h2><p class="mini">Use JARVIS chat for architecture, SystemVerilog, testbenches, Verilator, Yosys and OpenROAD planning.</p><textarea id="vreq" rows="5" placeholder="Design a pipelined RISC-V accelerator..."></textarea><button class="btn" onclick="chatText('vreq','vout')">PLAN VLSI FLOW</button><pre id="vout"></pre></div>
