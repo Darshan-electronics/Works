@@ -93,7 +93,12 @@ def _safe_project_path(relative: str, *, require_existing: bool = True) -> Path:
         raise ValueError("This file or directory is protected from project repair.")
     if Path(raw).suffix.lower() not in PATCH_SUFFIXES:
         raise ValueError("This file type is not approved for source repair.")
-    unresolved = PROJECT_ROOT / raw
+    unresolved = PROJECT_ROOT
+    for part in parts[:-1]:
+        unresolved = unresolved / part
+        if unresolved.is_symlink():
+            raise ValueError("Symbolic-link directories are not eligible for repair.")
+    unresolved = unresolved / parts[-1]
     if unresolved.is_symlink():
         raise ValueError("Symbolic-link source files are not eligible for repair.")
     target = unresolved.resolve()
@@ -579,11 +584,27 @@ def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
         )
 
     normalized: list[tuple[Path, dict[str, Any]]] = []
+    seen_paths: set[str] = set()
+    total_patch_bytes = 0
     for patch in patches:
         if not isinstance(patch, dict):
             raise ProjectEngineerError("The stored patch contains an invalid file item.")
         relative = patch.get("path")
+        content = patch.get("content")
+        original_content = patch.get("original_content")
+        if not isinstance(relative, str) or not isinstance(content, str) or not isinstance(original_content, str):
+            raise ProjectEngineerError("The approved patch is missing file content.")
         path = _safe_project_path(relative, require_existing=True)
+        normalized_path = path.relative_to(PROJECT_ROOT.resolve()).as_posix()
+        if normalized_path in seen_paths:
+            raise ProjectEngineerError("The approved patch contains a duplicate file path.")
+        seen_paths.add(normalized_path)
+        content_bytes = content.encode("utf-8")
+        total_patch_bytes += len(content_bytes)
+        if len(content_bytes) > MAX_PATCH_FILE_BYTES or total_patch_bytes > MAX_PATCH_TOTAL_BYTES:
+            raise ProjectEngineerError("The approved patch exceeds the configured size limits.")
+        if "\\x00" in content:
+            raise ProjectEngineerError("NUL-containing source content is not allowed.")
         current = _read_utf8(path)
         if current is None:
             raise ProjectEngineerError(f"Could not re-read {relative} at approval time.")
@@ -592,7 +613,7 @@ def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
             raise ProjectEngineerError(
                 f"{relative} changed after the proposal was prepared. Ask JARVIS to inspect it again."
             )
-        if current != patch.get("original_content"):
+        if current != original_content:
             raise ProjectEngineerError(f"Original file content mismatch for {relative}.")
         normalized.append((path, patch))
 
@@ -604,12 +625,14 @@ def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
         )
 
     written: list[tuple[Path, str]] = []
+    temporary_files: list[Path] = []
     try:
         for path, patch in normalized:
             original = patch["original_content"]
             temp_path = path.with_name(path.name + ".jarvis-repair.tmp")
-            if temp_path.exists():
+            if temp_path.exists() or temp_path.is_symlink():
                 raise ProjectEngineerError(f"Temporary repair file already exists: {temp_path.name}")
+            temporary_files.append(temp_path)
             temp_path.write_text(patch["content"], encoding="utf-8")
             os.replace(temp_path, path)
             written.append((path, original))
@@ -618,6 +641,12 @@ def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
             raise ProjectEngineerError("POST_CHANGE_CHECKS_FAILED: " + json.dumps(checks, ensure_ascii=False)[:5000])
     except Exception as exc:
         rollback_errors: list[str] = []
+        for temp_path in temporary_files:
+            try:
+                if temp_path.exists() and not temp_path.is_symlink():
+                    temp_path.unlink()
+            except OSError as cleanup_exc:
+                rollback_errors.append(f"{temp_path.name} cleanup: {cleanup_exc}")
         for path, original in reversed(written):
             try:
                 path.write_text(original, encoding="utf-8")
