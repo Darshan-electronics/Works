@@ -192,7 +192,16 @@ async def research_status():
 
 @app.get("/")
 def index():
-    return FileResponse(Path(__file__).resolve().parent.parent / "frontend" / "index.html")
+    # Always serve the current dashboard bundle; do not let Chromium or an
+    # intermediate cache keep an older Mission Control interface around.
+    return FileResponse(
+        Path(__file__).resolve().parent.parent / "frontend" / "index.html",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
 
 @app.get("/ui/session")
 def ui_session(request: Request):
