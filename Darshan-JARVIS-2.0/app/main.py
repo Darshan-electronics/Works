@@ -68,6 +68,14 @@ class VoiceTranscriptionRequest(BaseModel):
 class VoiceSpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
+class WorkbenchDiagnosticRequest(BaseModel):
+    diagnostic: str = Field(min_length=1, max_length=80)
+
+class WorkbenchFileProposalRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    content: str = Field(max_length=24000)
+    reason: str = Field(default="Create an engineering workspace file", max_length=500)
+
 class LearnRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=500)
     save: bool = True
@@ -847,6 +855,73 @@ async def github_patch_decision(
         raise HTTPException(400, str(exc)) from exc
     except GitHubSelfImprovementError as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/workbench/status")
+def workbench_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.workbench import toolchain_status
+    return toolchain_status()
+
+
+@app.get("/workbench/files")
+def workbench_files(
+    path: str = ".",
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.workbench import list_files
+    try:
+        return list_files(path)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/workbench/file")
+def workbench_file(
+    path: str,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.workbench import read_file
+    try:
+        return read_file(path)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/workbench/diagnostic")
+async def workbench_diagnostic(
+    req: WorkbenchDiagnosticRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.workbench import run_diagnostic
+    try:
+        result = await asyncio.to_thread(run_diagnostic, req.diagnostic)
+        audit("workbench_diagnostic", "LOW", "completed" if result.get("ok") else "failed", req.diagnostic)
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/workbench/file-proposals")
+def workbench_file_proposal(
+    req: WorkbenchFileProposalRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.workbench import propose_new_file
+    try:
+        result = propose_new_file(req.path, req.content, req.reason)
+        audit("workbench_file_proposal", "MEDIUM", "awaiting_approval", req.path[:240])
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/knowledge")
