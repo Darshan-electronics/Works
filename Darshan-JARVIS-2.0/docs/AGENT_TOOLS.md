@@ -32,6 +32,7 @@ The local model is a planner, not a shell. It can select a registered tool and p
 - `Research latest semiconductor packaging trends`
 - `Search the web for recent open-source EDA releases`
 - `Run tests`
+- `Fix yourself and find your bugs` (routes to a read-only self-audit; it does not modify files)
 
 The common diagnostic routes are deterministic and do not require the model to invent a command. Explicit public-web research requests use the configured SearXNG endpoints and then the keyless DDGS search fallback; returned notes include source URLs and caveats. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
 
@@ -46,6 +47,10 @@ The common diagnostic routes are deterministic and do not require the model to i
 7. The tool output is returned to the dashboard.
 
 Approval plans are currently held in process memory. Restarting the backend invalidates outstanding approvals.
+
+## GitHub self-improvement
+
+The Self-Modification workspace includes a separate GitHub patch queue. It runs a read-only self-audit, prepares one-file GitHub proposals on `jarvis/reliability-foundation`, displays the complete unified diff, and requires an explicit per-patch approval phrase before a Contents API commit. It rechecks the source blob SHA at approval time and rejects stale proposals. `main` / `master`, secrets, `.env`, virtual environments, runtime data, logs, models and credential files are protected. See [docs/SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md). The self-audit does not autonomously generate source edits; patch content must be supplied for review.
 
 ## Security boundaries
 
