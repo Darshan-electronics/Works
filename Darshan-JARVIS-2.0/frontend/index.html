@@ -247,8 +247,39 @@ Ollama / Qwen 3.5 9B</pre></div>
 
 
 <section id="selfmod" class="section"><div class="cards">
-<div class="card c8"><div class="muted">JARVIS SELF-MODIFICATION CONTROL</div><h2>Every code change requires your approval</h2><p class="mini">JARVIS may propose improvements, including tiny changes, but it cannot modify its code until you explicitly approve the exact proposal.</p><button class="btn" onclick="refreshProposals()">CHECK PENDING CHANGES</button><div id="proposals"></div></div>
-<div class="card c4"><div class="muted">SAFETY LOCK</div><div class="metric">USER APPROVAL</div><p class="mini">No permanent "auto-approve" mode. Each proposal is individually approved or rejected.</p></div>
+<div class="card c8">
+  <div class="muted">JARVIS SELF-IMPROVEMENT</div>
+  <h2>Audit first. Propose fixes. You approve every patch.</h2>
+  <p class="mini">The audit runs fixed project checks without changing files. A GitHub patch proposal shows the complete diff. Nothing is pushed until you approve that exact proposal.</p>
+  <div class="row"><button class="btn" onclick="runSelfAudit()">RUN SELF-AUDIT</button><button class="btn" onclick="refreshSelfImprovement()">REFRESH STATUS / APPROVALS</button></div>
+  <div id="selfAuditOutput" class="panel mini" style="white-space:pre-wrap;margin-top:12px">Self-audit has not been run in this session.</div>
+</div>
+<div class="card c4">
+  <div class="muted">GITHUB WRITE TARGET</div>
+  <div class="metric">FEATURE BRANCH ONLY</div>
+  <div id="githubSelfStatus" class="mini">Checking GitHub authorisation...</div>
+  <p class="mini">Repository: Darshan-electronics/Works<br>Branch: jarvis/reliability-foundation<br>Main/master: blocked</p>
+  <p class="mini">Every patch needs a separate approval. GitHub token is read from GitHub CLI authentication or the local .env file; never paste it into chat.</p>
+</div>
+<div class="card c12">
+  <div class="muted">PREPARE A GITHUB PATCH</div>
+  <h2>One file per approval</h2>
+  <p class="mini">Paste the proposed complete file content below. JARVIS will fetch the current GitHub version, calculate a diff and hold it for your review. This form does not push changes.</p>
+  <input id="githubPatchPath" placeholder="Darshan-JARVIS-2.0/app/example.py" maxlength="500">
+  <input id="githubPatchReason" placeholder="Why is this change needed?" maxlength="2000">
+  <textarea id="githubPatchContent" rows="10" placeholder="Paste the proposed complete file content here..."></textarea>
+  <button class="btn" onclick="prepareGitHubPatch()">PREPARE PATCH FOR APPROVAL</button>
+  <div id="githubPrepareOutput" class="mini" style="white-space:pre-wrap;margin-top:10px"></div>
+</div>
+<div class="card c12">
+  <div class="muted">PENDING GITHUB APPROVALS</div>
+  <div id="githubProposalQueue" class="mini">No approval queue loaded yet.</div>
+</div>
+<div class="card c12">
+  <div class="muted">LEGACY LOCAL WORKSPACE PROPOSALS</div>
+  <button class="btn" onclick="refreshProposals()">CHECK LOCAL-ONLY PROPOSALS</button>
+  <div id="proposals"></div>
+</div>
 </div></section></main></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -633,6 +664,127 @@ function show(id,b){
   if(b)b.classList.add("active");
   if(id==="business")businessRefresh();
   if(id==="voiceMode")refreshVoiceStatus();
+  if(id==="selfmod")refreshSelfImprovement();
+}
+
+async function refreshSelfImprovement(){
+  const statusBox=$("githubSelfStatus");
+  const queue=$("githubProposalQueue");
+  try{
+    const status=await api("/self-improvement/status",{headers:headers()});
+    statusBox.textContent=
+      "Repository: "+status.repository+
+      "\\nBranch: "+status.branch+
+      "\\nAuthentication available: "+(status.configured_auth_available?"YES — verify token scope":"NO — run gh auth login")+
+      "\\nPending patches: "+status.pending_proposals+
+      "\\n"+status.note;
+    const result=await api("/self-improvement/proposals",{headers:headers()});
+    queue.replaceChildren();
+    if(!result.proposals.length){
+      queue.textContent="No pending GitHub patches.";
+      return;
+    }
+    for(const proposal of result.proposals){
+      const panel=document.createElement("div");
+      panel.className="panel";
+      panel.style.marginTop="12px";
+      const title=document.createElement("b");
+      title.textContent=proposal.path;
+      const reason=document.createElement("p");
+      reason.textContent=proposal.reason;
+      reason.className="mini";
+      const diff=document.createElement("pre");
+      diff.textContent=proposal.diff;
+      diff.style.whiteSpace="pre-wrap";
+      diff.style.overflowX="auto";
+      diff.style.maxHeight="340px";
+      diff.style.padding="12px";
+      diff.style.background="#080706";
+      diff.style.border="1px solid #4b2109";
+      diff.style.borderRadius="7px";
+      const actions=document.createElement("div");
+      actions.className="row";
+      const approve=document.createElement("button");
+      approve.className="btn";
+      approve.textContent="APPROVE & PUSH THIS PATCH";
+      approve.onclick=()=>decideGitHubPatch(proposal.id,true,approve);
+      const reject=document.createElement("button");
+      reject.className="btn";
+      reject.textContent="REJECT";
+      reject.onclick=()=>decideGitHubPatch(proposal.id,false,reject);
+      actions.append(approve,reject);
+      panel.append(title,reason,diff,actions);
+      queue.append(panel);
+    }
+  }catch(error){
+    statusBox.textContent="GitHub self-improvement unavailable: "+error.message;
+    queue.textContent="Could not load proposals.";
+  }
+}
+
+async function runSelfAudit(){
+  const box=$("selfAuditOutput");
+  box.textContent="Running Python tests, compile checks, dashboard JavaScript, shell syntax and Git checks...";
+  try{
+    const result=await api("/self-improvement/audit",{method:"POST",headers:headers()});
+    const lines=[
+      result.message,
+      "Current branch: "+(result.branch||"unknown"),
+      "Working tree: "+(result.working_tree||"clean"),
+      ""
+    ];
+    for(const check of result.checks||[]){
+      lines.push((check.ok?"PASS":"FAIL")+" — "+check.name);
+      if(check.error) lines.push(check.error);
+      if(check.output) lines.push(check.output.slice(-1800));
+      lines.push("");
+    }
+    box.textContent=lines.join("\\n");
+  }catch(error){
+    box.textContent="SELF-AUDIT FAILED: "+error.message;
+  }
+}
+
+async function prepareGitHubPatch(){
+  const output=$("githubPrepareOutput");
+  output.textContent="Fetching current GitHub file and preparing a review diff...";
+  try{
+    const result=await api("/self-improvement/proposals",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({
+        path:$("githubPatchPath").value.trim(),
+        reason:$("githubPatchReason").value.trim(),
+        new_content:$("githubPatchContent").value
+      })
+    });
+    output.textContent=result.message+"\\nProposal: "+result.id+"\\nPath: "+result.path+"\\nBranch: "+result.branch+"\\n\\n"+result.diff;
+    await refreshSelfImprovement();
+  }catch(error){
+    output.textContent="PATCH NOT PREPARED: "+error.message;
+  }
+}
+
+async function decideGitHubPatch(id,approved,button){
+  const confirmation=approved?"APPLY THIS EXACT PATCH TO THE JARVIS FEATURE BRANCH":"";
+  if(approved && !window.confirm(
+    "Review the displayed diff first.\\n\\nThis will commit the exact one-file patch to jarvis/reliability-foundation in Darshan-electronics/Works. The default branch will not be changed. Continue?"
+  )) return;
+  button.disabled=true;
+  try{
+    const result=await api("/self-improvement/proposals/"+encodeURIComponent(id)+"/decision",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({approved,confirmation})
+    });
+    const output=$("githubPrepareOutput");
+    output.textContent=result.message||result.status;
+    if(result.commit_url) output.textContent+="\\n"+result.commit_url;
+    await refreshSelfImprovement();
+  }catch(error){
+    $("githubPrepareOutput").textContent="GITHUB DECISION FAILED: "+error.message;
+    button.disabled=false;
+  }
 }
 
 async function refreshProposals(){
