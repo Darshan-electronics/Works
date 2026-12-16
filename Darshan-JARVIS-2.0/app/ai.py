@@ -112,7 +112,16 @@ def _openai_compatible_messages(messages: list[dict[str, Any]]) -> list[dict[str
 async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> str:
     model = _ollama_model()
     _resource_guard()
-    timeout = httpx.Timeout(connect=5.0, read=90.0, write=10.0, pool=10.0)
+    project_engineer_request = any(
+        "[JARVIS_PROJECT_ENGINEER_V1]" in str(message.get("content", ""))
+        for message in messages
+    )
+    timeout = httpx.Timeout(
+        connect=5.0,
+        read=180.0 if project_engineer_request else 90.0,
+        write=20.0 if project_engineer_request else 10.0,
+        pool=10.0,
+    )
 
     async with _ollama_lock:
         _resource_guard()
@@ -133,9 +142,16 @@ async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> st
                             "temperature": temperature,
                             "num_ctx": max(
                                 int(os.getenv("OLLAMA_NUM_CTX", "1024")),
-                                4096 if any(message.get("images") for message in messages) else 0,
+                                6144 if project_engineer_request else 4096 if any(message.get("images") for message in messages) else 0,
                             ),
-                            "num_predict": int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
+                            "num_predict": (
+                                max(
+                                    int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
+                                    int(os.getenv("JARVIS_ENGINEER_NUM_PREDICT", "2048")),
+                                )
+                                if project_engineer_request
+                                else int(os.getenv("OLLAMA_NUM_PREDICT", "256"))
+                            ),
                         },
                     },
                 )
