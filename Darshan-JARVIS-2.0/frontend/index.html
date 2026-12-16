@@ -401,9 +401,9 @@ pre{background:#0a1118!important;border-color:#253747!important;color:#b9c9d7!im
 <body class="mission-control-ui">
 <header class="mc-header">
   <div class="mc-brand"><span class="mc-brand-mark">J</span><span class="mc-brand-name">DARSHAN <b>JARVIS</b><small>ENGINEERING INTELLIGENCE</small></span></div>
-  <div class="mc-header-context"><span class="mc-context-kicker">WORKSPACE</span><span class="mc-context-name">MISSION CONTROL <i>/</i> <b id="mcCurrentWorkspace">OVERVIEW</b></span></div>
+  <div class="mc-header-context"><span class="mc-context-kicker">WORKSPACE</span><span class="mc-context-name">JARVIS <i>/</i> <b id="mcCurrentWorkspace">VOICE COCKPIT</b></span></div>
   <div class="mc-header-actions">
-    <span class="mc-build-tag">MISSION CONTROL · V2</span>
+    <span class="mc-build-tag">HYBRID VOICE · V3</span>
     <div class="mc-connection"><span id="dot" class="dot"></span><span id="server">SYSTEM OFFLINE</span><small>LOCAL NODE</small></div>
     <button class="mc-header-button" onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))"><span>◈</span> APPROVALS</button>
     <button class="mc-header-button mc-header-primary" onclick="show('voiceMode',document.querySelector('.nav-link[onclick*=\'voiceMode\']'))"><span>◉</span> VOICE</button>
@@ -414,9 +414,9 @@ pre{background:#0a1118!important;border-color:#253747!important;color:#b9c9d7!im
   <div class="sidebar-caption">WORKSPACE</div>
   <nav class="side-nav">
     <div class="sidebar-caption mc-side-group">OVERVIEW</div>
-    <button class="nav-link active" onclick="show('missionControl',this)"><span class="nav-symbol">▦</span><span>Mission Control</span></button>
+    <button class="nav-link" onclick="show('missionControl',this)"><span class="nav-symbol">▦</span><span>Mission Control</span></button>
     <div class="sidebar-caption mc-side-group">ASSISTANT</div>
-    <button class="nav-link" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
+    <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
     <button class="nav-link" onclick="show('visionMode',this)"><span class="nav-symbol">▧</span><span>Vision & Screen</span></button>
     <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
     <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Workbench</span></button>
@@ -437,7 +437,7 @@ pre{background:#0a1118!important;border-color:#253747!important;color:#b9c9d7!im
   </div>
 </aside>
 <main>
-<section id="missionControl" class="section active">
+<section id="missionControl" class="section">
   <div class="mc-page-top">
     <div><div class="mc-eyebrow">ENGINEERING OPERATIONS · PRIVATE NODE</div><h1>Mission Control</h1><p>Your engineering workspace, AI research and desktop tools in one command centre.</p></div>
     <div class="mc-page-actions"><span class="mc-session-chip"><i></i> PRIVATE WORKSTATION</span><button class="mc-outline-button" onclick="refreshMissionControl()">↻ REFRESH STATUS</button></div>
@@ -477,41 +477,61 @@ pre{background:#0a1118!important;border-color:#253747!important;color:#b9c9d7!im
   <div class="mc-footer-note"><span>DARSHAN JARVIS 2.0</span><span>MISSION CONTROL BUILD · MC-2026.12.16</span></div>
 </section>
 
-<section id="voiceMode" class="section">
-<div class="voice-heading">
-  <div><div class="eyebrow">PERSONAL VOICE ASSISTANT</div><h1>Talk to JARVIS</h1><p>Speak naturally. JARVIS will listen, understand, and answer aloud.</p></div>
-  <div class="voice-mode-pill"><span class="mini-dot live"></span> PRIVATE · ON-DEVICE</div>
-</div>
-<div class="voice-workspace">
-  <section class="voice-stage">
-    <div class="voice-stage-top"><span class="eyebrow">VOICE INTERFACE</span><span id="voiceDuration" class="voice-timer">00:00</span></div>
-    <div class="voice-orbit-wrap" id="voiceOrbit">
-      <div class="voice-orbit orbit-one"></div><div class="voice-orbit orbit-two"></div><div class="voice-orbit orbit-three"></div>
-      <button id="voiceButton" class="voice-button" onclick="toggleVoiceCapture()" aria-label="Start speaking to JARVIS">
-        <span class="voice-mic-icon">🎙</span>
-      </button>
+<section id="voiceMode" class="section active vc-landing">
+  <div class="vc-welcome">
+    <div><div class="vc-eyebrow">DARSHAN JARVIS 2.0 · PERSONAL AI</div><h1>Your voice. <em>Your command centre.</em></h1><p>Talk naturally, share what is on your screen, launch engineering tools, or ask JARVIS to research and build with you.</p></div>
+    <div class="vc-mode-chip"><i></i> PRIVATE WORKSTATION · LOCAL FIRST</div>
+  </div>
+  <div class="vc-health-strip">
+    <div class="vc-health-card"><span>AI ENGINE</span><b id="vcAiStatus">CHECKING</b><small id="vcAiDetail">Local inference</small></div>
+    <div class="vc-health-card"><span>WEB RESEARCH</span><b id="vcResearchStatus">CHECKING</b><small id="vcResearchDetail">Public sources</small></div>
+    <div class="vc-health-card"><span>VISION</span><b id="vcVisionStatus">CHECKING</b><small id="vcVisionDetail">Image understanding</small></div>
+    <div class="vc-health-card"><span>VOICE</span><b id="vcVoiceStatus">CHECKING</b><small id="vcVoiceDetail">Speech input and output</small></div>
+    <div class="vc-health-card"><span>APPROVALS</span><b id="vcApprovalCount">—</b><small id="vcApprovalDetail">Your decisions stay in control</small></div>
+  </div>
+  <div class="vc-main-grid">
+    <section class="voice-stage vc-orb-stage">
+      <div class="voice-stage-top"><span class="eyebrow">VOICE INTERFACE · ALWAYS READY</span><span id="voiceDuration" class="voice-timer">00:00</span></div>
+      <div class="vc-orb-label vc-orb-label-top">JARVIS CORE <b>02</b></div>
+      <div class="voice-orbit-wrap" id="voiceOrbit">
+        <div class="voice-orbit orbit-one"></div><div class="voice-orbit orbit-two"></div><div class="voice-orbit orbit-three"></div><div class="vc-orb-ring vc-orb-ring-four"></div>
+        <button id="voiceButton" class="voice-button" onclick="toggleVoiceCapture()" aria-label="Start speaking to JARVIS"><span class="voice-mic-icon">🎙</span></button>
+      </div>
+      <div id="voiceStatus" class="voice-status">CHECKING VOICE SERVICES</div>
+      <div id="voiceHint" class="voice-hint">Your microphone and offline speech engines are being checked.</div>
+      <div class="voice-waveform" id="voiceWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="voice-controls"><button id="voiceButtonLabel" class="btn voice-primary" onclick="toggleVoiceCapture()">START TALKING</button><button id="voiceOutputToggle" class="btn voice-secondary" onclick="toggleVoiceOutput()">🔊 VOICE ON</button></div>
+      <div class="voice-caption">Tap the core to start speaking. Tap again to send your request.</div>
+      <div class="vc-orb-bottom"><span><i></i> VOICE INPUT</span><span>OFFLINE SPEECH · 16 kHz</span><span>VOICE OUTPUT</span></div>
+    </section>
+    <aside class="voice-conversation vc-session">
+      <div class="conversation-header"><div><div class="eyebrow">LIVE CONVERSATION</div><h2>JARVIS SESSION</h2></div><span class="session-indicator"></span></div>
+      <div class="conversation-block"><div class="speaker-label">YOU SAID</div><div id="voiceTranscript" class="conversation-text muted-text">Your spoken words will appear here.</div></div>
+      <div class="conversation-divider"></div>
+      <div class="conversation-block answer-block"><div class="speaker-label"><span class="answer-dot"></span> JARVIS</div><div id="voiceReply" class="conversation-text">I'm ready. Tap the microphone and speak to me.</div></div>
+      <div id="voiceApproval" class="voice-approval" aria-live="polite"></div>
+      <div class="conversation-footer"><span id="sttState">Speech input: checking</span><span id="ttsState">Speech output: checking</span></div>
+    </aside>
+  </div>
+  <div class="vc-shortcut-row">
+    <button class="vc-shortcut" onclick="show('command',document.querySelector('.nav-link[onclick*=\'command\']'))"><span>⌁</span><b>Text Chat</b><small>Type and attach images</small><i>↗</i></button>
+    <button class="vc-shortcut" onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))"><span>▧</span><b>Vision & Screen</b><small>Paste or capture a screen</small><i>↗</i></button>
+    <button class="vc-shortcut" onclick="show('engineering',document.querySelector('.nav-link[onclick*=\'engineering\']'))"><span>⌘</span><b>Engineering Lab</b><small>Code, EDA and waveforms</small><i>↗</i></button>
+    <button class="vc-shortcut" onclick="show('missionControl',document.querySelector('.nav-link[onclick*=\'missionControl\']'))"><span>◫</span><b>Mission Control</b><small>System overview and modules</small><i>↗</i></button>
+  </div>
+  <div class="vc-bottom-grid">
+    <div class="vc-quick-console"><div class="vc-bottom-heading"><div><div class="vc-eyebrow">MULTIMODAL COMMAND</div><h2>Need to type instead?</h2></div><span>TEXT · VOICE · VISION</span></div>
+      <textarea id="vcQuickPrompt" rows="3" placeholder="Ask JARVIS to explain, debug, research, plan, or inspect a problem…"></textarea>
+      <div class="vc-quick-actions"><button class="vc-send" onclick="voiceQuickAsk()">SEND TO JARVIS <span>↗</span></button><button onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))">▧ SHARE SCREEN / IMAGE</button><button onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))">◈ APPROVALS</button></div>
+      <div id="voiceQuickApproval" class="voice-approval" aria-live="polite"></div><pre id="voiceQuickOutput">Your assistant is ready for your next instruction.</pre>
     </div>
-    <div id="voiceStatus" class="voice-status">CHECKING VOICE SERVICES</div>
-    <div id="voiceHint" class="voice-hint">Your microphone and offline speech engines are being checked.</div>
-    <div class="voice-waveform" id="voiceWaveform" aria-hidden="true">
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <div class="vc-focus-card"><div class="vc-bottom-heading"><div><div class="vc-eyebrow">ENGINEERING INTELLIGENCE</div><h2>One assistant. Every workflow.</h2></div><span class="vc-focus-mark">J</span></div>
+      <p>Move from a spoken idea to a research brief, circuit design, HDL debug session, or business workflow. JARVIS keeps the tools and permissions visible.</p>
+      <div class="vc-focus-tags"><span>VLSI / ASIC</span><span>QUANTUM</span><span>PCB DESIGN</span><span>RESEARCH</span><span>BUSINESS</span></div>
+      <button onclick="show('engineering',document.querySelector('.nav-link[onclick*=\'engineering\']'))">OPEN ENGINEERING WORKBENCH ↗</button>
     </div>
-    <div class="voice-controls">
-      <button id="voiceButtonLabel" class="btn voice-primary" onclick="toggleVoiceCapture()">START TALKING</button>
-      <button id="voiceOutputToggle" class="btn voice-secondary" onclick="toggleVoiceOutput()">🔊 VOICE ON</button>
-    </div>
-    <div class="voice-caption">Tap the microphone to start. Tap again when you finish speaking.</div>
-  </section>
-  <aside class="voice-conversation">
-    <div class="conversation-header"><div><div class="eyebrow">LIVE CONVERSATION</div><h2>JARVIS SESSION</h2></div><span class="session-indicator"></span></div>
-    <div class="conversation-block"><div class="speaker-label">YOU SAID</div><div id="voiceTranscript" class="conversation-text muted-text">Your spoken words will appear here.</div></div>
-    <div class="conversation-divider"></div>
-    <div class="conversation-block answer-block"><div class="speaker-label"><span class="answer-dot"></span> JARVIS</div><div id="voiceReply" class="conversation-text">I'm ready. Tap the microphone and speak to me.</div></div>
-    <div id="voiceApproval" class="voice-approval" aria-live="polite"></div>
-    <div class="conversation-footer"><span id="sttState">Speech input: checking</span><span id="ttsState">Speech output: checking</span></div>
-  </aside>
-</div>
-<div class="voice-footer"><span>JARVIS 2.0 · LOCAL INFERENCE</span><span>Speech is processed on this computer. No cloud speech account required.</span></div>
+  </div>
+  <div class="voice-footer"><span>DARSHAN JARVIS 2.0 · HYBRID VOICE COCKPIT</span><span>Speech is processed by the configured local speech service. Web and cloud AI features follow provider settings.</span></div>
 </section>
 
 <section id="visionMode" class="section">
