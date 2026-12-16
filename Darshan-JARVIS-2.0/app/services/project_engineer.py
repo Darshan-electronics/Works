@@ -29,7 +29,7 @@ APPROVED_BRANCH = "jarvis/reliability-foundation"
 
 MAX_SCAN_FILES = 700
 MAX_FILE_BYTES = 96 * 1024
-MAX_CONTEXT_CHARS = 16_000
+MAX_CONTEXT_CHARS = 12_000
 MAX_CONTEXT_FILES = 18
 MAX_PATCH_FILES = 4
 MAX_PATCH_FILE_BYTES = 32 * 1024
@@ -66,7 +66,7 @@ TRACE_FILE_RE = re.compile(
 )
 
 
-class ProjectEngineerError(RuntimeError):
+class ProjectEngineerError(ValueError):
     pass
 
 
@@ -341,9 +341,9 @@ def _model_context(paths: list[Path], inventory: dict[str, Any]) -> str:
     )
     return (
         "PROJECT FILE INVENTORY (all eligible source files scanned):\n"
-        + manifest[:6_000]
+        + manifest[:4_500]
         + "\n\nPROJECT-WIDE CONTENT SEARCH HITS:\n"
-        + json.dumps(inventory.get("content_search_hits", []), ensure_ascii=False)[:5_000]
+        + json.dumps(inventory.get("content_search_hits", []), ensure_ascii=False)[:4_000]
         + "\n\nREADABLE SOURCE CONTEXT (selected relevant files):\n"
         + "".join(chunks)
     )
