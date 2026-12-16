@@ -55,6 +55,15 @@ jobs:
           grep -Fq 'voiceQuickAsk' frontend/index.html
           grep -Fq 'hybrid-voice-v3-2026-12-16' desktop/main.js
           grep -Fq 'Cache-Control' app/main.py
+      - name: Verify Project Engineer repair safeguards
+        run: |
+          test -f app/services/project_engineer.py
+          test -f tests/test_project_engineer.py
+          grep -Fq '"name": "project_engineer"' app/services/agent_runtime.py
+          grep -Fq 'apply_project_patch' app/services/agent_runtime.py
+          grep -Fq 'POST_CHANGE_CHECKS_FAILED' app/services/project_engineer.py
+          grep -Fq 'APPROVED_BRANCH = "jarvis/reliability-foundation"' app/services/project_engineer.py
+          grep -Fq 'JARVIS_ALLOW_CLOUD_CODE_REVIEW' app/services/project_engineer.py
       - name: Check installer and launcher shell syntax
         run: for script in scripts/*.sh; do bash -n "$script"; done
       - name: Verify desktop sign-in startup configuration
