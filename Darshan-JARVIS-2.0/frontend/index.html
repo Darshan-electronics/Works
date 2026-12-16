@@ -100,6 +100,31 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 @media(max-width:1100px){.app-shell{grid-template-columns:78px minmax(0,1fr)}.sidebar-caption,.nav-link span:not(.nav-symbol),.sidebar-engine span:not(.mini-dot),.sidebar-reconnect{display:none}.app-sidebar{padding:18px 9px}.nav-link{justify-content:center;padding:12px 6px}.nav-symbol{font-size:20px}.voice-workspace{grid-template-columns:1fr}.voice-stage,.voice-conversation{min-height:470px}}
 @media(max-width:680px){header{padding:0 13px}.app-shell{grid-template-columns:1fr}.app-sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid #271409;padding:8px;overflow-x:auto}.side-nav{flex-direction:row;width:max-content}.nav-link{width:auto;padding:9px 12px}.nav-link span:not(.nav-symbol){display:inline}.sidebar-caption,.sidebar-bottom{display:none}main{padding:20px 13px}.voice-heading{flex-direction:column}.voice-stage{min-height:510px}.voice-orbit-wrap{transform:scale(.83);margin:-3px auto}.voice-footer{flex-direction:column}.voice-conversation{min-height:430px}.header-local,.header-divider{display:none}}
 
+.vision-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:16px;margin-top:8px}
+.vision-card,.vision-side{border:1px solid #4b2109;border-radius:12px;background:linear-gradient(145deg,#100b07,#050505);padding:18px;min-width:0}
+.vision-card textarea{width:100%;margin:14px 0;background:#050505;color:#ffe8d2;border:1px solid #4b2109;border-radius:8px;padding:14px;resize:vertical;font:14px ui-monospace,monospace}
+.vision-drop{border:1px dashed #8c4b20;border-radius:10px;min-height:130px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:18px;text-align:center;background:#090603;color:#ffe6d0;transition:border-color .15s,background .15s}
+.vision-drop.dragover{border-color:#ffad54;background:#1b0d03}
+.vision-drop span,.vision-notes,.vision-side .mini{color:#9e8770;font-size:12px;line-height:1.65}
+.vision-drop-icon{font-size:30px;color:#ff9c3c}
+.vision-actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.vision-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.vision-preview{position:relative;border:1px solid #4b2109;background:#080605;border-radius:9px;padding:7px;min-width:0}
+.vision-preview img{width:100%;height:116px;object-fit:contain;background:#030303;border-radius:5px}
+.vision-preview-name{font-size:10px;color:#b99a78;overflow-wrap:anywhere;margin:5px 0}
+.vision-preview button{width:100%;padding:6px;border:1px solid #5a2a0c;background:#140903;color:#ffbd7b;border-radius:5px;cursor:pointer}
+.vision-answer{margin-top:16px;min-height:130px;max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #3b1b08;background:#050403;border-radius:8px;padding:14px;color:#f4d9bd;line-height:1.6}
+.vision-side{align-self:start}
+.vision-status{font-size:13px;line-height:1.65;color:#e9c49e;margin-top:12px;overflow-wrap:anywhere}
+.vision-rule{height:1px;background:#3b1b08;margin:18px 0}
+.vision-notes{padding-left:18px}
+.vision-notes li{margin:8px 0}
+.vision-picker{margin-top:14px;padding:12px;border:1px solid #6e3a16;border-radius:8px;background:#090603}
+.vision-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
+.vision-source{border:1px solid #5a2a0c;border-radius:8px;background:#090706;color:#f5d6b8;padding:8px;text-align:left;cursor:pointer;min-width:0}
+.vision-source img{display:block;width:100%;height:105px;object-fit:contain;background:#020202;border-radius:4px;margin-bottom:8px}
+.vision-source span{font-size:11px;overflow-wrap:anywhere}
+@media(max-width:1000px){.vision-layout{grid-template-columns:1fr}.vision-side{order:-1}}
 </style>
 </head>
 <body>
@@ -109,6 +134,7 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
   <div class="sidebar-caption">WORKSPACE</div>
   <nav class="side-nav">
     <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
+    <button class="nav-link" onclick="show('visionMode',this)"><span class="nav-symbol">▧</span><span>Vision & Screen</span></button>
     <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
     <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Factory</span></button>
     <button class="nav-link" onclick="show('vlsi',this)"><span class="nav-symbol">▦</span><span>VLSI / ASIC</span></button>
@@ -163,6 +189,50 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
   </aside>
 </div>
 <div class="voice-footer"><span>JARVIS 2.0 · LOCAL INFERENCE</span><span>Speech is processed on this computer. No cloud speech account required.</span></div>
+</section>
+
+<section id="visionMode" class="section">
+<div class="voice-heading">
+  <div><div class="eyebrow">IMAGE UNDERSTANDING · SCREEN CONTEXT</div><h1>Show JARVIS what you see</h1><p>Paste an image, drag a screenshot here, or capture a selected screen/window for one question.</p></div>
+  <div class="voice-mode-pill"><span class="mini-dot live"></span> USER-INITIATED CAPTURE</div>
+</div>
+<div class="vision-layout">
+  <section class="vision-card">
+    <div class="eyebrow">ASK ABOUT AN IMAGE OR SCREEN</div>
+    <textarea id="visionPrompt" rows="4" placeholder="What is shown here? Explain this error, read this schematic, debug this terminal output..."></textarea>
+    <div id="visionDropZone" class="vision-drop" tabindex="0">
+      <div class="vision-drop-icon">▧</div>
+      <b>Paste an image with Ctrl + V or drag it here</b>
+      <span>PNG, JPEG or WebP · up to 5 MiB each · maximum 4 images</span>
+    </div>
+    <input id="visionFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <div class="row vision-actions">
+      <button class="btn" onclick="document.getElementById('visionFiles').click()">ATTACH IMAGE</button>
+      <button class="btn" onclick="pickVisionScreen()">CAPTURE SCREEN / WINDOW</button>
+      <button class="btn" onclick="clearVisionImages()">CLEAR IMAGES</button>
+      <button class="btn voice-primary" onclick="askVision()">ASK JARVIS</button>
+    </div>
+    <div id="visionScreenPicker" class="vision-picker" hidden></div>
+    <div id="visionPreviews" class="vision-previews"></div>
+    <pre id="visionAnswer" class="vision-answer" aria-live="polite">JARVIS is ready to inspect the image you provide.</pre>
+  </section>
+  <aside class="vision-side">
+    <div class="eyebrow">VISION ENGINE STATUS</div>
+    <div id="visionModelStatus" class="vision-status">Checking configured model...</div>
+    <div class="vision-rule"></div>
+    <div class="eyebrow">PRIVACY & CONTROL</div>
+    <ul class="vision-notes">
+      <li>Screen capture starts only after you press the capture button.</li>
+      <li>You choose the screen or window through the desktop capture picker.</li>
+      <li>JARVIS receives a still image, not a continuous screen feed.</li>
+      <li>Images are sent to the configured AI provider only when you press ASK JARVIS.</li>
+      <li>Images are not saved to the JARVIS workspace by this feature.</li>
+    </ul>
+    <div class="vision-rule"></div>
+    <div class="eyebrow">SUPPORTED INPUT</div>
+    <p class="mini">Image paste, file upload, drag-and-drop and one-time screen/window snapshots. The default Qwen model must advertise vision support.</p>
+  </aside>
+</div>
 </section>
 
 <section id="command" class="section"><div class="cards">
@@ -701,6 +771,7 @@ function show(id,b){
   if(b)b.classList.add("active");
   if(id==="business")businessRefresh();
   if(id==="voiceMode")refreshVoiceStatus();
+  if(id==="visionMode")refreshVisionStatus();
   if(id==="permissions")refreshPermissionGuardian();
   if(id==="selfmod")refreshSelfImprovement();
 }
@@ -1079,6 +1150,219 @@ async function decideCode(id,approved){
   catch(e){alert(e.message)}
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+
+const currentVisionImages = [];
+const MAX_VISION_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_VISION_IMAGES = 4;
+const ALLOWED_VISION_TYPES = ["image/png","image/jpeg","image/webp"];
+
+async function refreshVisionStatus(){
+  const target=$("visionModelStatus");
+  if(!target||!token)return;
+  target.textContent="Checking image support from the configured AI model...";
+  try{
+    const status=await api("/vision/status",{headers:headers()});
+    const state=status.vision_supported===true?"VISION READY":status.vision_supported===false?"VISION NOT VERIFIED":"PROVIDER CHECK REQUIRED";
+    target.textContent=state+"\\nProvider: "+status.provider+"\\nModel: "+(status.model||"provider default")+"\\n"+status.message;
+  }catch(error){
+    target.textContent="Vision status unavailable: "+error.message;
+  }
+}
+
+function visionDataUrlToImage(dataUrl,name){
+  const match=/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl||"");
+  if(!match)throw Error("Image data must be PNG, JPEG or WebP.");
+  return {name:name||"pasted-image",mime_type:match[1],data_base64:match[2]};
+}
+
+function addVisionImageData(image){
+  if(currentVisionImages.length>=MAX_VISION_IMAGES)throw Error("JARVIS accepts up to four images per question.");
+  if(!ALLOWED_VISION_TYPES.includes(image.mime_type))throw Error("Use a PNG, JPEG or WebP image.");
+  const estimatedBytes=Math.floor(image.data_base64.length*3/4);
+  if(estimatedBytes>MAX_VISION_IMAGE_BYTES)throw Error("Each image must be 5 MiB or smaller.");
+  const total=currentVisionImages.reduce((sum,item)=>sum+Math.floor(item.data_base64.length*3/4),0)+estimatedBytes;
+  if(total>12*1024*1024)throw Error("The combined images must be 12 MiB or smaller.");
+  currentVisionImages.push(image);
+  renderVisionImages();
+}
+
+async function addVisionFiles(fileList){
+  const files=Array.from(fileList||[]);
+  for(const file of files){
+    if(currentVisionImages.length>=MAX_VISION_IMAGES)throw Error("JARVIS accepts up to four images per question.");
+    if(!ALLOWED_VISION_TYPES.includes(file.type))throw Error("Unsupported image type for "+file.name+". Use PNG, JPEG or WebP.");
+    if(file.size>MAX_VISION_IMAGE_BYTES)throw Error(file.name+" exceeds the 5 MiB limit.");
+    const dataUrl=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(Error("Could not read "+file.name));
+      reader.readAsDataURL(file);
+    });
+    const image=visionDataUrlToImage(dataUrl,file.name);
+    addVisionImageData(image);
+  }
+}
+
+function renderVisionImages(){
+  const target=$("visionPreviews");
+  if(!target)return;
+  target.replaceChildren();
+  currentVisionImages.forEach((image,index)=>{
+    const card=document.createElement("div");
+    card.className="vision-preview";
+    const img=document.createElement("img");
+    img.alt=image.name;
+    img.src="data:"+image.mime_type+";base64,"+image.data_base64;
+    const name=document.createElement("div");
+    name.className="vision-preview-name";
+    name.textContent=(index+1)+". "+image.name;
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.textContent="REMOVE IMAGE";
+    remove.onclick=()=>{
+      currentVisionImages.splice(index,1);
+      renderVisionImages();
+    };
+    card.append(img,name,remove);
+    target.append(card);
+  });
+}
+
+function clearVisionImages(){
+  currentVisionImages.splice(0,currentVisionImages.length);
+  renderVisionImages();
+  $("visionScreenPicker")?.replaceChildren();
+  if($("visionScreenPicker"))$("visionScreenPicker").hidden=true;
+}
+
+async function pickVisionScreen(){
+  const picker=$("visionScreenPicker");
+  picker.hidden=false;
+  picker.textContent="Opening the desktop source picker. Choose a screen or window; JARVIS will take one still image.";
+  try{
+    if(!window.jarvisDesktop||typeof window.jarvisDesktop.getScreenSources!=="function"){
+      throw Error("Screen capture is available only in the JARVIS desktop app.");
+    }
+    const sources=await window.jarvisDesktop.getScreenSources();
+    picker.replaceChildren();
+    if(!sources.length){
+      picker.textContent="No screen source was selected. Close the picker and try again.";
+      return;
+    }
+    const heading=document.createElement("b");
+    heading.textContent="Choose the screen or window image to attach";
+    picker.append(heading);
+    const grid=document.createElement("div");
+    grid.className="vision-picker-grid";
+    for(const source of sources){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="vision-source";
+      const img=document.createElement("img");
+      img.alt="Preview of "+source.name;
+      img.src=source.thumbnail;
+      const title=document.createElement("span");
+      title.textContent=source.name;
+      button.append(img,title);
+      button.onclick=async()=>{
+        button.disabled=true;
+        try{
+          const shot=await window.jarvisDesktop.captureScreen(source.id);
+          addVisionImageData({
+            name:"Screen — "+source.name,
+            mime_type:shot.mime_type,
+            data_base64:shot.data_base64
+          });
+          picker.hidden=true;
+          picker.replaceChildren();
+          $("visionAnswer").textContent="Screen snapshot attached. Ask a question and press ASK JARVIS.";
+        }catch(error){
+          picker.textContent="Screen capture failed: "+error.message;
+        }
+      };
+      grid.append(button);
+    }
+    picker.append(grid);
+    const note=document.createElement("p");
+    note.className="mini";
+    note.textContent="The previews are local. Select one to attach its still image; nothing is sent until you press ASK JARVIS.";
+    picker.append(note);
+  }catch(error){
+    picker.textContent="Screen capture unavailable: "+error.message;
+  }
+}
+
+async function askVision(){
+  const prompt=$("visionPrompt").value.trim();
+  if(!prompt&&!currentVisionImages.length){
+    $("visionAnswer").textContent="Add an image or enter a question first.";
+    return;
+  }
+  $("visionAnswer").textContent="JARVIS is inspecting the supplied image...";
+  try{
+    const question=prompt||"Describe this image and explain the important details.";
+    const result=await api("/chat",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({
+        message:question,
+        images:currentVisionImages.map(image=>({
+          mime_type:image.mime_type,
+          data_base64:image.data_base64
+        }))
+      })
+    });
+    $("visionAnswer").textContent=result.answer||"The model returned no text response.";
+    if(voiceEnabled&&voiceServices.speech_output_ready)await speak(result.answer);
+  }catch(error){
+    $("visionAnswer").textContent="VISION REQUEST FAILED: "+error.message;
+  }
+}
+
+function initVisionInput(){
+  const input=$("visionFiles");
+  const prompt=$("visionPrompt");
+  const drop=$("visionDropZone");
+  if(!input||!prompt||!drop)return;
+
+  input.addEventListener("change",async()=>{
+    try{await addVisionFiles(input.files);}
+    catch(error){$("visionAnswer").textContent=error.message;}
+    input.value="";
+  });
+
+  prompt.addEventListener("paste",async event=>{
+    const imageFiles=[];
+    for(const item of Array.from(event.clipboardData?.items||[])){
+      if(item.kind==="file"&&item.type.startsWith("image/")){
+        const file=item.getAsFile();
+        if(file)imageFiles.push(file);
+      }
+    }
+    if(!imageFiles.length)return;
+    event.preventDefault();
+    try{
+      await addVisionFiles(imageFiles);
+      $("visionAnswer").textContent="Image pasted. Add your question and press ASK JARVIS.";
+    }catch(error){$("visionAnswer").textContent=error.message;}
+  });
+
+  ["dragenter","dragover"].forEach(name=>drop.addEventListener(name,event=>{
+    event.preventDefault();
+    drop.classList.add("dragover");
+  }));
+  ["dragleave","drop"].forEach(name=>drop.addEventListener(name,event=>{
+    event.preventDefault();
+    drop.classList.remove("dragover");
+  }));
+  drop.addEventListener("drop",async event=>{
+    try{
+      const files=Array.from(event.dataTransfer?.files||[]).filter(file=>file.type.startsWith("image/"));
+      await addVisionFiles(files);
+      $("visionAnswer").textContent="Image attached. Add your question and press ASK JARVIS.";
+    }catch(error){$("visionAnswer").textContent=error.message;}
+  });
+}
 
 connect();setInterval(connect,30000);setInterval(refreshPermissionGuardian,5000);
 </script>
