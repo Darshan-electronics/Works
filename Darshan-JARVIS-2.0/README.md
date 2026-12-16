@@ -63,20 +63,15 @@ Open:
 http://127.0.0.1:8787
 ```
 
-The UI is designed from the supplied orange holographic/JARVIS reference:
+The desktop now opens to **Mission Control V2**, a full application redesign with a charcoal/blue-gray engineering operations theme:
 
-- black glass background
-- orange/amber energy core
-- animated rings and scan line
-- telemetry panels
-- command console
-- Engineering Factory
-- VLSI / ASIC workbench
-- Quantum Engineering
-- Paper Trading
-- Knowledge / Learning
+- New Mission Control landing dashboard with live AI, research, vision, voice and approval status.
+- New header, workspace navigation and direct module launch cards.
+- Engineering Workbench with project explorer, source inspector, safe diagnostics, schematic preview, VCD waveform viewer and Engineering Copilot.
+- Existing Voice, Vision & Screen, Text Chat, VLSI / ASIC, Quantum, Research, Business, Paper Trading, Permission Guardian and Self-Modification modules.
+- Cache-control headers and a versioned Electron launch URL to prevent the old desktop HTML from being reused.
 
-When opened locally, the dashboard obtains a session token automatically from `/ui/session`. You normally do not need to paste a token.
+When opened locally, the dashboard obtains a session token automatically from `/ui/session`. You normally do not need to paste a token. The UI build label in the header reads **MISSION CONTROL · V2** when the new dashboard is loaded.
 
 ## Capabilities
 
