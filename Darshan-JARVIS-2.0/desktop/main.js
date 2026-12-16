@@ -1,5 +1,6 @@
-const { app, BrowserWindow, shell, session, Notification } = require("electron");
+const { app, BrowserWindow, shell, session, Notification, ipcMain } = require("electron");
 const { spawn } = require("child_process");
+const path = require("path");
 const http = require("http");
 
 const APP_URL = "http://127.0.0.1:8787";
@@ -97,7 +98,8 @@ if (!gotSingleInstanceLock) {
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: true
+        sandbox: true,
+        preload: path.join(__dirname, "preload.js")
       }
     });
 
@@ -128,6 +130,31 @@ if (!gotSingleInstanceLock) {
   }
 
   app.whenReady().then(async () => {
+    ipcMain.on("jarvis:permission-notification", (event, payload) => {
+      const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
+        candidate.webContents === event.sender
+      );
+      let senderOrigin = "";
+      try { senderOrigin = new URL(event.sender.getURL()).origin; } catch (_) {}
+      if (!trustedWindow || senderOrigin !== APP_ORIGIN) return;
+
+      const title = String(payload?.title || "JARVIS permission required").slice(0, 100);
+      const body = String(payload?.body || "Open JARVIS to review a pending action.").slice(0, 240);
+      try {
+        if (Notification.isSupported()) {
+          const notification = new Notification({ title, body, silent: false });
+          notification.on("click", focusMainWindow);
+          notification.show();
+        } else {
+          const child = spawn("notify-send", [title, body], { detached: true, stdio: "ignore" });
+          child.on("error", error => console.warn("Permission notification unavailable:", error.message));
+          child.unref();
+        }
+      } catch (error) {
+        console.warn("Permission notification failed:", error.message);
+      }
+    });
+
     // Permit microphone access only to the local JARVIS window and origin.
     session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
       if (permission !== "media" || !webContents) return false;
