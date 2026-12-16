@@ -255,6 +255,12 @@ The **PLAN / EXECUTE** command-console action routes requests through a permissi
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
+## Self-improvement and GitHub approval
+
+The **Self-Modification** workspace can run a read-only self-audit and prepare one-file source patches for review. The complete diff is shown before an explicit approval commits the exact patch to `jarvis/reliability-foundation` in the existing draft PR. The default branch is blocked, and secrets/runtime data are excluded. Configure GitHub CLI credentials with `gh auth login` or use a local `GITHUB_TOKEN` with repository Contents write permission. See [docs/SELF_IMPROVEMENT.md](docs/SELF_IMPROVEMENT.md).
+
+A broad "fix yourself" request triggers an approved read-only audit; it does not silently rewrite source. Patch content still needs to be prepared and reviewed one file at a time. GitHub Actions and the draft PR should be checked after each approved commit.
+
 ## Instagram creator automation roadmap
 
 See [docs/CREATOR_AUTOMATION.md](docs/CREATOR_AUTOMATION.md) for the planned research-to-Reels pipeline: dated trend research, original ideas and scripts, video production, rights checks, review queue, scheduled publishing and analytics. The initial target is 3–4 Reels per day only when enough original, approved content is ready.
