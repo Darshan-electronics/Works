@@ -1228,10 +1228,10 @@ async function runWorkbenchDiagnostic(){
       ""
     ];
     if(result.stdout)lines.push(result.stdout.trimEnd());
-    if(result.stderr)lines.push("\\nSTDERR:\\n"+result.stderr.trimEnd());
+    if(result.stderr)lines.push("\nSTDERR:\n"+result.stderr.trimEnd());
     if(result.error)lines.push("ERROR: "+result.error);
     if(!result.stdout&&!result.stderr&&!result.error)lines.push(JSON.stringify(result,null,2));
-    output.textContent=lines.join("\\n");
+    output.textContent=lines.join("\n");
     $("wbTerminalResult").textContent=result.ok?"COMPLETED":"EXIT "+(result.exit_code??"ERROR");
   }catch(error){
     output.textContent="DIAGNOSTIC FAILED: "+error.message;
