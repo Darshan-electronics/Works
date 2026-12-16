@@ -51,6 +51,9 @@ APPLICATIONS: dict[str, list[str]] = {
     "browser": ["firefox"],
     "code_editor": ["code"],
     "kicad": ["kicad"],
+    "gtkwave": ["gtkwave"],
+    "ngspice": ["ngspice"],
+    "klayout": ["klayout"],
     "system_settings": ["gnome-control-center"],
 }
 
@@ -511,6 +514,12 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
          {"tool": "open_application", "arguments": {"application": "code_editor"}, "reason": "Open Visual Studio Code."}),
         (("open kicad", "launch kicad"),
          {"tool": "open_application", "arguments": {"application": "kicad"}, "reason": "Open KiCad."}),
+        (("open gtkwave", "launch gtkwave", "open waveform viewer"),
+         {"tool": "open_application", "arguments": {"application": "gtkwave"}, "reason": "Open GTKWave waveform viewer."}),
+        (("open ngspice", "launch ngspice"),
+         {"tool": "open_application", "arguments": {"application": "ngspice"}, "reason": "Open ngspice."}),
+        (("open klayout", "launch klayout"),
+         {"tool": "open_application", "arguments": {"application": "klayout"}, "reason": "Open KLayout."}),
     ]
     for phrases, plan in direct:
         if any(phrase in text for phrase in phrases):
