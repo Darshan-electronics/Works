@@ -46,6 +46,14 @@ jobs:
           Path("/tmp/jarvis-dashboard.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/jarvis-dashboard.js
+      - name: Verify Mission Control V2 is the default UI
+        run: |
+          grep -Fq 'MISSION CONTROL · V2' frontend/index.html
+          grep -Fq '<section id="missionControl" class="section active">' frontend/index.html
+          grep -Fq '<section id="voiceMode" class="section">' frontend/index.html
+          grep -Fq 'mc-workspace-grid' frontend/index.html
+          grep -Fq 'mission-control-v2-2026-12-16' desktop/main.js
+          grep -Fq 'Cache-Control' app/main.py
       - name: Check installer and launcher shell syntax
         run: for script in scripts/*.sh; do bash -n "$script"; done
       - name: Verify desktop sign-in startup configuration
