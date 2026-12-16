@@ -46,8 +46,14 @@ from .services.trading_analysis import (
 app = FastAPI(title="Darshan JARVIS 2.0")
 mobile_clients: set[WebSocket] = set()
 
+class ChatImageRequest(BaseModel):
+    mime_type: str = Field(min_length=9, max_length=32)
+    data_base64: str = Field(min_length=8, max_length=7_000_000)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
+    images: list[ChatImageRequest] = Field(default_factory=list, max_length=4)
 
 class AgentCommandRequest(BaseModel):
     request: str = Field(min_length=1, max_length=4000)
@@ -199,12 +205,40 @@ def ui_session(request: Request):
 @app.post("/chat")
 async def chat(req: ChatRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
+    from .services.vision import validate_image_attachments
+
+    try:
+        images = validate_image_attachments([item.model_dump() for item in req.images])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
     memories = search_memories(req.message)
     knowledge = search_knowledge(req.message)
     context = {"memories": memories, "knowledge": knowledge}
-    result = await answer(req.message, context)
-    audit("chat", "LOW", "ok", req.message[:300])
-    return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
+    try:
+        result = await answer(req.message, context, images=images or None)
+    except RuntimeError as exc:
+        if images:
+            raise HTTPException(
+                502,
+                "The selected AI model could not process the attached image. "
+                "Check /vision/status and use an image-capable model. Details: " + str(exc)[:300],
+            ) from exc
+        raise
+    audit("chat", "LOW", "vision_answered" if images else "ok", f"images={len(images)} {req.message[:250]}")
+    return {
+        "answer": result,
+        "memory_hits": len(memories),
+        "knowledge_hits": len(knowledge),
+        "images_received": len(images),
+    }
+
+
+@app.get("/vision/status")
+async def vision_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .ai import get_vision_status
+    return await get_vision_status()
 
 @app.get("/voice/status")
 def voice_status(authorization: str | None = Header(default=None)):
