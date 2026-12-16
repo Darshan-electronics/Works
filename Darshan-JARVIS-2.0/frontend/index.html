@@ -236,7 +236,7 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
 </section>
 
 <section id="command" class="section"><div class="cards">
-<div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Ask JARVIS anything... Paste a screenshot with Ctrl + V to include visual context."></textarea><input id="chatImageFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><div class="row"><button class="btn" onclick="document.getElementById('chatImageFiles').click()">ATTACH IMAGE</button><button class="btn" onclick="pickVisionScreen()">CAPTURE SCREEN</button><button class="btn" onclick="clearVisionImages()">CLEAR IMAGES</button></div><div id="chatImagePreviews" class="vision-previews"></div><div class="row"><button class="btn" onclick="agentCommand()">PLAN / EXECUTE</button><button class="btn" onclick="chat()">ASK JARVIS</button><button class="btn" onclick="show('voiceMode',document.querySelector('.nav-link'))">🎙 OPEN VOICE MODE</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre><div id="agentApproval" class="mini" aria-live="polite"></div></div>
+<div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Ask JARVIS anything... Paste a screenshot with Ctrl + V to include visual context."></textarea><input id="chatImageFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><div class="row"><button class="btn" onclick="document.getElementById('chatImageFiles').click()">ATTACH IMAGE</button><button class="btn" onclick="pickVisionScreenFromChat()">CAPTURE SCREEN</button><button class="btn" onclick="clearVisionImages()">CLEAR IMAGES</button></div><div id="chatImagePreviews" class="vision-previews"></div><div class="row"><button class="btn" onclick="agentCommand()">PLAN / EXECUTE</button><button class="btn" onclick="chat()">ASK JARVIS</button><button class="btn" onclick="show('voiceMode',document.querySelector('.nav-link'))">🎙 OPEN VOICE MODE</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre><div id="agentApproval" class="mini" aria-live="polite"></div></div>
 <div class="card c4"><div class="muted">System Telemetry</div><p>AI: <b id="ai">—</b></p><p>Web Research: <b id="web">—</b></p><p>Quantum: <b id="qstate">—</b></p><p>Paper Equity: <b id="equity0">—</b></p></div>
 </div></section>
 
@@ -1244,6 +1244,12 @@ function clearVisionImages(){
   renderVisionImages();
   $("visionScreenPicker")?.replaceChildren();
   if($("visionScreenPicker"))$("visionScreenPicker").hidden=true;
+}
+
+function pickVisionScreenFromChat(){
+  const nav=document.querySelector('.nav-link[onclick*="visionMode"]');
+  show("visionMode",nav);
+  pickVisionScreen();
 }
 
 async function pickVisionScreen(){
