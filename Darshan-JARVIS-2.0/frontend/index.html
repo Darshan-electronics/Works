@@ -876,6 +876,7 @@ async function connect(){
     sessionStorage.setItem("jarvis_token",token);
     await health();
     await refreshVoiceStatus();
+    await refreshMissionControl();
   }catch(e){
     $("server").textContent="CONNECTION ERROR";
     $("voiceStatus").textContent="JARVIS CONNECTION ERROR";
@@ -1657,12 +1658,114 @@ function initWorkbenchInputs(){
   if(vcd)vcd.addEventListener("change",()=>loadWorkbenchVcd(vcd.files[0]));
 }
 
+async function refreshMissionControl(){
+  if(!token)return;
+  const set=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
+  const setBar=(id,ready)=>{const node=$(id);if(node)node.style.width=ready?"100%":"12%";};
+  set("mcBackendStatus","CHECKING");
+  const tasks=await Promise.allSettled([
+    api("/health"),
+    api("/research/status"),
+    api("/vision/status",{headers:headers()}),
+    api("/permissions/pending",{headers:headers()}),
+    api("/voice/status",{headers:headers()})
+  ]);
+  const [healthResult,researchResult,visionResult,pendingResult,voiceResult]=tasks;
+
+  if(healthResult.status==="fulfilled"){
+    const health=healthResult.value;
+    set("mcBackendStatus",health.ok?"ONLINE":"CHECK");
+    set("mcAiStatus",String(health.ai||"ONLINE").toUpperCase());
+    set("mcAiDetail",health.ai==="ollama"?"Local Ollama inference":"Configured AI provider");
+    setBar("mcAiBar",!!health.ok);
+  }else{
+    set("mcBackendStatus","OFFLINE");
+    set("mcAiStatus","OFFLINE");
+    set("mcAiDetail",healthResult.reason?.message||"Backend not reachable");
+    setBar("mcAiBar",false);
+  }
+
+  if(researchResult.status==="fulfilled"){
+    const research=researchResult.value;
+    const ready=!!research.enabled&&!!research.ready;
+    set("mcResearchStatus",!research.enabled?"DISABLED":ready?"READY":"CHECK");
+    set("mcResearchDetail",research.message||"Public web search providers");
+    setBar("mcResearchBar",ready);
+  }else{
+    set("mcResearchStatus","ERROR");
+    set("mcResearchDetail",researchResult.reason?.message||"Research status unavailable");
+    setBar("mcResearchBar",false);
+  }
+
+  if(visionResult.status==="fulfilled"){
+    const vision=visionResult.value;
+    const ready=vision.vision_supported===true;
+    set("mcVisionStatus",ready?"READY":vision.vision_supported===null?"CLOUD":"NOT READY");
+    set("mcVisionDetail",vision.model||vision.message||"Vision model status");
+    setBar("mcVisionBar",ready);
+  }else{
+    set("mcVisionStatus","ERROR");
+    set("mcVisionDetail",visionResult.reason?.message||"Vision status unavailable");
+    setBar("mcVisionBar",false);
+  }
+
+  if(pendingResult.status==="fulfilled"){
+    const pending=pendingResult.value;
+    const total=(pending.agent_requests||[]).length+(pending.github_patches||[]).length;
+    set("mcApprovalCount",String(total).padStart(2,"0"));
+    set("mcApprovalDetail",total===1?"1 action needs your review":total+" actions need your review");
+    setBar("mcApprovalBar",total===0);
+  }else{
+    set("mcApprovalCount","—");
+    set("mcApprovalDetail","Approval status unavailable");
+    setBar("mcApprovalBar",false);
+  }
+
+  if(voiceResult.status==="fulfilled"){
+    const voice=voiceResult.value;
+    set("mcSttStatus",voice.speech_input_ready?"READY":"UNAVAILABLE");
+    set("mcTtsStatus",voice.speech_output_ready?"READY":"UNAVAILABLE");
+  }else{
+    set("mcSttStatus","CHECK");
+    set("mcTtsStatus","CHECK");
+  }
+}
+
+async function missionAskJarvis(){
+  const prompt=$("mcPrompt").value.trim();
+  const output=$("mcCopilotOutput");
+  if(!prompt){
+    output.textContent="Enter a question or engineering task first.";
+    return;
+  }
+  output.textContent="JARVIS IS THINKING…";
+  try{
+    const result=await api("/chat",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({message:prompt})
+    });
+    output.textContent=result.answer||"No response returned.";
+    if(voiceEnabled&&voiceServices.speech_output_ready)await speak(result.answer);
+  }catch(error){
+    output.textContent="JARVIS ERROR: "+error.message;
+  }
+}
+
 function show(id,b){
+  const workspaceNames={
+    missionControl:"OVERVIEW",engineering:"ENGINEERING WORKBENCH",voiceMode:"VOICE MODE",
+    visionMode:"VISION & SCREEN",command:"TEXT CHAT",vlsi:"VLSI / ASIC",
+    quantum:"QUANTUM LAB",learning:"RESEARCH STUDIO",business:"BUSINESS DESK",
+    trading:"PAPER TRADING",permissions:"PERMISSION GUARDIAN",selfmod:"SELF-MODIFICATION"
+  };
+  if($("mcCurrentWorkspace"))$("mcCurrentWorkspace").textContent=workspaceNames[id]||"WORKSPACE";
   document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
   const target=$(id);
   if(target)target.classList.add("active");
   document.querySelectorAll(".nav-link").forEach(x=>x.classList.remove("active"));
   if(b)b.classList.add("active");
+  if(id==="missionControl")refreshMissionControl();
   if(id==="business")businessRefresh();
   if(id==="engineering")refreshWorkbench();
   if(id==="voiceMode")refreshVoiceStatus();
