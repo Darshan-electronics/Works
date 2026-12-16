@@ -175,7 +175,11 @@ def _decode_remote_content(item: dict[str, Any] | None) -> str:
 
 
 def status() -> dict[str, Any]:
-    configured = bool(os.getenv("GITHUB_TOKEN", "").strip()) or bool(shutil.which("gh"))
+    try:
+        _github_token()
+        configured = True
+    except GitHubSelfImprovementError:
+        configured = False
     return {
         "repository": f"{REPOSITORY_OWNER}/{REPOSITORY_NAME}",
         "branch": TARGET_BRANCH,
