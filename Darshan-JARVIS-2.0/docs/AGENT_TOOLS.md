@@ -11,7 +11,8 @@ The local model is a planner, not a shell. It can select a registered tool and p
 
 | Tool | What it does | Approval |
 |---|---|---|
-| `web_research` | Search public web sources using configured SearXNG and keyless DDGS fallback; return a model summary and source URLs | Automatic, read-only |
+| `web_research` | Search public web sources using SearXNG, optional Brave Search API and keyless DDGS fallback; return a model summary and source URLs | Automatic, read-only |
+| `open_google_search` | Open a Google Search query in the system browser; it does not scrape Google or sign into an account | Explicit approval |
 | `system_status` | OS, architecture, CPU count, available RAM, free disk and local Ollama reachability | Automatic, read-only |
 | `list_workspace` | List files inside the configured JARVIS workspace | Automatic, read-only |
 | `read_workspace_file` | Read UTF-8 text files inside that workspace (64 KiB maximum) | Automatic, read-only |
@@ -19,6 +20,7 @@ The local model is a planner, not a shell. It can select a registered tool and p
 | `run_project_tests` | Run the JARVIS Python unit-test suite | Explicit approval |
 | `open_application` | Open an installed terminal, file manager, browser, VS Code, KiCad or GNOME settings app | Explicit approval |
 | `create_workspace_file` | Create a new text file in the workspace, without overwriting | Explicit approval |
+| `Permission Guardian` | Monitor approval requests, record user decisions and notify the desktop when an action needs review | Always on while the desktop is open |
 | `ask_ai` | Answer an ordinary question without executing a tool | No tool action |
 
 ## Example requests
@@ -29,12 +31,14 @@ The local model is a planner, not a shell. It can select a registered tool and p
 - `Show installed Ollama models`
 - `Check Git status`
 - `Open the terminal`
+- `Google the latest semiconductor packaging trends` (searches public web sources)
+- `Open Google for STM32 CAN bus examples` (opens the browser after approval)
 - `Research latest semiconductor packaging trends`
 - `Search the web for recent open-source EDA releases`
 - `Run tests`
 - `Fix yourself and find your bugs` (routes to a read-only self-audit; it does not modify files)
 
-The common diagnostic routes are deterministic and do not require the model to invent a command. Explicit public-web research requests use the configured SearXNG endpoints and then the keyless DDGS search fallback; returned notes include source URLs and caveats. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
+The common diagnostic routes are deterministic and do not require the model to invent a command. Explicit public-web research requests use configured SearXNG endpoints, optional Brave Search API when configured, and then keyless DDGS fallback; returned notes include source URLs and caveats. Google queries can open the public Google results page in the system browser with approval. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
 
 ## Approval flow
 
@@ -52,6 +56,10 @@ Approval plans are currently held in process memory. Restarting the backend inva
 
 The Self-Modification workspace includes a separate GitHub patch queue. It runs a read-only self-audit, prepares one-file GitHub proposals on `jarvis/reliability-foundation`, displays the complete unified diff, and requires an explicit per-patch approval phrase before a Contents API commit. It rechecks the source blob SHA at approval time and rejects stale proposals. `main` / `master`, secrets, `.env`, virtual environments, runtime data, logs, models and credential files are protected. See [docs/SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md). The self-audit does not autonomously generate source edits; patch content must be supplied for review.
 
+## Permission Guardian
+
+The Permission Guardian exposes a pending approval queue and recent action events to the authenticated dashboard. The Electron desktop uses a trusted preload bridge to show a native desktop notification for new requests. The notification only opens the JARVIS UI; it never approves an action. Approval and rejection remain per-request, and pending tool approvals expire after five minutes. See [docs/BROWSING_AND_PERMISSIONS.md](BROWSING_AND_PERMISSIONS.md).
+
 ## Security boundaries
 
 - No `shell=True`.
@@ -61,7 +69,8 @@ The Self-Modification workspace includes a separate GitHub patch queue. It runs 
 - Workspace reads are text-only and size-limited.
 - File creation does not overwrite an existing file.
 - App launch targets are fixed application IDs; they are not arbitrary executable paths.
-- Test execution, file creation and app launches need an explicit user approval click.
+- Test execution, file creation, app launches and direct Google browser launches need an explicit user approval click.
+- Permission requests are recorded without full tool arguments or secrets. The local audit log is stored under ignored `data/`.
 - API endpoints require the JARVIS bearer token and are bound to localhost by the current service unit.
 
 ## Not implemented yet
