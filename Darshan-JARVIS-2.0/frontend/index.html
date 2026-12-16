@@ -369,9 +369,9 @@ async function refreshVoiceStatus(){
     if(stt&&tts){
       setVoiceState("idle","VOICE SYSTEM READY","Tap the microphone, speak, then tap again. JARVIS will answer aloud.");
     }else if(!stt){
-      setVoiceState("idle","VOICE INPUT NOT INSTALLED","Run this once in Terminal: bash ~/Works/Darshan-JARVIS-2.0/scripts/setup_voice.sh");
+      setVoiceState("idle","VOICE INPUT UNAVAILABLE",voiceServices.speech_input_error||voiceServices.message||"Run bash scripts/setup_voice.sh and restart the JARVIS service.");
     }else{
-      setVoiceState("idle","SPEECH OUTPUT NOT INSTALLED","You can speak to JARVIS, but install eSpeak NG to hear its answers.");
+      setVoiceState("idle","SPEECH OUTPUT UNAVAILABLE",voiceServices.speech_output_error||voiceServices.message||"Install eSpeak NG, then restart the JARVIS service.");
     }
   }catch(e){
     $("sttState").textContent="Input: ERROR";
