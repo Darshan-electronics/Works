@@ -116,6 +116,7 @@ main{max-width:none;margin:0;padding:30px 34px 42px;min-width:0}
     <button class="nav-link" onclick="show('learning',this)"><span class="nav-symbol">⌕</span><span>Research & Learning</span></button>
     <button class="nav-link" onclick="show('business',this)"><span class="nav-symbol">▣</span><span>Business Desk</span></button>
     <button class="nav-link" onclick="show('trading',this)"><span class="nav-symbol">▥</span><span>Paper Trading</span></button>
+    <button class="nav-link" onclick="show('permissions',this)"><span class="nav-symbol">🛡</span><span>Permission Guardian</span></button>
     <button class="nav-link" onclick="show('selfmod',this)"><span class="nav-symbol">⚙</span><span>Self-Modification</span></button>
   </nav>
   <div class="sidebar-spacer"></div>
@@ -246,6 +247,30 @@ Ollama / Qwen 3.5 9B</pre></div>
 <section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">LOCAL-FIRST</div><p class="mini">Knowledge is stored with source references. Model weights are not silently retrained.</p></div></div></section>
 
 
+<section id="permissions" class="section">
+<div class="cards">
+  <div class="card c8">
+    <div class="muted">JARVIS PERMISSION GUARDIAN</div>
+    <h2>Every privileged action is monitored</h2>
+    <p class="mini">The Guardian monitors pending tool approvals, records approvals and rejections, and sends a desktop notification when JARVIS needs your decision. It cannot approve actions on your behalf.</p>
+    <div id="permissionGuardianStatus" class="panel mini">Starting permission monitor...</div>
+    <button class="btn" onclick="refreshPermissionGuardian()">REFRESH PERMISSION QUEUE</button>
+  </div>
+  <div class="card c4">
+    <div class="muted">GUARDIAN POLICY</div>
+    <div class="metric">USER CONTROLS EXECUTION</div>
+    <p class="mini">No blanket permission. No silent shell commands. No approval is inferred from a general instruction. Every state-changing action needs its own review.</p>
+  </div>
+  <div class="card c12">
+    <div class="muted">ACTIONS WAITING FOR YOUR APPROVAL</div>
+    <div id="permissionQueue" class="mini">No pending requests loaded.</div>
+  </div>
+  <div class="card c12">
+    <div class="muted">RECENT PERMISSION AND TOOL EVENTS</div>
+    <div id="permissionEvents" class="mini">No events loaded.</div>
+  </div>
+</div>
+</section>
 <section id="selfmod" class="section"><div class="cards">
 <div class="card c8">
   <div class="muted">JARVIS SELF-IMPROVEMENT</div>
@@ -664,7 +689,145 @@ function show(id,b){
   if(b)b.classList.add("active");
   if(id==="business")businessRefresh();
   if(id==="voiceMode")refreshVoiceStatus();
+  if(id==="permissions")refreshPermissionGuardian();
   if(id==="selfmod")refreshSelfImprovement();
+}
+
+let guardianNotified = new Set();
+try{
+  const savedGuardian = JSON.parse(sessionStorage.getItem("jarvis_guardian_notified") || "[]");
+  guardianNotified = new Set(Array.isArray(savedGuardian) ? savedGuardian : []);
+}catch(_){}
+
+async function refreshPermissionGuardian(){
+  if(!token || !$("permissionGuardianStatus"))return;
+  const statusBox=$("permissionGuardianStatus");
+  const queueBox=$("permissionQueue");
+  try{
+    const [status,pending,events]=await Promise.all([
+      api("/permissions/status",{headers:headers()}),
+      api("/permissions/pending",{headers:headers()}),
+      api("/permissions/events?limit=30",{headers:headers()})
+    ]);
+    statusBox.textContent=
+      status.state+" — "+status.name+
+      "\\nPending tool approvals: "+status.pending_agent_requests+
+      "\\nPending GitHub patches: "+status.pending_github_patches+
+      "\\nRecent events monitored: "+status.events_logged+
+      "\\nPolicy: "+status.policy;
+
+    const requests=pending.agent_requests||[];
+    const patches=pending.github_patches||[];
+    queueBox.replaceChildren();
+
+    if(!requests.length&&!patches.length){
+      queueBox.textContent="No pending approvals. JARVIS cannot execute a protected action without one.";
+    }
+
+    for(const request of requests){
+      const requestId="tool:"+request.plan_id;
+      const card=document.createElement("div");
+      card.className="panel";
+      card.style.marginTop="12px";
+      const heading=document.createElement("b");
+      heading.textContent="JARVIS requests permission: "+request.tool;
+      const reason=document.createElement("p");
+      reason.className="mini";
+      reason.textContent="Reason: "+request.reason+"\\nRisk: "+request.risk+"\\nExpires: "+new Date(request.expires_at*1000).toLocaleTimeString();
+      const preview=document.createElement("pre");
+      preview.textContent=request.preview||"No preview supplied.";
+      preview.style.whiteSpace="pre-wrap";
+      preview.style.overflowWrap="anywhere";
+      preview.style.maxHeight="220px";
+      preview.style.overflow="auto";
+      const actions=document.createElement("div");
+      actions.className="row";
+      const approve=document.createElement("button");
+      approve.className="btn";
+      approve.textContent="APPROVE THIS ACTION";
+      approve.onclick=()=>decideGuardianRequest(request.plan_id,true,approve);
+      const reject=document.createElement("button");
+      reject.className="btn";
+      reject.textContent="REJECT";
+      reject.onclick=()=>decideGuardianRequest(request.plan_id,false,reject);
+      actions.append(approve,reject);
+      card.append(heading,reason,preview,actions);
+      queueBox.append(card);
+      if(!guardianNotified.has(requestId)){
+        window.jarvisDesktop?.notifyPermission({
+          title:"JARVIS needs your approval",
+          body:request.tool+": "+(request.reason||"Review this action in Permission Guardian.")
+        });
+        guardianNotified.add(requestId);
+      }
+    }
+
+    for(const proposal of patches){
+      const proposalId="github:"+proposal.id;
+      const card=document.createElement("div");
+      card.className="panel";
+      card.style.marginTop="12px";
+      const heading=document.createElement("b");
+      heading.textContent="GitHub patch awaits review: "+proposal.path;
+      const reason=document.createElement("p");
+      reason.className="mini";
+      reason.textContent=proposal.reason+"\\nBranch: "+proposal.branch;
+      const open=document.createElement("button");
+      open.className="btn";
+      open.textContent="OPEN SELF-MODIFICATION REVIEW";
+      open.onclick=()=>show("selfmod",document.querySelector('.nav-link[onclick*="selfmod"]'));
+      card.append(heading,reason,open);
+      queueBox.append(card);
+      if(!guardianNotified.has(proposalId)){
+        window.jarvisDesktop?.notifyPermission({
+          title:"JARVIS GitHub patch needs approval",
+          body:proposal.path+" — review the diff before approving."
+        });
+        guardianNotified.add(proposalId);
+      }
+    }
+    sessionStorage.setItem("jarvis_guardian_notified",JSON.stringify([...guardianNotified].slice(-200)));
+
+    const eventItems=events.events||[];
+    const eventList=document.createElement("div");
+    for(const item of eventItems){
+      const row=document.createElement("div");
+      row.className="panel mini";
+      row.style.marginTop="7px";
+      const date=new Date((item.timestamp||0)*1000);
+      row.textContent=date.toLocaleString()+" · "+item.event+" · "+(item.tool||"")+
+        (item.outcome?" · "+item.outcome:"")+
+        (item.status?" · "+item.status:"")+
+        (item.detail?" · "+item.detail:"");
+      eventList.append(row);
+    }
+    $("permissionEvents").replaceChildren();
+    if(eventList.childNodes.length)$("permissionEvents").append(eventList);
+    else $("permissionEvents").textContent="No permission events recorded yet.";
+  }catch(error){
+    statusBox.textContent="Permission Guardian unavailable: "+error.message;
+    queueBox.textContent="Could not load approval requests.";
+  }
+}
+
+async function decideGuardianRequest(planId,approved,button){
+  const action=approved?"APPROVE":"REJECT";
+  if(approved&&!window.confirm("Approve this exact JARVIS action? Review its reason and preview first."))return;
+  button.disabled=true;
+  try{
+    const result=await api("/agent/execute",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({plan_id:planId,confirmed:approved})
+    });
+    const message=result.message||result.status||"Decision recorded.";
+    $("permissionGuardianStatus").textContent=action+" recorded: "+message;
+    await refreshPermissionGuardian();
+    if(approved&&result.message)await speak("The approved action has finished. "+result.message.slice(0,300));
+  }catch(error){
+    $("permissionGuardianStatus").textContent="Permission decision failed: "+error.message;
+    button.disabled=false;
+  }
 }
 
 async function refreshSelfImprovement(){
@@ -904,6 +1067,6 @@ async function decideCode(id,approved){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 
-connect();setInterval(connect,30000);
+connect();setInterval(connect,30000);setInterval(refreshPermissionGuardian,5000);
 </script>
 </body></html>
