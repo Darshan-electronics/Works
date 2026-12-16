@@ -647,6 +647,15 @@ class CodeChangeRequest(BaseModel):
 class CodeApprovalRequest(BaseModel):
     approved: bool
 
+class GitHubPatchProposalRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    new_content: str = Field(max_length=160000)
+    reason: str = Field(min_length=1, max_length=2000)
+
+class GitHubPatchDecisionRequest(BaseModel):
+    approved: bool
+    confirmation: str = Field(default="", max_length=100)
+
 @app.post("/code/propose")
 async def code_propose(req: CodeChangeRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
@@ -689,6 +698,85 @@ def code_decision(
     # This endpoint is the ONLY path that can apply a self-modification.
     result = apply_proposal(proposal_id, req.approved)
     return result
+
+@app.get("/self-improvement/status")
+def self_improvement_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.github_self_improvement import status
+    return status()
+
+
+@app.post("/self-improvement/audit")
+async def self_improvement_audit(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.github_self_improvement import run_self_audit
+    result = await asyncio.to_thread(run_self_audit)
+    audit("self_improvement_audit", "MEDIUM", "completed" if result["ok"] else "findings", f"{result['passed']} passed, {result['failed']} failed")
+    return result
+
+
+@app.post("/self-improvement/proposals")
+async def github_patch_propose(
+    req: GitHubPatchProposalRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.github_self_improvement import create_proposal, GitHubSelfImprovementError
+    try:
+        result = await asyncio.to_thread(create_proposal, req.path, req.new_content, req.reason)
+        audit("github_patch_proposed", "CRITICAL", "awaiting_user_approval", req.path[:240])
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except GitHubSelfImprovementError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.get("/self-improvement/proposals")
+def github_patch_pending(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.github_self_improvement import list_pending
+    return {"proposals": list_pending()}
+
+
+@app.get("/self-improvement/proposals/{proposal_id}")
+def github_patch_get(proposal_id: str, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.github_self_improvement import get_proposal
+    try:
+        return get_proposal(proposal_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/self-improvement/proposals/{proposal_id}/decision")
+async def github_patch_decision(
+    proposal_id: str,
+    req: GitHubPatchDecisionRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.github_self_improvement import decide_proposal, GitHubSelfImprovementError
+    try:
+        result = await asyncio.to_thread(
+            decide_proposal, proposal_id, req.approved, req.confirmation
+        )
+        audit(
+            "github_patch_decision",
+            "CRITICAL",
+            result.get("status", "unknown"),
+            result.get("path", proposal_id)[:240],
+        )
+        return result
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except GitHubSelfImprovementError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
 
 @app.get("/knowledge")
 def knowledge(q: str = "", authorization: str | None = Header(default=None)):
