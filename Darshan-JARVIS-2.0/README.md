@@ -63,15 +63,17 @@ Open:
 http://127.0.0.1:8787
 ```
 
-The desktop now opens to **Mission Control V2**, a full application redesign with a charcoal/blue-gray engineering operations theme:
+The desktop now opens to **Hybrid Voice V3**, a voice-first interface combining an orange holographic JARVIS core, Mission Control status cards, multimodal shortcuts and the Engineering Workbench:
 
-- New Mission Control landing dashboard with live AI, research, vision, voice and approval status.
-- New header, workspace navigation and direct module launch cards.
-- Engineering Workbench with project explorer, source inspector, safe diagnostics, schematic preview, VCD waveform viewer and Engineering Copilot.
-- Existing Voice, Vision & Screen, Text Chat, VLSI / ASIC, Quantum, Research, Business, Paper Trading, Permission Guardian and Self-Modification modules.
-- Cache-control headers and a versioned Electron launch URL to prevent the old desktop HTML from being reused.
+- Voice Mode is the actual default landing page, with a central animated microphone core, recording/speaking states, live transcript, JARVIS reply and approval controls.
+- Orange/amber holographic theme across the app, with a redesigned header and grouped workspace navigation.
+- Live status cards for AI, web research, vision, speech input/output and pending approvals.
+- Direct shortcuts to Text Chat (image attachments), Vision & Screen capture, Engineering Workbench and Mission Control.
+- Multimodal text command on the voice landing page, routed through the same permission-controlled agent endpoint and spoken aloud when speech output is enabled.
+- Mission Control V2 remains available as a separate overview page. Engineering Workbench and all existing VLSI / ASIC, Quantum, Research, Business, Paper Trading, Permission Guardian and Self-Modification modules remain available.
+- Cache-control headers and a versioned Electron launch URL prevent an older dashboard from being reused.
 
-When opened locally, the dashboard obtains a session token automatically from `/ui/session`. You normally do not need to paste a token. The UI build label in the header reads **MISSION CONTROL · V2** when the new dashboard is loaded.
+When opened locally, the dashboard obtains a session token automatically from `/ui/session`. You normally do not need to paste a token. The UI build label in the header reads **HYBRID VOICE · V3** when the new dashboard is loaded.
 
 ## Capabilities
 
