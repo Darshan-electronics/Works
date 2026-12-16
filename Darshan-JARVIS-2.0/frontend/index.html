@@ -609,6 +609,17 @@ async function chat(){
   }catch(e){$("chatout").textContent=e.message}
 }
 
+function handleDesktopAction(result){
+  const action=result&&result.result;
+  if(action&&action.action==="open_google_search"){
+    if(window.jarvisDesktop&&typeof window.jarvisDesktop.openGoogleSearch==="function"){
+      window.jarvisDesktop.openGoogleSearch(action.query||"");
+    }else{
+      $("permissionGuardianStatus").textContent="Google search is approved, but the desktop bridge is unavailable. Restart the JARVIS desktop app.";
+    }
+  }
+}
+
 async function submitAgentRequest(request,outId,approvalId,autoSpeak=false){
   const output=$(outId);
   const approval=$(approvalId);
@@ -635,6 +646,7 @@ async function submitAgentRequest(request,outId,approvalId,autoSpeak=false){
             body:JSON.stringify({plan_id:plan.plan_id,confirmed:true})
           });
           output.textContent=result.message||JSON.stringify(result,null,2);
+          handleDesktopAction(result);
           if(autoSpeak) await speak(result.message||"Action completed.");
           approval.replaceChildren();
         }catch(error){
@@ -822,6 +834,7 @@ async function decideGuardianRequest(planId,approved,button){
     });
     const message=result.message||result.status||"Decision recorded.";
     $("permissionGuardianStatus").textContent=action+" recorded: "+message;
+    handleDesktopAction(result);
     await refreshPermissionGuardian();
     if(approved&&result.message)await speak("The approved action has finished. "+result.message.slice(0,300));
   }catch(error){
