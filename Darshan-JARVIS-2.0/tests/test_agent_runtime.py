@@ -56,7 +56,7 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertIs(kwargs["shell"], False)
 
     def test_medium_risk_action_requires_single_use_approval(self):
-        plan_id = agent._save_pending("run_project_tests", {}, "Test suite execution")
+        plan_id = agent._save_pending("run_project_tests", {}, "Test suite execution", "Run project tests", "MEDIUM")
         cancelled = agent.execute_approved_plan(plan_id, False)
         self.assertEqual(cancelled["status"], "cancelled")
         # A denied plan is consumed; it cannot be replayed.
@@ -76,6 +76,21 @@ class AgentRuntimeTests(unittest.TestCase):
         plan = agent._quick_plan("research latest semiconductor packaging trends")
         self.assertEqual(plan["tool"], "web_research")
         self.assertIn("semiconductor packaging trends", plan["arguments"]["query"])
+
+    def test_google_phrase_routes_to_public_web_research(self):
+        plan = agent._quick_plan("google latest EDA open source releases")
+        self.assertEqual(plan["tool"], "web_research")
+        self.assertIn("EDA open source releases", plan["arguments"]["query"])
+
+    def test_open_google_browser_requires_approval(self):
+        import asyncio
+        plan = agent._quick_plan("open google for STM32 CAN bus examples")
+        self.assertEqual(plan["tool"], "open_google_search")
+        result = asyncio.run(agent.handle_request("open google for STM32 CAN bus examples"))
+        self.assertEqual(result["status"], "approval_required")
+        self.assertIn("Google Search", result["preview"])
+        cancelled = agent.execute_approved_plan(result["plan_id"], False)
+        self.assertEqual(cancelled["status"], "cancelled")
 
     def test_fix_yourself_request_routes_to_read_only_self_audit(self):
         plan = agent._quick_plan(
