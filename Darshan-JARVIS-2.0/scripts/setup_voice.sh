@@ -40,7 +40,7 @@ MODEL_URL="https://alphacephei.com/vosk/models/$MODEL_NAME.zip"
 
 echo "[3/4] Installing lightweight Indian-English speech model..."
 mkdir -p "$ROOT/models"
-if [[ -d "$MODEL_DIR" && -f "$MODEL_DIR/conf/model.conf" ]]; then
+if [[ -f "$MODEL_DIR/conf/model.conf" && -f "$MODEL_DIR/am/final.mdl" ]]; then
   echo "Speech model already exists: $MODEL_DIR"
 else
   TMP_DIR="$(mktemp -d)"
@@ -48,7 +48,7 @@ else
   echo "Downloading approximately 36 MB from the official Vosk model archive..."
   curl --fail --location --retry 3 --output "$TMP_DIR/model.zip" "$MODEL_URL"
   unzip -q "$TMP_DIR/model.zip" -d "$TMP_DIR/unpacked"
-  if [[ ! -d "$TMP_DIR/unpacked/$MODEL_NAME" ]]; then
+  if [[ ! -f "$TMP_DIR/unpacked/$MODEL_NAME/conf/model.conf" || ! -f "$TMP_DIR/unpacked/$MODEL_NAME/am/final.mdl" ]]; then
     echo "Downloaded archive did not contain the expected model folder." >&2
     exit 1
   fi
@@ -63,12 +63,16 @@ from vosk import Model
 from pathlib import Path
 
 model = Path("models/vosk-model-small-en-in-0.4")
-assert model.is_dir(), f"Missing speech model: {model}"
+assert (model / "conf" / "model.conf").is_file(), "Missing Vosk model configuration"
+assert (model / "am" / "final.mdl").is_file(), "Missing Vosk acoustic model"
 assert shutil.which("espeak-ng") or shutil.which("espeak"), "eSpeak NG is missing"
 # Load once to make sure the extracted acoustic model is readable.
 Model(str(model))
+print("Python executable:", __import__("sys").executable)
+print("Vosk package:", __import__("vosk").__file__)
+print("Speech model:", model.resolve())
 print("Offline speech recognition: READY")
-print("Offline speech output: READY")
+print("Offline speech output:", shutil.which("espeak-ng") or shutil.which("espeak"))
 PY
 
 echo
