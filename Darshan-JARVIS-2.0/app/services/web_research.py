@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from urllib.parse import urlparse
 from typing import Any
 
@@ -51,6 +52,38 @@ async def search_web(query: str, searxng_url: str) -> list[dict[str, str]]:
     return normalize_results(payload)
 
 
+def _brave_search_sync(query: str) -> list[dict[str, str]]:
+    """Optional Brave Search API provider for reliable live web results."""
+    api_key = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
+    if not api_key:
+        return []
+    try:
+        with httpx.Client(timeout=20, follow_redirects=True) as client:
+            response = client.get(
+                "https://api.search.brave.com/res/v1/web/search",
+                params={"q": query, "count": 8, "safesearch": "moderate"},
+                headers={
+                    "Accept": "application/json",
+                    "X-Subscription-Token": api_key,
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+        results = payload.get("web", {}).get("results", [])
+        return [
+            {
+                "title": str(item.get("title") or ""),
+                "url": str(item.get("url") or ""),
+                "content": str(item.get("description") or ""),
+            }
+            for item in results
+            if isinstance(item, dict)
+        ][:8]
+    except Exception:
+        # Optional provider failures should not disable the keyless fallback.
+        return []
+
+
 def _ddgs_search_sync(query: str) -> list[dict[str, str]]:
     """Last-resort, keyless metasearch through DDGS."""
     try:
@@ -78,14 +111,18 @@ def _ddgs_search_sync(query: str) -> list[dict[str, str]]:
 
 
 async def search_with_fallback(query: str, searxng_urls: list[str]) -> list[dict[str, str]]:
-    """Try SearXNG endpoints, then keyless DDGS when none return results."""
+    """Try SearXNG, optional Brave Search, then keyless DDGS."""
     if not query or not query.strip():
         return []
+    clean_query = query.strip()
     for url in searxng_urls:
-        results = await search_web(query, url)
+        results = await search_web(clean_query, url)
         if results:
             return results
-    return await asyncio.to_thread(_ddgs_search_sync, query.strip())
+    brave_results = await asyncio.to_thread(_brave_search_sync, clean_query)
+    if brave_results:
+        return brave_results
+    return await asyncio.to_thread(_ddgs_search_sync, clean_query)
 
 
 async def fetch_page(url: str) -> str:
