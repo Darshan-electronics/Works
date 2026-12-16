@@ -794,10 +794,10 @@ async function refreshPermissionGuardian(){
     ]);
     statusBox.textContent=
       status.state+" — "+status.name+
-      "\\nPending tool approvals: "+status.pending_agent_requests+
-      "\\nPending GitHub patches: "+status.pending_github_patches+
-      "\\nRecent events monitored: "+status.events_logged+
-      "\\nPolicy: "+status.policy;
+      "\nPending tool approvals: "+status.pending_agent_requests+
+      "\nPending GitHub patches: "+status.pending_github_patches+
+      "\nRecent events monitored: "+status.events_logged+
+      "\nPolicy: "+status.policy;
 
     const requests=pending.agent_requests||[];
     const patches=pending.github_patches||[];
@@ -816,7 +816,7 @@ async function refreshPermissionGuardian(){
       heading.textContent="JARVIS requests permission: "+request.tool;
       const reason=document.createElement("p");
       reason.className="mini";
-      reason.textContent="Reason: "+request.reason+"\\nRisk: "+request.risk+"\\nExpires: "+new Date(request.expires_at*1000).toLocaleTimeString();
+      reason.textContent="Reason: "+request.reason+"\nRisk: "+request.risk+"\nExpires: "+new Date(request.expires_at*1000).toLocaleTimeString();
       const preview=document.createElement("pre");
       preview.textContent=request.preview||"No preview supplied.";
       preview.style.whiteSpace="pre-wrap";
@@ -854,7 +854,7 @@ async function refreshPermissionGuardian(){
       heading.textContent="GitHub patch awaits review: "+proposal.path;
       const reason=document.createElement("p");
       reason.className="mini";
-      reason.textContent=proposal.reason+"\\nBranch: "+proposal.branch;
+      reason.textContent=proposal.reason+"\nBranch: "+proposal.branch;
       const open=document.createElement("button");
       open.className="btn";
       open.textContent="OPEN SELF-MODIFICATION REVIEW";
@@ -921,10 +921,10 @@ async function refreshSelfImprovement(){
     const status=await api("/self-improvement/status",{headers:headers()});
     statusBox.textContent=
       "Repository: "+status.repository+
-      "\\nBranch: "+status.branch+
-      "\\nAuthentication available: "+(status.configured_auth_available?"YES — verify token scope":"NO — run gh auth login")+
-      "\\nPending patches: "+status.pending_proposals+
-      "\\n"+status.note;
+      "\nBranch: "+status.branch+
+      "\nAuthentication available: "+(status.configured_auth_available?"YES — verify token scope":"NO — run gh auth login")+
+      "\nPending patches: "+status.pending_proposals+
+      "\n"+status.note;
     const result=await api("/self-improvement/proposals",{headers:headers()});
     queue.replaceChildren();
     if(!result.proposals.length){
@@ -986,7 +986,7 @@ async function runSelfAudit(){
       if(check.output) lines.push(check.output.slice(-1800));
       lines.push("");
     }
-    box.textContent=lines.join("\\n");
+    box.textContent=lines.join("\n");
   }catch(error){
     box.textContent="SELF-AUDIT FAILED: "+error.message;
   }
@@ -1005,7 +1005,7 @@ async function prepareGitHubPatch(){
         new_content:$("githubPatchContent").value
       })
     });
-    output.textContent=result.message+"\\nProposal: "+result.id+"\\nPath: "+result.path+"\\nBranch: "+result.branch+"\\n\\n"+result.diff;
+    output.textContent=result.message+"\nProposal: "+result.id+"\nPath: "+result.path+"\nBranch: "+result.branch+"\n\n"+result.diff;
     await refreshSelfImprovement();
   }catch(error){
     output.textContent="PATCH NOT PREPARED: "+error.message;
@@ -1015,7 +1015,7 @@ async function prepareGitHubPatch(){
 async function decideGitHubPatch(id,approved,button){
   const confirmation=approved?"APPLY THIS EXACT PATCH TO THE JARVIS FEATURE BRANCH":"";
   if(approved && !window.confirm(
-    "Review the displayed diff first.\\n\\nThis will commit the exact one-file patch to jarvis/reliability-foundation in Darshan-electronics/Works. The default branch will not be changed. Continue?"
+    "Review the displayed diff first.\n\nThis will commit the exact one-file patch to jarvis/reliability-foundation in Darshan-electronics/Works. The default branch will not be changed. Continue?"
   )) return;
   button.disabled=true;
   try{
@@ -1026,7 +1026,7 @@ async function decideGitHubPatch(id,approved,button){
     });
     const output=$("githubPrepareOutput");
     output.textContent=result.message||result.status;
-    if(result.commit_url) output.textContent+="\\n"+result.commit_url;
+    if(result.commit_url) output.textContent+="\n"+result.commit_url;
     await refreshSelfImprovement();
   }catch(error){
     $("githubPrepareOutput").textContent="GITHUB DECISION FAILED: "+error.message;
@@ -1163,14 +1163,14 @@ async function refreshVisionStatus(){
   try{
     const status=await api("/vision/status",{headers:headers()});
     const state=status.vision_supported===true?"VISION READY":status.vision_supported===false?"VISION NOT VERIFIED":"PROVIDER CHECK REQUIRED";
-    target.textContent=state+"\\nProvider: "+status.provider+"\\nModel: "+(status.model||"provider default")+"\\n"+status.message;
+    target.textContent=state+"\nProvider: "+status.provider+"\nModel: "+(status.model||"provider default")+"\n"+status.message;
   }catch(error){
     target.textContent="Vision status unavailable: "+error.message;
   }
 }
 
 function visionDataUrlToImage(dataUrl,name){
-  const match=/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl||"");
+  const match=/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl||"");
   if(!match)throw Error("Image data must be PNG, JPEG or WebP.");
   return {name:name||"pasted-image",mime_type:match[1],data_base64:match[2]};
 }
@@ -1364,6 +1364,7 @@ function initVisionInput(){
   });
 }
 
+initVisionInput();
 connect();setInterval(connect,30000);setInterval(refreshPermissionGuardian,5000);
 </script>
 </body></html>
