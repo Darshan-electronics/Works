@@ -50,22 +50,45 @@ def _load_model():
 
 
 def status() -> dict:
+    """Report specific speech prerequisites instead of a vague unavailable flag."""
     try:
         import vosk  # noqa: F401
         vosk_installed = True
-    except ImportError:
+        vosk_error = ""
+    except ImportError as exc:
         vosk_installed = False
-    stt_ready = vosk_installed and MODEL_PATH.is_dir()
+        vosk_error = f"Vosk import failed: {exc}"
+
+    required_model_files = (
+        MODEL_PATH / "am" / "final.mdl",
+        MODEL_PATH / "conf" / "model.conf",
+    )
+    missing_model_files = [str(path) for path in required_model_files if not path.is_file()]
+    model_ready = MODEL_PATH.is_dir() and not missing_model_files
+    stt_ready = vosk_installed and model_ready
+
     tts_binary = shutil.which("espeak-ng") or shutil.which("espeak")
+    input_error = ""
+    if not vosk_installed:
+        input_error = vosk_error or "Vosk is not installed in the JARVIS virtual environment."
+    elif not MODEL_PATH.is_dir():
+        input_error = f"Speech model folder is missing: {MODEL_PATH}"
+    elif missing_model_files:
+        input_error = "Speech model is incomplete; missing: " + ", ".join(missing_model_files)
+
+    output_error = "" if tts_binary else "Neither espeak-ng nor espeak is installed or visible in the JARVIS service PATH."
+    ready = stt_ready and bool(tts_binary)
     return {
         "speech_input_ready": stt_ready,
-        "speech_input_engine": "Vosk offline" if stt_ready else "Not installed",
+        "speech_input_engine": "Vosk offline" if stt_ready else "Unavailable",
         "speech_input_language": "English (India)",
+        "speech_input_model_path": str(MODEL_PATH),
+        "speech_input_error": input_error,
         "speech_output_ready": bool(tts_binary),
-        "speech_output_engine": "eSpeak NG" if tts_binary and Path(tts_binary).name == "espeak-ng" else ("eSpeak" if tts_binary else "Not installed"),
-        "message": "" if stt_ready and tts_binary else (
-            "Run bash scripts/setup_voice.sh to install offline speech recognition and/or speech output."
-        ),
+        "speech_output_engine": "eSpeak NG" if tts_binary and Path(tts_binary).name == "espeak-ng" else ("eSpeak" if tts_binary else "Unavailable"),
+        "speech_output_binary": tts_binary or "",
+        "speech_output_error": output_error,
+        "message": "Voice input and output are ready." if ready else "; ".join(part for part in (input_error, output_error) if part),
     }
 
 
