@@ -227,7 +227,11 @@ async def answer(
 Use supplied memory and research context when relevant. Do not invent facts.
 Distinguish verified information from assumptions. Never claim that model weights
 were retrained: learning means storing source-backed notes for retrieval.
-For consequential actions, request explicit confirmation before execution."""
+For consequential actions, request explicit confirmation before execution.
+When images are attached, inspect their visible contents and answer the user's
+specific question about them. For screenshots, explain only what is actually
+visible; do not claim to see hidden windows, off-screen content or activity that
+was not captured. State when text or details are too small or unclear to read."""
     context_text = json.dumps(context, ensure_ascii=False, default=str)[:12000]
     return await chat(
         [
