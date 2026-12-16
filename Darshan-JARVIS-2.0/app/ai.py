@@ -244,6 +244,50 @@ For consequential actions, request explicit confirmation before execution."""
     )
 
 
+async def get_vision_status() -> dict[str, Any]:
+    """Check whether the configured local Ollama model advertises vision support."""
+    provider = os.getenv("AI_PROVIDER", "ollama").strip().lower()
+    if provider != "ollama":
+        return {
+            "provider": provider,
+            "model": os.getenv("OPENAI_MODEL", "") if provider == "openai" else os.getenv("OPENAI_COMPATIBLE_MODEL", ""),
+            "vision_supported": None,
+            "message": "Image input will be tested with the configured cloud provider on the first image request.",
+        }
+
+    model = _ollama_model()
+    base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    try:
+        timeout = httpx.Timeout(connect=4.0, read=12.0, write=5.0, pool=5.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(base_url + "/api/show", json={"model": model})
+            response.raise_for_status()
+            payload = response.json()
+        capabilities = payload.get("capabilities", [])
+        if not isinstance(capabilities, list):
+            capabilities = []
+        supported = "vision" in capabilities
+        return {
+            "provider": "ollama",
+            "model": model,
+            "capabilities": capabilities,
+            "vision_supported": supported,
+            "message": (
+                "The configured Ollama model advertises image/vision support."
+                if supported else
+                "The configured Ollama model does not advertise vision support. Choose and pull an image-capable model before using image chat."
+            ),
+        }
+    except (httpx.HTTPError, ValueError) as exc:
+        return {
+            "provider": "ollama",
+            "model": model,
+            "capabilities": [],
+            "vision_supported": False,
+            "message": "Could not verify Ollama vision support: " + type(exc).__name__ + ". Check that Ollama is running and the model is installed.",
+        }
+
+
 async def learn_from_research(topic: str, results: list[dict[str, Any]]) -> dict[str, Any]:
     evidence = [
         {
