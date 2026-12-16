@@ -97,6 +97,12 @@ TOOL_CATALOG = [
         "risk": "MEDIUM",
     },
     {
+        "name": "self_audit",
+        "description": "Run the JARVIS self-audit: Python tests, compilation, dashboard JavaScript, shell syntax and Git whitespace checks. This is diagnostic only and does not modify source or push to GitHub.",
+        "arguments": {},
+        "risk": "MEDIUM",
+    },
+    {
         "name": "open_application",
         "description": "Open an installed desktop application: " + ", ".join(sorted(APPLICATIONS)),
         "arguments": {"application": "one registered application ID"},
@@ -226,6 +232,10 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             timeout=180,
         )
 
+    if name == "self_audit":
+        from .github_self_improvement import run_self_audit
+        return run_self_audit()
+
     if name == "open_application":
         application = arguments.get("application")
         if application not in APPLICATIONS:
@@ -339,6 +349,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         "read_workspace_file": {"path"},
         "terminal_diagnostic": {"diagnostic"},
         "run_project_tests": set(),
+        "self_audit": set(),
         "open_application": {"application"},
         "create_workspace_file": {"path", "content"},
     }[tool]
@@ -408,6 +419,8 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
     direct = [
         (("research ", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research"),
          {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You explicitly requested current information from public web sources."}),
+        (("fix yourself", "fix your own bugs", "audit yourself", "self audit", "self-audit", "review your own code", "find bugs in yourself", "places you can improve", "improve yourself"),
+         {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to inspect its own project and report defects. This first step is read-only; every GitHub patch will need separate approval."}),
         (("run tests", "run the tests", "test this project", "execute tests"),
          {"tool": "run_project_tests", "arguments": {}, "reason": "You explicitly requested the JARVIS test suite."}),
         (("git status", "check git changes", "show git changes"),
@@ -492,6 +505,8 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         plan_id = _save_pending(tool, arguments, reason)
         if tool == "run_project_tests":
             preview = "Command: python -m unittest discover -s tests -v"
+        elif tool == "self_audit":
+            preview = "Read-only checks: Python unit tests, Python compile, Electron/dashboard JavaScript syntax, shell script syntax, git diff --check and branch/working-tree status. No files are modified."
         elif tool == "open_application":
             preview = f"Application: {arguments['application']}"
         elif tool == "create_workspace_file":
