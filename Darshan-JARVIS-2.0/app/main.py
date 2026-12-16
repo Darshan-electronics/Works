@@ -263,6 +263,43 @@ async def voice_speak(
     )
 
 
+@app.get("/permissions/status")
+def permission_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.permission_guardian import status
+    from .services.agent_runtime import pending_permissions
+    result = status()
+    result["pending_agent_requests"] = len(pending_permissions())
+    try:
+        from .services.github_self_improvement import list_pending as list_github_pending
+        result["pending_github_patches"] = len(list_github_pending())
+    except Exception:
+        result["pending_github_patches"] = 0
+    return result
+
+
+@app.get("/permissions/pending")
+def permission_pending(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.agent_runtime import pending_permissions
+    try:
+        from .services.github_self_improvement import list_pending as list_github_pending
+        github_patches = list_github_pending()
+    except Exception:
+        github_patches = []
+    return {
+        "agent_requests": pending_permissions(),
+        "github_patches": github_patches,
+    }
+
+
+@app.get("/permissions/events")
+def permission_events(limit: int = 50, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.permission_guardian import recent_events
+    return {"events": recent_events(limit)}
+
+
 @app.post("/agent/command")
 async def agent_command(req: AgentCommandRequest, authorization: str | None = Header(default=None)):
     """Route a natural-language request to a registered, permission-checked local tool."""
