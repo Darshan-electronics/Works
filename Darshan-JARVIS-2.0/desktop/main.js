@@ -143,7 +143,7 @@ if (!gotSingleInstanceLock) {
       .catch(error => console.warn("Could not clear dashboard cache:", error.message))
       .finally(() => {
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.loadURL(APP_URL + "/?ui=mission-control-v2-2026-12-16");
+          mainWindow.loadURL(APP_URL + "/?ui=hybrid-voice-v3-2026-12-16");
         }
       });
   }
