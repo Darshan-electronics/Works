@@ -18,6 +18,7 @@ The local model is a planner, not a shell. It can select a registered tool and p
 | `read_workspace_file` | Read UTF-8 text files inside that workspace (64 KiB maximum) | Automatic, read-only |
 | `terminal_diagnostic` | Run one fixed diagnostic ID: system info, memory, disk, uptime, Python version, Git status/log, Ollama models, JARVIS service, Icarus, Verilator, Yosys or listening ports | Automatic, fixed read-only command |
 | `run_project_tests` | Run the JARVIS Python unit-test suite | Explicit approval |
+| `project_engineer` | Index the JARVIS source tree, search all eligible files for reported error symbols, inspect relevant modules and tests, and prepare a bounded multi-file repair. Approved changes run the post-change self-audit and roll back if checks fail. | Explicit approval for each patch |
 | `open_application` | Open an installed terminal, file manager, browser, VS Code, KiCad or GNOME settings app | Explicit approval |
 | `create_workspace_file` | Create a new text file in the workspace, without overwriting | Explicit approval |
 | `Permission Guardian` | Monitor approval requests, record user decisions and notify the desktop when an action needs review | Always on while the desktop is open |
@@ -37,6 +38,9 @@ The local model is a planner, not a shell. It can select a registered tool and p
 - `Search the web for recent open-source EDA releases`
 - `Run tests`
 - `Fix yourself and find your bugs` (routes to a read-only self-audit; it does not modify files)
+- `There is some error in the JARVIS project. Find it and fix it.` (indexes the source tree, diagnoses relevant code and prepares a multi-file diff for approval)
+- `Debug the voice recognition failure` (traces the request through relevant UI/API/speech files and tests)
+- `Change the master code so the Engineering Copilot uses the project-aware agent` (prepares a bounded source patch and asks for approval)
 
 The common diagnostic routes are deterministic and do not require the model to invent a command. Explicit public-web research requests use configured SearXNG endpoints, optional Brave Search API when configured, and then keyless DDGS fallback; returned notes include source URLs and caveats. Google queries can open the public Google results page in the system browser with approval. Other requests are routed by the local model into the same strict tool catalogue. If a request cannot be mapped safely, JARVIS rejects it instead of guessing a terminal command.
 
@@ -48,7 +52,9 @@ The common diagnostic routes are deterministic and do not require the model to i
 4. Medium-risk actions create a one-time approval plan, expiring after five minutes.
 5. The dashboard displays an action preview and **APPROVE AND EXECUTE** / **CANCEL** controls.
 6. The backend consumes the plan once; replaying or reusing its ID is rejected.
-7. The tool output is returned to the dashboard.
+7. For `project_engineer`, the proposal includes a project inventory, relevant source analysis and a unified multi-file diff. No files change before approval.
+8. After approval, the backend verifies the feature branch and original file hashes, rejects dirty target files, applies the exact patch and runs the full self-audit. Failed checks restore all touched source files.
+9. The tool output and post-change test results are returned to the dashboard.
 
 Approval plans are currently held in process memory. Restarting the backend invalidates outstanding approvals.
 
@@ -68,6 +74,9 @@ The Permission Guardian exposes a pending approval queue and recent action event
 - Workspace file paths are resolved and checked against the workspace boundary.
 - Workspace reads are text-only and size-limited.
 - File creation does not overwrite an existing file.
+- Project repair is restricted to existing allowlisted source files inside `Darshan-JARVIS-2.0/` on `jarvis/reliability-foundation`; it cannot edit secrets, generated dependencies or files already dirty in Git.
+- Multi-file source edits are prepared as a bounded diff and require explicit approval. Post-change self-audit runs automatically; a failed audit triggers rollback.
+- Project source is sent to local Ollama by default. Sending source to a cloud provider requires the separate `JARVIS_ALLOW_CLOUD_CODE_REVIEW=true` opt-in.
 - App launch targets are fixed application IDs; they are not arbitrary executable paths.
 - Test execution, file creation, app launches and direct Google browser launches need an explicit user approval click.
 - Permission requests are recorded without full tool arguments or secrets. The local audit log is stored under ignored `data/`.
@@ -75,6 +84,9 @@ The Permission Guardian exposes a pending approval queue and recent action event
 
 ## Not implemented yet
 
-This first execution layer is not a general-purpose computer-use agent. It does not yet support arbitrary terminal commands, package installation, changing system settings, deleting files, editing arbitrary project files, browser automation, remote control, email/calendar actions or phone calling. Those need separate tools, tighter scopes, preview/undo support and their own permission policies.
+This is not a general-purpose computer-use agent. It still does not support arbitrary terminal commands, package installation, changing system settings, deleting files, editing files outside the bounded JARVIS project-repair workflow, browser automation, remote control, email/calendar actions or phone calling. Those need separate tools, tighter scopes, preview/undo support and their own permission policies.
 
 Do not expose the local API or Ollama ports to the public Internet.
+
+
+See [docs/PROJECT_ENGINEER.md](PROJECT_ENGINEER.md) for the full project-wide debugging, patch review, local-only model and rollback workflow.
