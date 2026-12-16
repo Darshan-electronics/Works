@@ -193,7 +193,7 @@ def _extract_trace_paths(request: str, files: list[Path]) -> list[tuple[Path, in
     return list(dedup.values())
 
 
-def _select_context(request: str, files: list[Path]) -> list[Path]:
+def _select_context(request: str, files: list[Path]) -> tuple[list[Path], list[dict[str, Any]]]:
     request_lower = request.lower()
     keywords = {
         word for word in re.findall(r"[a-zA-Z_][a-zA-Z0-9_]{2,}", request_lower)
@@ -283,7 +283,7 @@ def _select_context(request: str, files: list[Path]) -> list[Path]:
             continue
         result.append(path)
         budget += allowance
-    return result
+    return result, search_hits
 
 
 def inspect_project(request: str) -> dict[str, Any]:
@@ -292,7 +292,7 @@ def inspect_project(request: str) -> dict[str, Any]:
         raise ProjectEngineerError("No readable project source files were found.")
     syntax = _syntax_findings(files)
     extensions = Counter(path.suffix.lower() or "[no extension]" for path in files)
-    selected = _select_context(request, files)
+    selected, search_hits = _select_context(request, files)
     trace_paths = [
         {"path": path.relative_to(PROJECT_ROOT).as_posix(), "line": line}
         for path, line in _extract_trace_paths(request, files)
