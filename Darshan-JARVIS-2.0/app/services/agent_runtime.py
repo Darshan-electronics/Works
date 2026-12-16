@@ -113,6 +113,12 @@ TOOL_CATALOG = [
         "risk": "MEDIUM",
     },
     {
+        "name": "project_engineer",
+        "description": "Inspect the entire JARVIS project source tree, trace errors across related files and tests, and prepare a bounded multi-file repair proposal. Applying any repair requires your explicit approval; approved repairs run post-change checks and roll back if they fail.",
+        "arguments": {"request": "the user's exact error or requested code change"},
+        "risk": "HIGH",
+    },
+    {
         "name": "open_application",
         "description": "Open an installed desktop application: " + ", ".join(sorted(APPLICATIONS)),
         "arguments": {"application": "one registered application ID"},
@@ -279,6 +285,10 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
+    if name == "apply_project_patch":
+        from .project_engineer import apply_proposal
+        return apply_proposal(arguments)
+
     if name == "create_workspace_file":
         target = _safe_workspace_path(arguments.get("path", ""))
         content = arguments.get("content")
@@ -327,6 +337,7 @@ async def _model_plan(user_request: str) -> dict[str, Any]:
         "For explicit research, web search, Google search, latest information, current trends or fact-finding choose web_research. "
         "If the user explicitly asks to open Google in their browser, choose open_google_search. "
         "For OS/CPU/RAM/disk/availability requests choose system_status. "
+        "For requests to fix/debug/change/improve the JARVIS codebase or investigate a software error choose project_engineer; this tool scans the source tree and prepares an approval-gated multi-file repair. For read-only audit requests choose self_audit. "
         "For requests to inspect JARVIS workspace files choose list_workspace or "
         "read_workspace_file. For an explicitly named supported diagnostic choose "
         "terminal_diagnostic with its exact diagnostic ID. For running tests choose "
@@ -373,6 +384,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         "terminal_diagnostic": {"diagnostic"},
         "run_project_tests": set(),
         "self_audit": set(),
+        "project_engineer": {"request"},
         "open_application": {"application"},
         "create_workspace_file": {"path", "content"},
     }[tool]
@@ -389,8 +401,13 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("A search query is required.")
         arguments = {"query": query.strip()[:1000]}
-    elif tool == "system_status" or tool == "run_project_tests":
+    elif tool == "system_status" or tool == "run_project_tests" or tool == "self_audit":
         arguments = {}
+    elif tool == "project_engineer":
+        request = arguments.get("request")
+        if not isinstance(request, str) or not request.strip():
+            raise ValueError("The exact error or requested code change is required.")
+        arguments = {"request": request.strip()[:4000]}
     elif tool == "list_workspace":
         path = arguments.get("path", ".")
         _safe_workspace_path(path)
@@ -492,8 +509,10 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
          {"tool": "open_google_search", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to open a Google search page in your browser."}),
         (("google ", "google search", "search google for", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research", "research "),
          {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to search public web sources for current information."}),
-        (("fix yourself", "fix your own bugs", "audit yourself", "self audit", "self-audit", "review your own code", "find bugs in yourself", "places you can improve", "improve yourself"),
-         {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to inspect its own project and report defects. This first step is read-only; every GitHub patch will need separate approval."}),
+        (("fix yourself", "fix your own bugs", "fix the code", "fix this code", "debug this", "debug the code", "debug the project", "there is an error", "there's an error", "there is some error", "i have an error", "find the error", "fix the error", "repair the code", "repair the project", "change the master code", "change master code", "modify the master code", "update the master code", "change the codebase", "modify the codebase", "improve the codebase"),
+         {"tool": "project_engineer", "arguments": {"request": user_request.strip()}, "reason": "You asked JARVIS to inspect its project code, trace the requested defect/change across files, and prepare a reviewable repair. No file is changed until you approve the exact diff."}),
+        (("audit yourself", "self audit", "self-audit", "review your own code", "places you can improve", "improve yourself"),
+         {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to run its read-only project checks. This reports defects but does not edit files."}),
         (("run tests", "run the tests", "test this project", "execute tests"),
          {"tool": "run_project_tests", "arguments": {}, "reason": "You explicitly requested the JARVIS test suite."}),
         (("git status", "check git changes", "show git changes"),
@@ -583,6 +602,52 @@ async def handle_request(user_request: str) -> dict[str, Any]:
             "tool": tool,
             "message": message,
             "result": {"query": query, "note": note, "sources": sources},
+        }
+
+    if tool == "project_engineer":
+        from .project_engineer import ProjectEngineerError, prepare_repair
+        from .permission_guardian import action_completed
+        try:
+            proposal = await prepare_repair(arguments["request"])
+        except ProjectEngineerError as exc:
+            action_completed(tool, "ERROR", str(exc)[:400])
+            return {
+                "status": "completed",
+                "tool": tool,
+                "message": "PROJECT INSPECTION FAILED: " + str(exc),
+            }
+        report = proposal.get("report", {})
+        if proposal.get("status") != "patch_ready":
+            action_completed(tool, "INSPECTION_COMPLETE", "Project scan completed; no patch was prepared.")
+            return {
+                "status": "completed",
+                "tool": tool,
+                "message": proposal.get("message", "Project inspection completed. No files were changed."),
+                "result": report,
+            }
+        patches = proposal["patches"]
+        reason = (
+            "You requested a project-wide code repair. JARVIS scanned the project, "
+            "analysed related source files and tests, and prepared this exact multi-file diff. "
+            "Review every changed file before approval."
+        )
+        plan_id = _save_pending(
+            "apply_project_patch",
+            {"patches": patches},
+            reason,
+            proposal["preview"],
+            "HIGH",
+        )
+        return {
+            "status": "approval_required",
+            "plan_id": plan_id,
+            "tool": tool,
+            "risk": "HIGH",
+            "reason": reason,
+            "preview": proposal["preview"],
+            "message": proposal.get("message", "A project repair is ready for your review."),
+            "result": report,
+            "changed_file_count": len(patches),
         }
 
     definition = next(item for item in TOOL_CATALOG if item["name"] == tool)
