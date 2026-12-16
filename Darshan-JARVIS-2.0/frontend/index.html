@@ -1344,7 +1344,7 @@ async function loadWorkbenchVcd(file){
 }
 
 function parseWorkbenchVcd(source){
-  const lines=source.split(/\\r?\\n/);
+  const lines=source.split(/\r?\n/);
   const vars=[];
   const byId=new Map();
   let inDefinitions=true;
@@ -1355,7 +1355,7 @@ function parseWorkbenchVcd(source){
     const line=rawLine.trim();
     if(!line)continue;
     if(inDefinitions){
-      const match=line.match(/^\\$var\\s+\\S+\\s+(\\d+)\\s+(\\S+)\\s+(.+?)\\s+\\$end$/);
+      const match=line.match(/^\$var\s+\S+\s+(\d+)\s+(\S+)\s+(.+?)\s+\$end$/);
       if(match){
         const item={width:Number(match[1]),id:match[2],name:match[3],events:[]};
         if(!byId.has(item.id)&&vars.length<16){
@@ -1376,8 +1376,8 @@ function parseWorkbenchVcd(source){
       continue;
     }
     let value="",id="";
-    const scalar=line.match(/^([01xXzZ])([^\\s]+)$/);
-    const vector=line.match(/^b([01xXzZ]+)\\s+([^\\s]+)$/i);
+    const scalar=line.match(/^([01xXzZ])([^\s]+)$/);
+    const vector=line.match(/^b([01xXzZ]+)\s+([^\s]+)$/i);
     if(scalar){value=scalar[1].toLowerCase();id=scalar[2];}
     else if(vector){value=vector[1].toLowerCase();id=vector[2];}
     else continue;
