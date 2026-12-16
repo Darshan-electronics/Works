@@ -112,14 +112,23 @@ class ProjectEngineerTests(unittest.TestCase):
         self.assertEqual((self.root / "app/main.py").read_text(encoding="utf-8"), "value = user_change\n")
 
     def test_apply_changes_files_only_after_approved_handler_calls_it(self):
-        patch_item = self.make_patch()
+        path = self.write("app/main.py", "value = 1\n")
+        path.chmod(0o755)
+        original = "value = 1\n"
+        patch_item = {
+            "path": "app/main.py",
+            "original_sha256": hashlib.sha256(original.encode("utf-8")).hexdigest(),
+            "original_content": original,
+            "content": "value = 2\n",
+        }
         with patch.object(engineer, "_current_branch", return_value=engineer.APPROVED_BRANCH):
             with patch.object(engineer, "_dirty_target_paths", return_value=[]):
                 with patch.object(engineer, "_post_change_checks", return_value={"ok": True, "passed": 8}):
                     result = engineer.apply_proposal({"patches": [patch_item]})
         self.assertTrue(result["ok"])
         self.assertEqual(result["changed_files"], ["app/main.py"])
-        self.assertEqual((self.root / "app/main.py").read_text(encoding="utf-8"), "value = 2\n")
+        self.assertEqual(path.read_text(encoding="utf-8"), "value = 2\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o755)
 
     def test_apply_rolls_back_all_touched_files_when_post_checks_fail(self):
         patch_item = self.make_patch()
