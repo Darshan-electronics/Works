@@ -77,6 +77,21 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "web_research")
         self.assertIn("semiconductor packaging trends", plan["arguments"]["query"])
 
+    def test_fix_yourself_request_routes_to_read_only_self_audit(self):
+        plan = agent._quick_plan(
+            "I give you permission to fix yourself and all the bugs and places you can improve"
+        )
+        self.assertEqual(plan["tool"], "self_audit")
+        self.assertEqual(plan["arguments"], {})
+
+    def test_self_audit_action_is_approval_gated(self):
+        import asyncio
+        result = asyncio.run(agent.handle_request("audit yourself and find bugs"))
+        self.assertEqual(result["status"], "approval_required")
+        self.assertIn("does not modify source", result["preview"])
+        cancelled = agent.execute_approved_plan(result["plan_id"], False)
+        self.assertEqual(cancelled["status"], "cancelled")
+
     def test_test_execution_requires_approval_and_shows_preview(self):
         import asyncio
         result = asyncio.run(agent.handle_request("run tests"))
