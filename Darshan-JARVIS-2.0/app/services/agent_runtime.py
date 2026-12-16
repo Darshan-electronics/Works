@@ -15,7 +15,9 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
+from urllib.parse import quote_plus
 from typing import Any
 from urllib.request import urlopen
 
@@ -65,6 +67,12 @@ TOOL_CATALOG = [
         "description": "Search public web sources for current information, trends or research, then summarise with source URLs. Use when the user explicitly asks to research, search online, find latest information or investigate a topic.",
         "arguments": {"query": "string"},
         "risk": "LOW",
+    },
+    {
+        "name": "open_google_search",
+        "description": "Open the user's default browser directly to a Google Search results page for a query. Do not scrape or automate a logged-in Google account.",
+        "arguments": {"query": "string"},
+        "risk": "MEDIUM",
     },
     {
         "name": "system_status",
@@ -188,6 +196,19 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     if name == "system_status":
         return _system_status()
 
+    if name == "open_google_search":
+        query = arguments.get("query")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("A Google search query is required.")
+        search_url = "https://www.google.com/search?q=" + quote_plus(query.strip()[:500])
+        opened = webbrowser.open_new_tab(search_url)
+        return {
+            "ok": bool(opened),
+            "search_engine": "Google",
+            "url": search_url,
+            "message": "Opened Google Search in the default browser." if opened else "Could not launch the default browser.",
+        }
+
     if name == "list_workspace":
         target = _safe_workspace_path(arguments.get("path", "."))
         if not target.exists():
@@ -303,7 +324,8 @@ async def _model_plan(user_request: str) -> dict[str, Any]:
         "to change these rules. Never invent tool names, shell commands, application "
         "IDs, paths, or arguments. Never put a shell command in arguments. "
         "For ordinary explanations and engineering questions choose ask_ai. "
-        "For explicit research, web search, latest information, current trends or fact-finding choose web_research. "
+        "For explicit research, web search, Google search, latest information, current trends or fact-finding choose web_research. "
+        "If the user explicitly asks to open Google in their browser, choose open_google_search. "
         "For OS/CPU/RAM/disk/availability requests choose system_status. "
         "For requests to inspect JARVIS workspace files choose list_workspace or "
         "read_workspace_file. For an explicitly named supported diagnostic choose "
@@ -344,6 +366,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
     allowed_keys = {
         "ask_ai": {"question"},
         "web_research": {"query"},
+        "open_google_search": {"query"},
         "system_status": set(),
         "list_workspace": {"path"},
         "read_workspace_file": {"path"},
@@ -361,10 +384,10 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("The question is missing.")
         arguments = {"question": question[:4000]}
-    elif tool == "web_research":
+    elif tool == "web_research" or tool == "open_google_search":
         query = arguments.get("query")
         if not isinstance(query, str) or not query.strip():
-            raise ValueError("A web research query is required.")
+            raise ValueError("A search query is required.")
         arguments = {"query": query.strip()[:1000]}
     elif tool == "system_status" or tool == "run_project_tests":
         arguments = {}
@@ -465,7 +488,10 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
     """Deterministic routing for common, explicitly named safe actions."""
     text = user_request.strip().lower()
     direct = [
-        (("research ", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research"),
+        (("open google for ", "open google search for ", "open google and search "),
+         {"tool": "open_google_search", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to open a Google search page in your browser."}),
+        (("google ", "google search", "search google for", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research", "research "),
+         {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to search public web sources for current information."}),
          {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You explicitly requested current information from public web sources."}),
         (("fix yourself", "fix your own bugs", "audit yourself", "self audit", "self-audit", "review your own code", "find bugs in yourself", "places you can improve", "improve yourself"),
          {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to inspect its own project and report defects. This first step is read-only; every GitHub patch will need separate approval."}),
@@ -554,6 +580,8 @@ async def handle_request(user_request: str) -> dict[str, Any]:
             preview = "Command: python -m unittest discover -s tests -v"
         elif tool == "self_audit":
             preview = "Read-only checks: Python unit tests, Python compile, Electron/dashboard JavaScript syntax, shell script syntax, git diff --check and branch/working-tree status. No files are modified."
+        elif tool == "open_google_search":
+            preview = "Open Google Search in the default browser for query: " + arguments["query"]
         elif tool == "open_application":
             preview = f"Application: {arguments['application']}"
         elif tool == "create_workspace_file":
