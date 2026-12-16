@@ -130,6 +130,22 @@ if (!gotSingleInstanceLock) {
   }
 
   app.whenReady().then(async () => {
+    ipcMain.on("jarvis:open-google-search", (event, rawQuery) => {
+      const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
+        candidate.webContents === event.sender
+      );
+      let senderOrigin = "";
+      try { senderOrigin = new URL(event.sender.getURL()).origin; } catch (_) {}
+      if (!trustedWindow || senderOrigin !== APP_ORIGIN) return;
+
+      const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 500) : "";
+      if (!query) return;
+      const target = "https://www.google.com/search?q=" + encodeURIComponent(query);
+      shell.openExternal(target).catch(error => {
+        console.warn("Could not open Google Search:", error.message);
+      });
+    });
+
     ipcMain.on("jarvis:permission-notification", (event, payload) => {
       const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
         candidate.webContents === event.sender
