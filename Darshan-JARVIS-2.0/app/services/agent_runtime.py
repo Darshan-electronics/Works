@@ -533,7 +533,9 @@ async def handle_request(user_request: str) -> dict[str, Any]:
 
     if tool == "ask_ai":
         from ..ai import answer
+        from .permission_guardian import action_completed
         response = await answer(arguments["question"], {})
+        action_completed(tool, "COMPLETED", "Assistant answered a text query.")
         return {"status": "completed", "tool": tool, "message": response}
 
     if tool == "web_research":
@@ -545,6 +547,8 @@ async def handle_request(user_request: str) -> dict[str, Any]:
             raise ValueError("Web research is disabled. Set WEB_RESEARCH_ENABLED=true in .env.")
         results = await search_with_fallback(query, get_searxng_urls())
         if not results:
+            from .permission_guardian import action_completed
+            action_completed(tool, "NO_RESULTS", "Search providers returned no public results.")
             return {
                 "status": "completed",
                 "tool": tool,
@@ -567,6 +571,8 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         message += "\\n\\nSources:\\n" + "\\n".join(
             f"- {item['title'] or item['url']}: {item['url']}" for item in sources if item["url"]
         )
+        from .permission_guardian import action_completed
+        action_completed(tool, "COMPLETED", f"Returned {len(sources)} source links.")
         return {
             "status": "completed",
             "tool": tool,
@@ -600,6 +606,8 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         }
 
     result = await asyncio.to_thread(_execute_registered, tool, arguments)
+    from .permission_guardian import action_completed
+    action_completed(tool, "COMPLETED", "Read-only registered tool executed.")
     return {
         "status": "completed",
         "tool": tool,
