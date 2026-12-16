@@ -255,6 +255,12 @@ The **PLAN / EXECUTE** command-console action routes requests through a permissi
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
+## Mission Control Engineering Workbench
+
+The **Engineering Workbench** combines the Mission Control layout with an engineering workstation: a workspace file explorer, bounded source editor, fixed read-only terminal diagnostics, live toolchain detection, KiCad/KLayout/ngspice launch shortcuts, a local schematic/PDF preview, a VCD waveform viewer and a right-side Engineering Copilot. Existing VLSI/ASIC, Quantum, Research, Vision and Permission Guardian pages remain available as separate modules.
+
+The integrated terminal intentionally exposes only named read-only diagnostics, not arbitrary shell strings. Existing workspace files can be opened in the embedded source inspector; saving a new file requests individual approval through Permission Guardian and never overwrites an existing file. EDA applications also use the normal per-action approval flow. See [docs/ENGINEERING_WORKBENCH.md](docs/ENGINEERING_WORKBENCH.md).
+
 ## Vision, image paste and screen context
 
 The desktop **Vision & Screen** workspace and normal Text Chat composer accept pasted images (`Ctrl+V`), file attachments and drag-and-drop. **Capture Screen / Window** opens the Electron desktop source picker and attaches a single still screenshot after the user chooses a source. JARVIS then analyzes the image alongside the prompt using the configured vision-capable model. It does not continuously monitor the screen. The backend validates image type and size, and does not save image files to the JARVIS workspace. See [docs/BROWSING_AND_PERMISSIONS.md](docs/BROWSING_AND_PERMISSIONS.md).
