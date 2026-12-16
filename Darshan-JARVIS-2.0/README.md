@@ -255,6 +255,10 @@ The **PLAN / EXECUTE** command-console action routes requests through a permissi
 
 See [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md) for the available tools, examples, approval flow and security boundaries. General arbitrary shell access, destructive file operations and unrestricted computer control are not enabled.
 
+## Vision, image paste and screen context
+
+The desktop **Vision & Screen** workspace and normal Text Chat composer accept pasted images (`Ctrl+V`), file attachments and drag-and-drop. **Capture Screen / Window** opens the Electron desktop source picker and attaches a single still screenshot after the user chooses a source. JARVIS then analyzes the image alongside the prompt using the configured vision-capable model. It does not continuously monitor the screen. The backend validates image type and size, and does not save image files to the JARVIS workspace. See [docs/BROWSING_AND_PERMISSIONS.md](docs/BROWSING_AND_PERMISSIONS.md).
+
 ## Internet research, Google and Permission Guardian
 
 JARVIS can search public web sources using SearXNG, an optional Brave Search API key, and a keyless DDGS fallback. Say **"Google the latest ..."** for sourced web research, or **"Open Google for ..."** to open a browser search after explicit approval. The project does not depend on Google's Custom Search JSON API because Google has closed it to new customers; see [docs/BROWSING_AND_PERMISSIONS.md](docs/BROWSING_AND_PERMISSIONS.md).
