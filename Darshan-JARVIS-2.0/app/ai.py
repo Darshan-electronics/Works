@@ -69,7 +69,47 @@ def _message_content(payload: dict[str, Any]) -> str:
     raise RuntimeError("The model provider returned an empty or unsupported response")
 
 
-async def _ollama_chat(messages: list[dict[str, str]], temperature: float) -> str:
+def _ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert JARVIS image objects to Ollama images: [base64, ...] format."""
+    output: list[dict[str, Any]] = []
+    for message in messages:
+        item = {key: value for key, value in message.items() if key != "images"}
+        images = message.get("images") or []
+        if images:
+            item["images"] = [
+                image["data_base64"] if isinstance(image, dict) else image
+                for image in images
+            ]
+        output.append(item)
+    return output
+
+
+def _openai_compatible_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert image attachments to OpenAI-compatible data-URL content blocks."""
+    output: list[dict[str, Any]] = []
+    for message in messages:
+        images = message.get("images") or []
+        item = {key: value for key, value in message.items() if key != "images"}
+        if images:
+            parts: list[dict[str, Any]] = [
+                {"type": "text", "text": str(message.get("content", ""))}
+            ]
+            for image in images:
+                mime_type = image.get("mime_type", "image/png")
+                data = image.get("data_base64", "")
+                parts.append({
+                    "type": "image_url",
+                    "image_url": {
+                        "url": "data:" + mime_type + ";base64," + data,
+                        "detail": "auto",
+                    },
+                })
+            item["content"] = parts
+        output.append(item)
+    return output
+
+
+async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> str:
     model = _ollama_model()
     _resource_guard()
     timeout = httpx.Timeout(connect=5.0, read=90.0, write=10.0, pool=10.0)
@@ -82,7 +122,7 @@ async def _ollama_chat(messages: list[dict[str, str]], temperature: float) -> st
                     f"{os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')}/api/chat",
                     json={
                         "model": model,
-                        "messages": messages,
+                        "messages": _ollama_messages(messages),
                         # Qwen3.5 is a thinking-capable model. Disable its separate
                         # reasoning channel so the user-facing answer is returned
                         # in message.content, which this assistant consumes.
@@ -115,7 +155,7 @@ async def _ollama_chat(messages: list[dict[str, str]], temperature: float) -> st
 
 
 async def _openai_compatible_chat(
-    messages: list[dict[str, str]], temperature: float, *, base_url: str, api_key: str, model: str
+    messages: list[dict[str, Any]], temperature: float, *, base_url: str, api_key: str, model: str
 ) -> str:
     if not base_url or not api_key or not model:
         raise RuntimeError(
@@ -129,7 +169,7 @@ async def _openai_compatible_chat(
             response = await client.post(
                 f"{base_url.rstrip('/')}/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
-                json={"model": model, "messages": messages, "temperature": temperature},
+                json={"model": model, "messages": _openai_compatible_messages(messages), "temperature": temperature},
             )
             response.raise_for_status()
             return _message_content(response.json())
@@ -142,7 +182,7 @@ async def _openai_compatible_chat(
             ) from exc
 
 
-async def chat(messages: list[dict[str, str]], temperature: float = 0.2) -> str:
+async def chat(messages: list[dict[str, Any]], temperature: float = 0.2) -> str:
     provider = os.getenv("AI_PROVIDER", "ollama").strip().lower()
 
     if provider == "ollama":
@@ -178,7 +218,11 @@ async def chat(messages: list[dict[str, str]], temperature: float = 0.2) -> str:
     )
 
 
-async def answer(question: str, context: dict[str, Any]) -> str:
+async def answer(
+    question: str,
+    context: dict[str, Any],
+    images: list[dict[str, str]] | None = None,
+) -> str:
     system = """You are DARSHAN JARVIS 2.0, a personal engineering and business assistant.
 Use supplied memory and research context when relevant. Do not invent facts.
 Distinguish verified information from assumptions. Never claim that model weights
@@ -194,6 +238,7 @@ For consequential actions, request explicit confirmation before execution."""
                     f"Relevant stored knowledge and research:\n{context_text}"
                     f"\n\nQuestion:\n{question}"
                 ),
+                **({"images": images} if images else {}),
             },
         ]
     )
