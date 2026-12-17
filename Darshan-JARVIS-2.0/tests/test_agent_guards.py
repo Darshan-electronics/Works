@@ -151,12 +151,12 @@ class EngineeringMemoryTests(unittest.TestCase):
                 "files": [],
             }
             (plans / f"{project_id}.json").write_text(json.dumps(plan), encoding="utf-8")
-            with patch("app.services.engineering_pipeline.PLAN_DIR", plans), \\
-                 patch("app.services.engineering_pipeline.PROJECT_DIR", projects), \\
-                 patch("app.services.engineering_pipeline.WORKSPACE", workspace), \\
-                 patch("app.services.engineering_pipeline.DB_PATH", db_path):
-                saved = save_project_memory(project_id, "CAN timing", "CAN1 configured for 500 kbps.")
-                results = search_project_memory(project_id, "CAN timing")
+            with patch("app.services.engineering_pipeline.PLAN_DIR", plans):
+                with patch("app.services.engineering_pipeline.PROJECT_DIR", projects):
+                    with patch("app.services.engineering_pipeline.WORKSPACE", workspace):
+                        with patch("app.services.engineering_pipeline.DB_PATH", db_path):
+                            saved = save_project_memory(project_id, "CAN timing", "CAN1 configured for 500 kbps.")
+                            results = search_project_memory(project_id, "CAN timing")
             self.assertTrue(saved["id"])
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0]["title"], "CAN timing")
@@ -184,9 +184,9 @@ class ApprovedPublishTests(unittest.TestCase):
                 "files": [{"path": "main.py"}],
                 "validation_runs": [{"status": "PASS", "file_hashes": {"main.py": digest}}],
             }
-            with patch("app.services.github_publisher.WORKSPACE", workspace), \\
-                 patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
-                files = _collect_approved_files(plan)
+            with patch("app.services.github_publisher.WORKSPACE", workspace):
+                with patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
+                    files = _collect_approved_files(plan)
             self.assertEqual(files, [("main.py", content.encode())])
 
     def test_publish_collection_rejects_unapproved_file(self):
@@ -203,10 +203,10 @@ class ApprovedPublishTests(unittest.TestCase):
                 "files": [{"path": "main.py"}],
                 "validation_runs": [{"status": "PASS", "file_hashes": {"main.py": hashlib.sha256(b"print('unsafe')").hexdigest()}}],
             }
-            with patch("app.services.github_publisher.WORKSPACE", workspace), \\
-                 patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
-                with self.assertRaises(ValueError):
-                    _collect_approved_files(plan)
+            with patch("app.services.github_publisher.WORKSPACE", workspace):
+                with patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
+                    with self.assertRaises(ValueError):
+                        _collect_approved_files(plan)
 
 
 class EngineeringValidationProfileTests(unittest.TestCase):
