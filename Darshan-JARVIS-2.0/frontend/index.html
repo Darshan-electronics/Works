@@ -312,6 +312,12 @@ async function sendDock(){
     await runTerminal();
     return;
   }
+  const appMatch=message.match(/^(install|remove|uninstall)\s+flatpak\s+([A-Za-z0-9_][A-Za-z0-9_.-]{1,199})$/i);
+  if(appMatch){
+    $("flatpakId").value=appMatch[2];
+    await manageFlatpak(appMatch[1].toLowerCase()==="install"?"install":"uninstall");
+    return;
+  }
   await chat(message);
 }
 $("dockMsg").addEventListener("keydown",event=>{
