@@ -12,7 +12,7 @@ import httpx
 from ..config import GITHUB_TOKEN, WORKSPACE
 from .self_modification import PROPOSAL_DIR
 
-ALLOWED_SUFFIXES = {".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh", ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl", ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch"}
+ALLOWED_SUFFIXES = {".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh", ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl", ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch", ".cir", ".sp", ".spice"}
 
 
 def _validate_repo(value: str) -> tuple[str, str]:
