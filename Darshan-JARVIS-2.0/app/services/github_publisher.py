@@ -3,6 +3,8 @@ from __future__ import annotations
 import base64
 import json
 import re
+import hashlib
+from urllib.parse import quote
 from pathlib import Path
 
 import httpx
@@ -10,7 +12,7 @@ import httpx
 from ..config import GITHUB_TOKEN, WORKSPACE
 from .self_modification import PROPOSAL_DIR
 
-ALLOWED_SUFFIXES = {".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh", ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl", ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino"}
+ALLOWED_SUFFIXES = {".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh", ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl", ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch"}
 
 
 def _validate_repo(value: str) -> tuple[str, str]:
@@ -38,6 +40,10 @@ def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
     if workspace not in project_root.parents:
         raise ValueError("Project directory is outside the JARVIS workspace.")
     approved = _applied_proposal_paths()
+    validated_hashes = {}
+    for run in plan.get("validation_runs", []):
+        if run.get("status") == "PASS":
+            validated_hashes.update(run.get("file_hashes", {}))
     files = []
     for item in plan.get("files", []):
         relative = item["path"]
@@ -56,6 +62,12 @@ def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
             content.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise ValueError(f"Binary file cannot be published by this text-file publisher: {relative}") from exc
+        current_hash = hashlib.sha256(content).hexdigest()
+        if validated_hashes.get(relative) != current_hash:
+            raise ValueError(
+                f"{relative} has not passed a successful validation against its current content. "
+                "Run the appropriate compile/lint/DRC profile again before publishing."
+            )
         files.append((relative, content))
     if not files:
         raise ValueError("There are no approved project files to publish.")
@@ -83,7 +95,7 @@ def publish_project_pull_request(plan: dict, repository: str, base_branch: str =
                 raise RuntimeError(f"GitHub API {method} {endpoint} failed ({response.status_code}): {response.text[:1200]}")
             return response.json()
 
-        ref = call("GET", f"/repos/{owner}/{name}/git/ref/heads/{base_branch}")
+        ref = call("GET", f"/repos/{owner}/{name}/git/ref/heads/{quote(base_branch, safe='')}")
         base_sha = ref["object"]["sha"]
         base_commit = call("GET", f"/repos/{owner}/{name}/git/commits/{base_sha}")
         base_tree = base_commit["tree"]["sha"]
