@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 
 from ..ai import learn_from_research
-from ..config import get_searxng_url, get_web_research_enabled
+from ..config import get_searxng_urls, get_web_research_enabled
 from ..knowledge import remember
 from ..memory import add_memory, audit
 from .web_research import search_web
@@ -43,7 +43,11 @@ async def background_learning_loop(is_idle: Callable[[], bool]) -> None:
         topic = topics[index % len(topics)]
         index += 1
         try:
-            results = await search_web(topic, get_searxng_url())
+            results = []
+            for search_url in get_searxng_urls():
+                results = await search_web(topic, search_url)
+                if results:
+                    break
             if not results:
                 audit("background_learning", "LOW", "no_results", topic)
                 await asyncio.sleep(interval_hours * 3600)
