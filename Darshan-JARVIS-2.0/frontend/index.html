@@ -53,7 +53,7 @@ input,textarea{width:100%;background:#050505;color:#ffe8d2;border:1px solid #4b2
 </aside>
 </div>
 
-<div class="tabs"><button class="active" onclick="show('command',this)">COMMAND</button><button onclick="show('engineering',this)">ENGINEERING</button><button onclick="show('vlsi',this)">VLSI / ASIC</button><button onclick="show('quantum',this)">QUANTUM</button><button onclick="show('trading',this)">PAPER TRADING</button><button onclick="show('learning',this)">LEARNING</button><button onclick="show('selfmod',this)">SELF-MODIFICATION</button><button id="terminalTab" onclick="show('terminal',this)">TERMINAL / APPS</button><button onclick="show('agent',this)">AGENT WORKSPACE</button></div>
+<div class="tabs"><button class="active" onclick="show('command',this)">COMMAND</button><button onclick="show('engineering',this)">ENGINEERING</button><button onclick="show('vlsi',this)">VLSI / ASIC</button><button onclick="show('quantum',this)">QUANTUM</button><button onclick="show('trading',this)">PAPER TRADING</button><button onclick="show('learning',this)">LEARNING</button><button onclick="show('selfmod',this)">SELF-MODIFICATION</button><button id="terminalTab" onclick="show('terminal',this)">TERMINAL / APPS</button><button onclick="show('agent',this)">AGENT WORKSPACE</button><button onclick="show('factory',this)">PROJECT FACTORY</button></div>
 
 <section id="command" class="section active"><div class="cards">
 <div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Design a VLSI accelerator... Create a PCB... Explain a quantum architecture..."></textarea><div class="row"><button class="btn" onclick="chat()">EXECUTE COMMAND</button><button class="btn" id="listenBtn" onclick="toggleListening()">🎤 START LISTENING</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre></div>
@@ -104,6 +104,16 @@ Ollama / Qwen 3.5 9B</pre></div>
 <div class="card c6"><div class="muted">SEARCHABLE ENGINEERING MEMORY</div><h2>Search saved knowledge</h2><input id="knowledgeQuery" placeholder="Search VLSI, Qiskit, KiCad, project decisions..."><button class="btn" onclick="searchKnowledge()">SEARCH KNOWLEDGE</button><pre id="knowledgeOutput">Search saved notes and documentation.</pre></div>
 <div class="card c6"><div class="muted">SAVE A PROJECT NOTE</div><h2>Remember technical decisions</h2><input id="knowledgeTitle" placeholder="Title, e.g. STM32 CAN timing"><textarea id="knowledgeContent" rows="4" placeholder="Paste a design decision, debugging result, pin mapping or useful note..."></textarea><button class="btn" onclick="saveKnowledge()">SAVE TO JARVIS MEMORY</button><pre id="knowledgeSaveOutput"></pre></div>
 <div class="card c12"><div class="muted">CODE WORKFLOW</div><p class="mini">Use the persistent chat bar: <code>write code in jarvis_projects/MyProject to src/main.py: create a UART driver</code>. JARVIS uses the selected project files and saved notes to prepare a proposal. Review it under SELF-MODIFICATION before applying.</p></div>
+</div></section>
+
+
+<section id="factory" class="section"><div class="cards">
+<div class="card c12"><div class="muted">ENGINEERING PROJECT FACTORY</div><h2>Describe what you want JARVIS to build</h2><p class="mini">JARVIS prepares an engineering plan, researches documentation, proposes a multi-file structure, generates code drafts, validates them with installed toolchains and can publish a pull request. Every generated file remains a proposal until you approve it.</p><textarea id="factoryRequest" rows="4" placeholder="Example: Build an STM32F103 CAN node with 500 kbps communication, ADC temperature input, potentiometer input, PA5 status LED, HAL-based firmware and a host-side test plan. State assumptions and identify required hardware."></textarea><div class="row"><button class="btn" onclick="createEngineeringPlan()">CREATE ENGINEERING PLAN</button><button class="btn" onclick="loadEngineeringProjects()">REFRESH PROJECTS</button></div><pre id="factoryPlanOutput">No engineering plan created in this session.</pre></div>
+<div class="card c6"><div class="muted">GENERATE MULTI-FILE CODE</div><h2>Generate proposals</h2><input id="factoryProjectId" placeholder="Engineering project ID"><input id="factoryFiles" placeholder="File paths, comma separated (blank = first five)"><p class="mini">JARVIS generates up to five files per batch. Each file is a separate proposal in SELF-MODIFICATION.</p><button class="btn" onclick="generateEngineeringFiles()">GENERATE FILE PROPOSALS</button><pre id="factoryGenerateOutput"></pre></div>
+<div class="card c6"><div class="muted">COMPILE • LINT • DRC</div><h2>Validate project</h2><input id="factoryValidationFiles" placeholder="Optional file paths, comma separated"><select id="factoryProfile" block options={[{label:"Python compile",value:"python"},{label:"JavaScript syntax",value:"javascript"},{label:"C / C++ syntax",value:"c"},{label:"Verilog / SystemVerilog compile",value:"hdl"},{label:"Yosys synthesis checks",value:"yosys"},{label:"KiCad PCB DRC",value:"kicad"}]}/><input id="factoryTopModule" placeholder="HDL top module (required for HDL/Yosys)"><button class="btn" onclick="validateEngineeringProject()">RUN VALIDATION</button><pre id="factoryValidationOutput"></pre></div>
+<div class="card c6"><div class="muted">PROJECT-SPECIFIC MEMORY</div><h2>Save engineering decisions</h2><input id="factoryNoteTitle" placeholder="Note title"><textarea id="factoryNoteContent" rows="3" placeholder="Pin mappings, interface decisions, bugs, test observations..."></textarea><div class="row"><button class="btn" onclick="saveEngineeringNote()">SAVE PROJECT NOTE</button><button class="btn" onclick="searchEngineeringNotes()">SEARCH NOTES</button></div><input id="factoryNoteQuery" placeholder="Search this project's memory"><pre id="factoryNotesOutput"></pre></div>
+<div class="card c6"><div class="muted">PUBLISH APPROVED WORK</div><h2>Create a GitHub pull request</h2><input id="factoryRepo" value="Darshan-electronics/Works" placeholder="owner/repository"><input id="factoryBaseBranch" value="main" placeholder="Base branch"><p class="mini">Requires GITHUB_TOKEN in JARVIS .env. All planned files must have approved/applied proposals and successful validation hashes matching current contents. This creates a branch and PR only; it never merges.</p><button class="btn" onclick="publishEngineeringProject()">PUBLISH TO GITHUB</button><pre id="factoryPublishOutput"></pre></div>
+<div class="card c12"><div class="muted">SAVED ENGINEERING PROJECTS</div><div id="factoryProjectList" class="mini">Press REFRESH PROJECTS to load plans.</div></div>
 </div></section>
 
 </main>
@@ -315,6 +325,8 @@ async function sendDock(){
   const message=$("dockMsg").value.trim();
   if(!message) return;
   $("dockMsg").value="";
+  const engineeringMatch=message.match(/^(?:plan|build|engineer)\s+project\s*:\s*(.+)$/i);
+  if(engineeringMatch){$("factoryRequest").value=engineeringMatch[1].trim();show("factory",document.querySelector(".tabs button[onclick=\"show('factory',this)\"]"));await createEngineeringPlan();return;}
   const inspectCurrent=message.match(/^(?:inspect|explain)\s+(?:the\s+)?current\s+app(?:lication)?$/i);
   if(inspectCurrent){await inspectCurrentApp();return;}
   const inspectApp=message.match(/^(?:inspect|explain)\s+app(?:lication)?\s+(.+)$/i);
@@ -362,6 +374,101 @@ $("dockMsg").addEventListener("keydown",event=>{
   }
 });
 
+
+
+let activeEngineeringProjectId="";
+async function createEngineeringPlan(){
+  const request=$("factoryRequest").value.trim();
+  if(request.length<10){$("factoryPlanOutput").textContent="Describe the engineering goal in more detail.";return;}
+  $("factoryPlanOutput").textContent="Sir, researching the design and preparing an engineering plan...";
+  try{
+    const d=await api("/engineering/plan",{method:"POST",headers:headers(),body:JSON.stringify({request,research:true})});
+    const p=d.plan;
+    activeEngineeringProjectId=p.id;
+    $("factoryProjectId").value=p.id;
+    $("factoryPlanOutput").textContent=JSON.stringify(p,null,2);
+    await loadEngineeringProjects();
+  }catch(e){$("factoryPlanOutput").textContent="Sir, "+e.message}
+}
+async function loadEngineeringProjects(){
+  try{
+    const d=await api("/engineering/projects",{headers:headers()});
+    const items=d.projects||[];
+    $("factoryProjectList").innerHTML=items.length?items.map(p=>
+      '<div class="panel" style="margin-top:8px;padding:10px"><b>'+escapeHtml(p.name)+'</b><p class="mini">'+escapeHtml(p.project_path)+' • '+escapeHtml(p.status)+' • '+p.file_count+' files</p><button class="btn" onclick="selectEngineeringProject(\''+p.id+'\')">OPEN PROJECT</button></div>'
+    ).join(""):"No saved engineering plans yet.";
+  }catch(e){$("factoryProjectList").textContent=e.message}
+}
+function selectEngineeringProject(id){
+  activeEngineeringProjectId=id;
+  $("factoryProjectId").value=id;
+  $("dockReply").textContent="Sir, selected engineering project "+id+".";
+}
+async function generateEngineeringFiles(){
+  const id=$("factoryProjectId").value.trim();
+  if(!id)return;
+  const files=$("factoryFiles").value.split(",").map(x=>x.trim()).filter(Boolean);
+  const summary=files.length?files.join("\n"):"first five planned files";
+  if(!confirm("Sir, generate review-only code proposals for "+summary+"? No project files will be changed until you approve them."))return;
+  $("factoryGenerateOutput").textContent="Generating files sequentially...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/generate",{
+      method:"POST",headers:headers(),body:JSON.stringify({files:files.length?files:null,confirmed:true})
+    });
+    $("factoryGenerateOutput").textContent=JSON.stringify(d,null,2);
+    await refreshProposals();
+  }catch(e){$("factoryGenerateOutput").textContent="Sir, "+e.message}
+}
+async function validateEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  if(!id)return;
+  const profile=$("factoryProfile").value;
+  const files=$("factoryValidationFiles").value.split(",").map(x=>x.trim()).filter(Boolean);
+  const top_module=$("factoryTopModule").value.trim();
+  if(!confirm("Sir, run "+profile+" validation on the selected approved project files? This invokes the local compiler or DRC tool."))return;
+  $("factoryValidationOutput").textContent="Running validation...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/validate",{
+      method:"POST",headers:headers(),body:JSON.stringify({profile,files:files.length?files:null,top_module,confirmed:true})
+    });
+    $("factoryValidationOutput").textContent=JSON.stringify(d,null,2);
+  }catch(e){$("factoryValidationOutput").textContent="Sir, "+e.message}
+}
+async function saveEngineeringNote(){
+  const id=$("factoryProjectId").value.trim();
+  const title=$("factoryNoteTitle").value.trim();
+  const content=$("factoryNoteContent").value.trim();
+  if(!id||!title||!content)return;
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/notes",{
+      method:"POST",headers:headers(),body:JSON.stringify({title,content,source:"user_engineering_decision"})
+    });
+    $("factoryNotesOutput").textContent="Sir, project note saved: "+d.title;
+  }catch(e){$("factoryNotesOutput").textContent=e.message}
+}
+async function searchEngineeringNotes(){
+  const id=$("factoryProjectId").value.trim();
+  const q=$("factoryNoteQuery").value.trim();
+  if(!id||!q)return;
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/notes?q="+encodeURIComponent(q),{headers:headers()});
+    $("factoryNotesOutput").textContent=(d.notes||[]).map(n=>n.title+" ["+n.source+"]\n"+n.content).join("\n\n")||"No matching project notes.";
+  }catch(e){$("factoryNotesOutput").textContent=e.message}
+}
+async function publishEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  const repository=$("factoryRepo").value.trim();
+  const base_branch=$("factoryBaseBranch").value.trim()||"main";
+  if(!id||!repository)return;
+  if(!confirm("Sir, publish only approved and validated project files to "+repository+" and create a pull request against "+base_branch+"? This will push a new branch, but it will not merge the pull request."))return;
+  $("factoryPublishOutput").textContent="Checking approvals and validation evidence, then publishing...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/publish",{
+      method:"POST",headers:headers(),body:JSON.stringify({repository,base_branch,confirmed:true})
+    });
+    $("factoryPublishOutput").textContent=JSON.stringify(d,null,2);
+  }catch(e){$("factoryPublishOutput").textContent="Sir, "+e.message}
+}
 
 async function inspectCurrentApp(appName=""){
   const projectPath=$("agentProjectPath")?.value||".";
