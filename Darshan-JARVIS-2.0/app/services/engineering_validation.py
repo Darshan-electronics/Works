@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import re
 import hashlib
+import shlex
 from pathlib import Path
 
 from .engineering_pipeline import project_root
@@ -69,6 +70,37 @@ def _run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
         stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
         stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
         return {"ok": False, "returncode": None, "stdout": stdout[-16000:], "stderr": stderr[-10000:], "timed_out": True, "command": command}
+
+
+def _check_spice_netlist(path: Path, root: Path) -> None:
+    if path.stat().st_size > 500_000:
+        raise ValueError("SPICE netlist is larger than the 500 KB safety limit.")
+    for line_number, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith(("*", ";")):
+            continue
+        if re.match(r"^(?:shell\\b|source\\b|!)", line, flags=re.IGNORECASE):
+            raise ValueError(
+                f"SPICE netlist contains a shell or external-script command at line {line_number}; refusing to run it."
+            )
+        try:
+            tokens = shlex.split(line, comments=True)
+        except ValueError as exc:
+            raise ValueError(f"Invalid SPICE quoting on line {line_number}: {exc}") from exc
+        if not tokens:
+            continue
+        directive = tokens[0].lower()
+        if directive in {".include", ".lib"} and len(tokens) >= 2:
+            include_path = Path(tokens[1])
+            if include_path.is_absolute() or ".." in include_path.parts:
+                raise ValueError(f"SPICE include escapes the project folder at line {line_number}.")
+            resolved = (root / include_path).resolve()
+            if root not in resolved.parents or not resolved.is_file():
+                raise ValueError(f"SPICE include must resolve to a file inside the project: {tokens[1]}")
+        if directive in {"wrdata", "write", "hardcopy"} and len(tokens) >= 2:
+            output_path = Path(tokens[1])
+            if output_path.is_absolute() or ".." in output_path.parts:
+                raise ValueError(f"SPICE output path escapes the project folder at line {line_number}.")
 
 
 def validate_engineering_project(plan: dict, profile: str, names: list[str] | None = None, top_module: str = "") -> dict:
@@ -184,6 +216,7 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
             results.append({"ok": False, "returncode": 127, "stderr": "ngspice is not installed"})
         else:
             for path in files:
+                _check_spice_netlist(path, root)
                 with tempfile.TemporaryDirectory(prefix="jarvis-spice-") as temporary:
                     log = str(Path(temporary) / "ngspice.log")
                     results.append(_run([simulator, "-b", "-o", log, str(path)], root, timeout=240))
