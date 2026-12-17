@@ -55,6 +55,19 @@ jobs:
           grep -Fq 'voiceQuickAsk' frontend/index.html
           grep -Fq 'hybrid-voice-v3-2026-12-16' desktop/main.js
           grep -Fq 'Cache-Control' app/main.py
+      - name: Verify offline hands-free voice and Piper integration
+        run: |
+          grep -Fq 'id="voicePauseToggle"' frontend/index.html
+          grep -Fq 'function toggleHandsFree()' frontend/index.html
+          grep -Fq 'function scheduleHandsFreeRestart' frontend/index.html
+          grep -Fq 'VAD_SILENCE_MS' frontend/index.html
+          if grep -Fq 'id="voiceOutputToggle"' frontend/index.html || grep -Fq 'id="voiceButtonLabel"' frontend/index.html; then
+            echo "Duplicate voice controls must not return."
+            exit 1
+          fi
+          grep -Fq 'piper_tts' app/services/voice_service.py
+          grep -Fq 'piper-tts>=1.9.0' requirements.txt
+          grep -Fq 'piper_tts.download_voices' scripts/setup_voice.sh
       - name: Verify Project Engineer repair safeguards
         run: |
           test -f app/services/project_engineer.py

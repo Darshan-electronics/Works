@@ -1,82 +1,80 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-
 if [[ $EUID -eq 0 ]]; then
   echo "Run this script as your normal signed-in desktop user, not with sudo." >&2
   exit 1
 fi
-
-if [[ ! -x "$ROOT/.venv/bin/python" ]]; then
+PYTHON="$ROOT/.venv/bin/python"
+if [[ ! -x "$PYTHON" ]]; then
   echo "JARVIS virtual environment not found. Run the JARVIS installer first." >&2
   exit 1
 fi
+VOSK_MODEL="vosk-model-small-en-in-0.4"
+VOSK_MODEL_DIR="$ROOT/models/$VOSK_MODEL"
+VOSK_MODEL_URL="https://alphacephei.com/vosk/models/$VOSK_MODEL.zip"
+PIPER_VOICE="${JARVIS_PIPER_VOICE:-en_US-lessac-medium}"
+PIPER_DATA_DIR="${JARVIS_PIPER_DATA_DIR:-$ROOT/models/piper}"
 
 echo "=== DARSHAN JARVIS OFFLINE VOICE SETUP ==="
-echo "[1/4] Installing Linux audio / speech output tools..."
-if ! command -v espeak-ng >/dev/null 2>&1; then
-  if ! command -v sudo >/dev/null 2>&1; then
-    echo "sudo is required once to install espeak-ng. Install it with your system administrator." >&2
-    exit 1
-  fi
-  sudo dnf install -y espeak-ng
-fi
+echo "[1/5] Installing Linux audio fallback and archive tools..."
+if ! command -v espeak-ng >/dev/null 2>&1; then sudo dnf install -y espeak-ng; fi
+if ! command -v unzip >/dev/null 2>&1; then sudo dnf install -y unzip; fi
+if ! command -v curl >/dev/null 2>&1; then sudo dnf install -y curl; fi
 
-if ! command -v unzip >/dev/null 2>&1; then
-  sudo dnf install -y unzip
-fi
-if ! command -v curl >/dev/null 2>&1; then
-  sudo dnf install -y curl
-fi
+echo "[2/5] Installing Vosk and Piper into the JARVIS virtual environment..."
+"$PYTHON" -m pip install "vosk>=0.3.45" "piper-tts>=1.9.0"
 
-echo "[2/4] Installing Vosk in the JARVIS Python environment..."
-"$ROOT/.venv/bin/python" -m pip install "vosk>=0.3.45"
-
-MODEL_NAME="vosk-model-small-en-in-0.4"
-MODEL_DIR="$ROOT/models/$MODEL_NAME"
-MODEL_URL="https://alphacephei.com/vosk/models/$MODEL_NAME.zip"
-
-echo "[3/4] Installing lightweight Indian-English speech model..."
+echo "[3/5] Installing Indian-English offline recognition model..."
 mkdir -p "$ROOT/models"
-if [[ -f "$MODEL_DIR/conf/model.conf" && -f "$MODEL_DIR/am/final.mdl" ]]; then
-  echo "Speech model already exists: $MODEL_DIR"
+if [[ -f "$VOSK_MODEL_DIR/conf/model.conf" && -f "$VOSK_MODEL_DIR/am/final.mdl" ]]; then
+  echo "Vosk model already exists: $VOSK_MODEL_DIR"
 else
   TMP_DIR="$(mktemp -d)"
   trap 'rm -rf "$TMP_DIR"' EXIT
-  echo "Downloading approximately 36 MB from the official Vosk model archive..."
-  curl --fail --location --retry 3 --output "$TMP_DIR/model.zip" "$MODEL_URL"
-  unzip -q "$TMP_DIR/model.zip" -d "$TMP_DIR/unpacked"
-  if [[ ! -f "$TMP_DIR/unpacked/$MODEL_NAME/conf/model.conf" || ! -f "$TMP_DIR/unpacked/$MODEL_NAME/am/final.mdl" ]]; then
-    echo "Downloaded archive did not contain the expected model folder." >&2
+  curl --fail --location --retry 3 --output "$TMP_DIR/vosk-model.zip" "$VOSK_MODEL_URL"
+  unzip -q "$TMP_DIR/vosk-model.zip" -d "$TMP_DIR/unpacked"
+  if [[ ! -f "$TMP_DIR/unpacked/$VOSK_MODEL/conf/model.conf" || ! -f "$TMP_DIR/unpacked/$VOSK_MODEL/am/final.mdl" ]]; then
+    echo "Downloaded Vosk archive did not contain the expected model." >&2
     exit 1
   fi
-  rm -rf "$MODEL_DIR"
-  mv "$TMP_DIR/unpacked/$MODEL_NAME" "$MODEL_DIR"
+  rm -rf "$VOSK_MODEL_DIR"
+  mv "$TMP_DIR/unpacked/$VOSK_MODEL" "$VOSK_MODEL_DIR"
+  rm -rf "$TMP_DIR"
+  trap - EXIT
 fi
 
-echo "[4/4] Checking microphone and speech output availability..."
-"$ROOT/.venv/bin/python" - <<'PY'
-import shutil
-from vosk import Model
+echo "[4/5] Installing the Piper voice model..."
+mkdir -p "$PIPER_DATA_DIR"
+if [[ ! -f "$PIPER_DATA_DIR/$PIPER_VOICE.onnx" || ! -f "$PIPER_DATA_DIR/$PIPER_VOICE.onnx.json" ]]; then
+  "$PYTHON" -m piper_tts.download_voices --data-dir "$PIPER_DATA_DIR" "$PIPER_VOICE"
+else
+  echo "Piper voice already exists: $PIPER_DATA_DIR/$PIPER_VOICE.onnx"
+fi
+
+echo "[5/5] Loading and testing the offline speech engines..."
+"$PYTHON" - <<'PY'
 from pathlib import Path
-
-model = Path("models/vosk-model-small-en-in-0.4")
-assert (model / "conf" / "model.conf").is_file(), "Missing Vosk model configuration"
-assert (model / "am" / "final.mdl").is_file(), "Missing Vosk acoustic model"
-assert shutil.which("espeak-ng") or shutil.which("espeak"), "eSpeak NG is missing"
-# Load once to make sure the extracted acoustic model is readable.
-Model(str(model))
-print("Python executable:", __import__("sys").executable)
-print("Vosk package:", __import__("vosk").__file__)
-print("Speech model:", model.resolve())
-print("Offline speech recognition: READY")
-print("Offline speech output:", shutil.which("espeak-ng") or shutil.which("espeak"))
+from vosk import Model
+from app.services.voice_service import status, synthesize_wav
+vosk_model = Path("models/vosk-model-small-en-in-0.4")
+assert (vosk_model / "conf" / "model.conf").is_file(), "Missing Vosk model configuration"
+assert (vosk_model / "am" / "final.mdl").is_file(), "Missing Vosk acoustic model"
+Model(str(vosk_model))
+health = status()
+assert health["speech_input_ready"], health["speech_input_error"]
+assert health["speech_output_ready"], health["speech_output_error"]
+audio = synthesize_wav("JARVIS offline voice check is ready.")
+assert audio.startswith(b"RIFF") and len(audio) >= 44, "Speech output did not produce a valid WAV"
+print("Python:", __import__("sys").executable)
+print("Vosk input:", health["speech_input_engine"])
+print("Speech output:", health["speech_output_engine"])
+print("Piper voice:", health.get("speech_output_voice") or "eSpeak fallback")
+print("Test WAV:", len(audio), "bytes")
 PY
-
 echo
-echo "Voice setup complete."
-echo "Speech recognition: Vosk Indian-English (offline)"
-echo "Speech output:      eSpeak NG (offline)"
+echo "Offline voice setup complete."
+echo "Input: Vosk Indian-English (offline)"
+echo "Output: Piper neural voice (eSpeak NG fallback)"
 echo "Restart JARVIS with: systemctl --user restart jarvis.service"

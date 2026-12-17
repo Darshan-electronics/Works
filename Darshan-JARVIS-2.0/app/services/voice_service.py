@@ -1,26 +1,28 @@
-"""Offline speech services for DARSHAN JARVIS.
-
-Speech input uses Vosk with a local model. Speech output uses eSpeak NG and
-returns WAV bytes to the desktop renderer; no cloud account is required.
-"""
+"""Offline Vosk recognition and Piper-first neural speech synthesis."""
 from __future__ import annotations
-
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import threading
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = PROJECT_ROOT / "models" / "vosk-model-small-en-in-0.4"
 MODEL_PATH = Path(os.getenv("VOSK_MODEL_PATH", str(DEFAULT_MODEL))).expanduser()
+PIPER_DATA_DIR = Path(os.getenv("JARVIS_PIPER_DATA_DIR", str(PROJECT_ROOT / "models" / "piper"))).expanduser()
+PIPER_VOICE = os.getenv("JARVIS_PIPER_VOICE", "en_US-lessac-medium").strip()
 SAMPLE_RATE = 16000
 MAX_PCM_BYTES = 4 * 1024 * 1024
-
+PIPER_TIMEOUT_SECONDS = 75
 _model = None
 _model_lock = threading.Lock()
 _transcribe_lock = threading.Lock()
+_synthesis_lock = threading.Lock()
 
 
 class VoiceUnavailableError(RuntimeError):
@@ -35,9 +37,7 @@ def _load_model():
         if _model is not None:
             return _model
         if not MODEL_PATH.is_dir():
-            raise VoiceUnavailableError(
-                "Offline speech model is missing. Run: bash scripts/setup_voice.sh"
-            )
+            raise VoiceUnavailableError("Offline speech model is missing. Run: bash scripts/setup_voice.sh")
         try:
             from vosk import Model, SetLogLevel
         except Exception as exc:
@@ -45,17 +45,9 @@ def _load_model():
                 f"Vosk could not be imported in the JARVIS Python environment: {type(exc).__name__}: {str(exc)[:250]}. "
                 "Run: bash scripts/setup_voice.sh"
             ) from exc
-        missing = [
-            path for path in (
-                MODEL_PATH / "am" / "final.mdl",
-                MODEL_PATH / "conf" / "model.conf",
-            )
-            if not path.is_file()
-        ]
+        missing = [p for p in (MODEL_PATH / "am" / "final.mdl", MODEL_PATH / "conf" / "model.conf") if not p.is_file()]
         if missing:
-            raise VoiceUnavailableError(
-                "Vosk model is incomplete. Missing: " + ", ".join(str(path) for path in missing)
-            )
+            raise VoiceUnavailableError("Vosk model is incomplete. Missing: " + ", ".join(str(p) for p in missing))
         SetLogLevel(-1)
         try:
             _model = Model(str(MODEL_PATH))
@@ -66,46 +58,69 @@ def _load_model():
         return _model
 
 
+def _piper_module_available() -> bool:
+    try:
+        return importlib.util.find_spec("piper_tts") is not None
+    except (ImportError, ModuleNotFoundError, ValueError):
+        return False
+
+
+def _piper_voice_files() -> tuple[Path, Path]:
+    model = PIPER_DATA_DIR / f"{PIPER_VOICE}.onnx"
+    return model, Path(str(model) + ".json")
+
+
+def _piper_is_ready() -> bool:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", PIPER_VOICE) or ".." in PIPER_VOICE:
+        return False
+    model, config = _piper_voice_files()
+    return _piper_module_available() and model.is_file() and config.is_file()
+
+
 def status() -> dict:
-    """Report specific speech prerequisites instead of a vague unavailable flag."""
+    """Report speech prerequisites and selected offline engines."""
     try:
         import vosk  # noqa: F401
-        vosk_installed = True
-        vosk_error = ""
+        vosk_installed, vosk_error = True, ""
     except Exception as exc:
         vosk_installed = False
         vosk_error = f"Vosk import failed: {type(exc).__name__}: {str(exc)[:250]}"
-
-    required_model_files = (
-        MODEL_PATH / "am" / "final.mdl",
-        MODEL_PATH / "conf" / "model.conf",
-    )
-    missing_model_files = [str(path) for path in required_model_files if not path.is_file()]
-    model_ready = MODEL_PATH.is_dir() and not missing_model_files
+    required = (MODEL_PATH / "am" / "final.mdl", MODEL_PATH / "conf" / "model.conf")
+    missing = [str(p) for p in required if not p.is_file()]
+    model_ready = MODEL_PATH.is_dir() and not missing
     stt_ready = vosk_installed and model_ready
-
-    tts_binary = shutil.which("espeak-ng") or shutil.which("espeak")
+    piper_ready = _piper_is_ready()
+    espeak_binary = shutil.which("espeak-ng") or shutil.which("espeak")
     input_error = ""
     if not vosk_installed:
-        input_error = vosk_error or "Vosk is not installed in the JARVIS virtual environment."
+        input_error = vosk_error
     elif not MODEL_PATH.is_dir():
         input_error = f"Speech model folder is missing: {MODEL_PATH}"
-    elif missing_model_files:
-        input_error = "Speech model is incomplete; missing: " + ", ".join(missing_model_files)
-
-    output_error = "" if tts_binary else "Neither espeak-ng nor espeak is installed or visible in the JARVIS service PATH."
-    ready = stt_ready and bool(tts_binary)
+    elif missing:
+        input_error = "Speech model is incomplete; missing: " + ", ".join(missing)
+    if piper_ready:
+        output_engine, output_error = "Piper (offline)", ""
+    elif espeak_binary:
+        output_engine, output_error = "eSpeak NG fallback (offline)", ""
+    else:
+        model, config = _piper_voice_files()
+        output_engine = "Unavailable"
+        output_error = f"Piper is not ready: install piper-tts and ensure {model.name} and {config.name} exist in {PIPER_DATA_DIR}; eSpeak fallback is also unavailable."
+    output_ready = piper_ready or bool(espeak_binary)
+    ready = stt_ready and output_ready
     return {
         "speech_input_ready": stt_ready,
         "speech_input_engine": "Vosk offline" if stt_ready else "Unavailable",
         "speech_input_language": "English (India)",
         "speech_input_model_path": str(MODEL_PATH),
         "speech_input_error": input_error,
-        "speech_output_ready": bool(tts_binary),
-        "speech_output_engine": "eSpeak NG" if tts_binary and Path(tts_binary).name == "espeak-ng" else ("eSpeak" if tts_binary else "Unavailable"),
-        "speech_output_binary": tts_binary or "",
+        "speech_output_ready": output_ready,
+        "speech_output_engine": output_engine,
+        "speech_output_voice": PIPER_VOICE if piper_ready else "",
+        "speech_output_model_dir": str(PIPER_DATA_DIR),
+        "speech_output_binary": espeak_binary or "",
         "speech_output_error": output_error,
-        "message": "Voice input and output are ready." if ready else "; ".join(part for part in (input_error, output_error) if part),
+        "message": "Offline voice input and output are ready." if ready else "; ".join(x for x in (input_error, output_error) if x),
     }
 
 
@@ -118,15 +133,11 @@ def transcribe_pcm(pcm: bytes) -> dict:
         raise ValueError("Recording is too long. Maximum recording is about 60 seconds.")
     if len(pcm) % 2:
         raise ValueError("Invalid PCM audio length.")
-
     model = _load_model()
     try:
         from vosk import KaldiRecognizer
     except ImportError as exc:
         raise VoiceUnavailableError("Vosk is not installed. Run bash scripts/setup_voice.sh") from exc
-
-    # The browser converts microphone samples to mono, signed 16-bit, 16 kHz PCM.
-    # Serialize recognizer construction/use while sharing one loaded language model.
     with _transcribe_lock:
         recognizer = KaldiRecognizer(model, SAMPLE_RATE)
         recognizer.SetWords(False)
@@ -135,47 +146,71 @@ def transcribe_pcm(pcm: bytes) -> dict:
             result = json.loads(recognizer.FinalResult())
         except json.JSONDecodeError as exc:
             raise RuntimeError("Speech recognition returned an invalid result.") from exc
-
     text = str(result.get("text", "")).strip()
-    return {
-        "text": text,
-        "recognized": bool(text),
-        "engine": "Vosk offline",
-        "language": "en-IN",
-    }
+    return {"text": text, "recognized": bool(text), "engine": "Vosk offline", "language": "en-IN"}
 
 
-def synthesize_wav(text: str) -> bytes:
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("Text to speak is empty.")
-    text = text.strip()
-    if len(text) > 4000:
-        raise ValueError("Speech text exceeds the 4,000-character limit.")
+def _synthesize_piper(text: str) -> bytes:
+    if not _piper_is_ready():
+        raise VoiceUnavailableError(f"Piper voice {PIPER_VOICE} is not installed in {PIPER_DATA_DIR}. Run scripts/setup_voice.sh.")
+    with tempfile.TemporaryDirectory(prefix="jarvis-piper-") as temporary:
+        output_path = Path(temporary) / "reply.wav"
+        command = [sys.executable, "-m", "piper_tts", "-m", PIPER_VOICE, "--data-dir", str(PIPER_DATA_DIR), "-f", str(output_path), "--", text]
+        try:
+            completed = subprocess.run(
+                command, capture_output=True, timeout=PIPER_TIMEOUT_SECONDS,
+                check=False, shell=False, cwd=str(PROJECT_ROOT),
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Piper speech synthesis timed out.") from exc
+        if completed.returncode != 0 or not output_path.is_file():
+            detail = completed.stderr.decode("utf-8", errors="replace")[-500:]
+            raise RuntimeError("Piper synthesis failed: " + (detail or "No WAV audio was produced."))
+        audio = output_path.read_bytes()
+        if not audio.startswith(b"RIFF") or len(audio) < 44:
+            raise RuntimeError("Piper returned an invalid WAV audio file.")
+        return audio
 
-    executable = shutil.which("espeak-ng") or shutil.which("espeak")
-    if not executable:
-        raise VoiceUnavailableError(
-            "eSpeak NG is not installed. Run: bash scripts/setup_voice.sh"
-        )
 
+def _synthesize_espeak(text: str, executable: str) -> bytes:
     voice = os.getenv("JARVIS_TTS_VOICE", "en")
     try:
         speed = int(os.getenv("JARVIS_TTS_SPEED", "165"))
     except ValueError as exc:
         raise RuntimeError("JARVIS_TTS_SPEED must be a number.") from exc
     speed = max(110, min(220, speed))
-
     try:
         completed = subprocess.run(
             [executable, "-v", voice, "-s", str(speed), "--stdout", text],
-            capture_output=True,
-            timeout=35,
-            check=False,
-            shell=False,
+            capture_output=True, timeout=35, check=False, shell=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("Speech synthesis timed out.") from exc
+        raise RuntimeError("eSpeak speech synthesis timed out.") from exc
     if completed.returncode != 0 or not completed.stdout.startswith(b"RIFF"):
         detail = completed.stderr.decode("utf-8", errors="replace")[-500:]
-        raise RuntimeError("Speech synthesis failed: " + (detail or "No WAV audio was produced."))
+        raise RuntimeError("eSpeak speech synthesis failed: " + (detail or "No WAV audio was produced."))
     return completed.stdout
+
+
+def synthesize_wav(text: str) -> bytes:
+    """Prefer the configured Piper voice; fall back to local eSpeak NG."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Text to speak is empty.")
+    text = text.strip()
+    if len(text) > 4000:
+        raise ValueError("Speech text exceeds the 4,000-character limit.")
+    espeak_binary = shutil.which("espeak-ng") or shutil.which("espeak")
+    with _synthesis_lock:
+        if _piper_is_ready():
+            try:
+                return _synthesize_piper(text)
+            except Exception as exc:
+                if not espeak_binary:
+                    if isinstance(exc, VoiceUnavailableError):
+                        raise
+                    raise RuntimeError(
+                        f"Piper synthesis failed and no eSpeak fallback is installed: {type(exc).__name__}: {str(exc)[:300]}"
+                    ) from exc
+        if espeak_binary:
+            return _synthesize_espeak(text, espeak_binary)
+        raise VoiceUnavailableError("No offline speech output is available. Run: bash scripts/setup_voice.sh")

@@ -541,6 +541,26 @@ pre{background:#0d0b09!important;border-color:#48301d!important;color:#dfc3a4!im
 @media(max-width:1180px){.vc-main-grid{grid-template-columns:1fr 1fr}.vc-health-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.vc-welcome{align-items:flex-start;flex-direction:column}.vc-main-grid{grid-template-columns:1fr}.vc-orb-stage,.vc-session{min-height:420px!important}.vc-shortcut-row{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.vc-health-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.vc-health-card:last-child{grid-column:1/-1}.vc-welcome h1{font-size:23px}.vc-orb-stage .voice-orbit-wrap{transform:scale(.86);margin-top:-7px;margin-bottom:-8px}.vc-orb-bottom{gap:8px;font-size:6px}.vc-shortcut-row{grid-template-columns:1fr 1fr}.vc-quick-actions button{flex:1}}
+
+/* Compact workstation layout and hands-free voice cockpit */
+.app-shell{grid-template-columns:210px minmax(0,1fr)!important}
+main{padding:18px 24px 28px!important}
+.nav-link{padding:8px 10px!important;font-size:12px!important}
+.vc-welcome{margin-bottom:10px!important}.vc-welcome h1{font-size:24px!important}
+.vc-health-strip{gap:6px!important;margin-bottom:8px!important}.vc-health-card{padding:7px 9px!important}
+.vc-health-card b{font-size:12px!important;margin:4px 0 1px!important}
+.vc-main-grid{gap:8px!important}.vc-orb-stage{min-height:350px!important}
+.vc-orb-stage .voice-orbit-wrap{width:218px!important;height:218px!important;margin:0 auto!important}
+.vc-orb-stage .voice-button{width:124px!important;height:124px!important;pointer-events:none!important;cursor:default!important}
+.vc-session{min-height:350px!important;padding:14px!important}
+.vc-session .conversation-header{padding-bottom:10px!important}.vc-session .conversation-block{padding:12px 0!important}
+.vc-shortcut-row{gap:6px!important;margin:8px 0!important}.vc-shortcut{padding:8px 9px!important}
+.vc-bottom-grid{gap:7px!important}.vc-quick-console,.vc-focus-card{padding:10px!important}
+.vc-quick-console textarea{min-height:54px!important}
+.voice-controls{margin-top:3px!important}
+.voice-controls #voicePauseToggle{min-width:0!important;padding:8px 18px!important;font-size:10px!important}
+.voice-caption{margin-top:7px!important}
+@media(max-width:850px){.vc-orb-stage{min-height:350px!important}.vc-session{min-height:350px!important}main{padding:16px 12px 24px!important}}
 </style>
 </head>
 <body class="mission-control-ui">
@@ -640,20 +660,20 @@ pre{background:#0d0b09!important;border-color:#48301d!important;color:#dfc3a4!im
       <div class="vc-orb-label vc-orb-label-top">JARVIS CORE <b>02</b></div>
       <div class="voice-orbit-wrap" id="voiceOrbit">
         <div class="voice-orbit orbit-one"></div><div class="voice-orbit orbit-two"></div><div class="voice-orbit orbit-three"></div><div class="vc-orb-ring vc-orb-ring-four"></div>
-        <button id="voiceButton" class="voice-button" onclick="toggleVoiceCapture()" aria-label="Start speaking to JARVIS"><span class="voice-mic-icon">🎙</span></button>
+        <div id="voiceButton" class="voice-button" aria-hidden="true"><span class="voice-mic-icon">🎙</span></div>
       </div>
       <div id="voiceStatus" class="voice-status">CHECKING VOICE SERVICES</div>
-      <div id="voiceHint" class="voice-hint">Your microphone and offline speech engines are being checked.</div>
+      <div id="voiceHint" class="voice-hint">Hands-free voice starts automatically after JARVIS connects.</div>
       <div class="voice-waveform" id="voiceWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="voice-controls"><button id="voiceButtonLabel" class="btn voice-primary" onclick="toggleVoiceCapture()">START TALKING</button><button id="voiceOutputToggle" class="btn voice-secondary" onclick="toggleVoiceOutput()">🔊 VOICE ON</button></div>
-      <div class="voice-caption">Tap the core to start speaking. Tap again to send your request.</div>
+      <div class="voice-controls"><button id="voicePauseToggle" class="btn voice-primary" onclick="toggleHandsFree()" type="button">PAUSE MIC</button></div>
+      <div class="voice-caption">Hands-free mode: speak naturally. JARVIS detects when you finish, replies, then listens again.</div>
       <div class="vc-orb-bottom"><span><i></i> VOICE INPUT</span><span>OFFLINE SPEECH · 16 kHz</span><span>VOICE OUTPUT</span></div>
     </section>
     <aside class="voice-conversation vc-session">
       <div class="conversation-header"><div><div class="eyebrow">LIVE CONVERSATION</div><h2>JARVIS SESSION</h2></div><span class="session-indicator"></span></div>
       <div class="conversation-block"><div class="speaker-label">YOU SAID</div><div id="voiceTranscript" class="conversation-text muted-text">Your spoken words will appear here.</div></div>
       <div class="conversation-divider"></div>
-      <div class="conversation-block answer-block"><div class="speaker-label"><span class="answer-dot"></span> JARVIS</div><div id="voiceReply" class="conversation-text">I'm ready. Tap the microphone and speak to me.</div></div>
+      <div class="conversation-block answer-block"><div class="speaker-label"><span class="answer-dot"></span> JARVIS</div><div id="voiceReply" class="conversation-text">I'm ready. Speak naturally and I'll respond aloud.</div></div>
       <div id="voiceApproval" class="voice-approval" aria-live="polite"></div>
       <div class="conversation-footer"><span id="sttState">Speech input: checking</span><span id="ttsState">Speech output: checking</span></div>
     </aside>
@@ -1028,24 +1048,36 @@ let recording=false;
 let recordStarted=0;
 let recordTimer=null;
 let currentAudio=null;
+let handsFreeEnabled=true;
+let handsFreeStarting=false;
+let handsFreeRestartTimer=null;
+let voiceProcessing=false;
+let voiceHasSpeech=false;
+let voiceStartedAt=0;
+let voiceLastSpeechAt=0;
+let ambientNoiseRms=0.0035;
+let audioPreRoll=[];
+let audioPreSamples=0;
+const VAD_SILENCE_MS=1050;
+const VAD_MIN_SPEECH_MS=280;
+const VAD_MAX_UTTERANCE_MS=30000;
+const VAD_IDLE_RESET_MS=14000;
+const VAD_START_RMS=0.010;
+const VAD_PRE_ROLL_FRAMES=7;
 
 function headers(){return {"Authorization":"Bearer "+token,"Content-Type":"application/json"}}
 
 async function connect(){
   try{
     const r=await fetch("/ui/session",{cache:"no-store"});
-    if(!r.ok) throw Error("Session bootstrap failed: HTTP "+r.status);
-    const d=await r.json();
-    if(!d.token) throw Error("Session returned no token");
-    token=d.token;
-    sessionStorage.setItem("jarvis_token",token);
-    await health();
-    await refreshVoiceCockpit();
+    if(!r.ok)throw Error("Session bootstrap failed: HTTP "+r.status);
+    const d=await r.json();if(!d.token)throw Error("Session returned no token");
+    token=d.token;sessionStorage.setItem("jarvis_token",token);
+    await health();await refreshVoiceCockpit();
+    if(handsFreeEnabled)scheduleHandsFreeRestart(350);
   }catch(e){
-    $("server").textContent="CONNECTION ERROR";
-    $("voiceStatus").textContent="JARVIS CONNECTION ERROR";
-    $("voiceHint").textContent=e.message;
-    $("sidebarStt").textContent="Backend unavailable";
+    $("server").textContent="CONNECTION ERROR";$("voiceStatus").textContent="JARVIS CONNECTION ERROR";
+    $("voiceHint").textContent=e.message;$("sidebarStt").textContent="Backend unavailable";
     console.error("JARVIS session:",e);
   }
 }
@@ -1062,27 +1094,24 @@ function setVoiceState(state,status,hint){
 async function refreshVoiceStatus(){
   try{
     voiceServices=await api("/voice/status",{headers:headers()});
-    const stt=!!voiceServices.speech_input_ready;
-    const tts=!!voiceServices.speech_output_ready;
-    $("sttState").textContent="Input: "+(stt?"READY":"NOT INSTALLED");
-    $("ttsState").textContent="Output: "+(tts?"READY":"NOT INSTALLED");
+    const stt=!!voiceServices.speech_input_ready,tts=!!voiceServices.speech_output_ready;
+    const inputEngine=voiceServices.speech_input_engine||"Vosk offline";
+    const outputEngine=voiceServices.speech_output_engine||"offline output";
+    $("sttState").textContent="Input: "+(stt?inputEngine:"NOT READY");
+    $("ttsState").textContent="Output: "+(tts?outputEngine:"NOT READY");
     $("sidebarStt").textContent=stt?"Speech input ready":"Speech input unavailable";
-    $("sidebarTts").textContent=tts?"Speech output ready":"Speech output unavailable";
-    $("sidebarSttDot").classList.toggle("live",stt);
-    $("sidebarTtsDot").classList.toggle("live",tts);
-    $("voiceButton").disabled=!stt;
-    $("voiceButtonLabel").disabled=!stt;
-    if(stt&&tts){
-      setVoiceState("idle","VOICE SYSTEM READY","Tap the microphone, speak, then tap again. JARVIS will answer aloud.");
-    }else if(!stt){
-      setVoiceState("idle","VOICE INPUT UNAVAILABLE",voiceServices.speech_input_error||voiceServices.message||"Run bash scripts/setup_voice.sh and restart the JARVIS service.");
-    }else{
-      setVoiceState("idle","SPEECH OUTPUT UNAVAILABLE",voiceServices.speech_output_error||voiceServices.message||"Install eSpeak NG, then restart the JARVIS service.");
+    $("sidebarTts").textContent=tts?outputEngine:"Speech output unavailable";
+    $("sidebarSttDot").classList.toggle("live",stt);$("sidebarTtsDot").classList.toggle("live",tts);
+    updateHandsFreeControl();
+    if(!recording&&!voiceProcessing&&!currentAudio){
+      if(!stt)setVoiceState("idle","VOICE INPUT UNAVAILABLE",voiceServices.speech_input_error||voiceServices.message||"Run bash scripts/setup_voice.sh and restart JARVIS.");
+      else if(!tts)setVoiceState("idle","SPEECH OUTPUT UNAVAILABLE",voiceServices.speech_output_error||voiceServices.message||"Run bash scripts/setup_voice.sh and restart JARVIS.");
+      else if(!handsFreeEnabled)setVoiceState("idle","MICROPHONE PAUSED","Resume the microphone with the single control below the core.");
+      else setVoiceState("idle","HANDS-FREE VOICE READY","Starting the microphone automatically. Speak naturally; no start button is needed.");
     }
   }catch(e){
-    $("sttState").textContent="Input: ERROR";
-    $("ttsState").textContent="Output: ERROR";
-    setVoiceState("idle","VOICE SERVICES UNAVAILABLE",e.message);
+    $("sttState").textContent="Input: ERROR";$("ttsState").textContent="Output: ERROR";
+    updateHandsFreeControl();setVoiceState("idle","VOICE SERVICES UNAVAILABLE",e.message);
   }
 }
 
@@ -1096,39 +1125,46 @@ function toggleVoiceOutput(){
 function toggleVoice(button){toggleVoiceOutput();if(button)button.textContent=voiceEnabled?"🔊 VOICE ON":"🔇 VOICE OFF"}
 
 function stopSpeaking(){
-  if(currentAudio){
-    currentAudio.pause();
-    currentAudio.currentTime=0;
-    if(currentAudio.src.startsWith("blob:")) URL.revokeObjectURL(currentAudio.src);
-    currentAudio=null;
+  const player=currentAudio;
+  if(player){
+    currentAudio=null;try{player.pause();player.currentTime=0;}catch(_){}
+    if(typeof player.__jarvisFinish==="function")player.__jarvisFinish(false);
+    else if(player.src&&player.src.startsWith("blob:"))URL.revokeObjectURL(player.src);
   }
   $("voiceOrbit")?.classList.remove("speaking");
 }
+
 async function speak(text){
-  if(!voiceEnabled||!text||!voiceServices.speech_output_ready) return;
+  if(!voiceEnabled||!text||!voiceServices.speech_output_ready)return false;
+  if(handsFreeRestartTimer){clearTimeout(handsFreeRestartTimer);handsFreeRestartTimer=null;}
+  if(recording){cleanupMicrophone();audioChunks=[];audioSamples=0;audioPreRoll=[];audioPreSamples=0;voiceHasSpeech=false;}
   stopSpeaking();
   try{
-    setVoiceState("speaking","JARVIS IS SPEAKING","Listen to JARVIS's reply. Press STOP VOICE to interrupt.");
-    const response=await fetch("/voice/speak",{
-      method:"POST",headers:headers(),body:JSON.stringify({text:String(text).slice(0,4000)})
-    });
+    setVoiceState("speaking","JARVIS IS SPEAKING","Microphone is paused while I speak. I'll listen again when the reply ends.");
+    const response=await fetch("/voice/speak",{method:"POST",headers:headers(),body:JSON.stringify({text:String(text).slice(0,4000)})});
     if(!response.ok){
       const detail=await response.json().catch(()=>({detail:"Speech output failed"}));
       throw Error(detail.detail||("Speech output HTTP "+response.status));
     }
-    const blob=await response.blob();
-    const url=URL.createObjectURL(blob);
-    const player=new Audio(url);
-    currentAudio=player;
-    player.onended=()=>{
-      URL.revokeObjectURL(url);
-      if(currentAudio===player) currentAudio=null;
-      setVoiceState("idle","VOICE SYSTEM READY","Tap the microphone to speak again.");
-    };
-    await player.play();
+    const blob=await response.blob();if(!blob.size)throw Error("Speech service returned an empty audio file.");
+    const url=URL.createObjectURL(blob),player=new Audio(url);currentAudio=player;
+    const played=await new Promise(resolve=>{
+      let settled=false;
+      const finish=success=>{
+        if(settled)return;settled=true;player.onended=null;player.onerror=null;
+        if(currentAudio===player)currentAudio=null;URL.revokeObjectURL(url);
+        setVoiceState("idle",success?"RESPONSE COMPLETE":"VOICE PLAYBACK FAILED",success?"Returning to hands-free listening.":"The text reply is still available. Check local audio output.");
+        resolve(!!success);
+      };
+      player.__jarvisFinish=finish;player.onended=()=>finish(true);player.onerror=()=>finish(false);
+      player.play().catch(error=>{console.error("JARVIS audio playback:",error);finish(false);});
+    });
+    if(handsFreeEnabled&&!voiceProcessing)scheduleHandsFreeRestart(700);
+    return played;
   }catch(error){
-    setVoiceState("idle","COULD NOT PLAY JARVIS VOICE",error.message);
-    console.error("JARVIS voice output:",error);
+    setVoiceState("idle","COULD NOT PLAY JARVIS VOICE",error.message);console.error("JARVIS voice output:",error);
+    if(handsFreeEnabled&&!voiceProcessing)scheduleHandsFreeRestart(700);
+    return false;
   }
 }
 
@@ -1167,111 +1203,134 @@ function pcmToBase64(chunks,totalSamples){
   return btoa(binary);
 }
 
-async function toggleVoiceCapture(){
-  if(recording){await finishVoiceCapture();return;}
-  await beginVoiceCapture();
+function updateHandsFreeControl(){
+  const button=$("voicePauseToggle");if(!button)return;
+  button.textContent=handsFreeEnabled?"PAUSE MIC":"RESUME MIC";
+  button.setAttribute("aria-pressed",String(!handsFreeEnabled));
+  button.disabled=!voiceServices.speech_input_ready;
+  button.title=handsFreeEnabled?"Pause automatic microphone listening":"Resume automatic microphone listening";
 }
+function scheduleHandsFreeRestart(delay=650){
+  if(!handsFreeEnabled)return;
+  if(handsFreeRestartTimer)clearTimeout(handsFreeRestartTimer);
+  handsFreeRestartTimer=setTimeout(()=>{handsFreeRestartTimer=null;void startHandsFree();},Math.max(150,delay));
+}
+async function startHandsFree(){
+  if(!handsFreeEnabled||recording||voiceProcessing||handsFreeStarting||currentAudio)return;
+  if(!voiceServices.speech_input_ready){
+    setVoiceState("idle","VOICE INPUT NOT READY",voiceServices.speech_input_error||"Run scripts/setup_voice.sh.");
+    updateHandsFreeControl();return;
+  }
+  handsFreeStarting=true;
+  try{await beginVoiceCapture();}
+  finally{handsFreeStarting=false;updateHandsFreeControl();}
+}
+function toggleHandsFree(){
+  handsFreeEnabled=!handsFreeEnabled;
+  if(handsFreeRestartTimer){clearTimeout(handsFreeRestartTimer);handsFreeRestartTimer=null;}
+  if(!handsFreeEnabled){
+    if(recording)cleanupMicrophone();
+    audioChunks=[];audioSamples=0;audioPreRoll=[];audioPreSamples=0;voiceHasSpeech=false;
+    if(!voiceProcessing&&!currentAudio)setVoiceState("idle","MICROPHONE PAUSED","JARVIS will not listen until you resume.");
+  }else{
+    setVoiceState("idle","RESUMING MICROPHONE","Starting hands-free listening.");scheduleHandsFreeRestart(180);
+  }
+  updateHandsFreeControl();
+}
+async function toggleVoiceCapture(){toggleHandsFree();}
 
 async function beginVoiceCapture(){
-  if(!voiceServices.speech_input_ready){
-    setVoiceState("idle","VOICE INPUT NOT READY","Run bash ~/Works/Darshan-JARVIS-2.0/scripts/setup_voice.sh in Terminal.");
-    return;
-  }
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    setVoiceState("idle","MICROPHONE API UNAVAILABLE","This desktop session does not expose microphone capture to JARVIS.");
-    return;
-  }
+  if(!handsFreeEnabled||recording||voiceProcessing||currentAudio)return;
+  if(!voiceServices.speech_input_ready){setVoiceState("idle","VOICE INPUT NOT READY",voiceServices.speech_input_error||"Run scripts/setup_voice.sh.");return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setVoiceState("idle","MICROPHONE API UNAVAILABLE","This desktop session does not expose microphone capture to JARVIS.");return;}
   try{
-    audioStream=await navigator.mediaDevices.getUserMedia({
-      audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
-    });
+    audioStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(!handsFreeEnabled){audioStream.getTracks().forEach(track=>track.stop());audioStream=null;return;}
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    audioContext=new AudioContextClass();
-    await audioContext.resume();
+    if(!AudioContextClass)throw Error("Web Audio is not supported by this desktop runtime.");
+    audioContext=new AudioContextClass();await audioContext.resume();
     audioSource=audioContext.createMediaStreamSource(audioStream);
-    audioProcessor=audioContext.createScriptProcessor(4096,1,1);
-    audioMute=audioContext.createGain();
-    audioMute.gain.value=0;
-    audioChunks=[];
-    audioSamples=0;
-    audioProcessor.onaudioprocess=(event)=>{
-      if(!recording)return;
-      const chunk=resampleToPcm16(event.inputBuffer.getChannelData(0),audioContext.sampleRate);
-      if(chunk.length){audioChunks.push(chunk);audioSamples+=chunk.length;}
-      if((Date.now()-recordStarted)>45000) finishVoiceCapture();
+    audioProcessor=audioContext.createScriptProcessor(2048,1,1);
+    audioMute=audioContext.createGain();audioMute.gain.value=0;
+    audioChunks=[];audioSamples=0;audioPreRoll=[];audioPreSamples=0;
+    voiceHasSpeech=false;voiceStartedAt=0;voiceLastSpeechAt=0;ambientNoiseRms=0.0035;
+    audioProcessor.onaudioprocess=event=>{
+      if(!recording||!audioContext)return;
+      const samples=event.inputBuffer.getChannelData(0);let energy=0;
+      for(let i=0;i<samples.length;i++)energy+=samples[i]*samples[i];
+      const rms=Math.sqrt(energy/Math.max(1,samples.length)),now=Date.now();
+      const chunk=resampleToPcm16(samples,audioContext.sampleRate);if(!chunk.length)return;
+      if(!voiceHasSpeech){
+        audioPreRoll.push(chunk);audioPreSamples+=chunk.length;
+        while(audioPreRoll.length>VAD_PRE_ROLL_FRAMES){const removed=audioPreRoll.shift();audioPreSamples-=removed.length;}
+        const threshold=Math.max(VAD_START_RMS,ambientNoiseRms*2.65);
+        if(rms>=threshold){
+          voiceHasSpeech=true;voiceStartedAt=now;voiceLastSpeechAt=now;
+          audioChunks=audioPreRoll.slice();audioSamples=audioPreSamples;audioPreRoll=[];audioPreSamples=0;
+          $("voiceTranscript").textContent="Listening to your request…";
+          setVoiceState("recording","VOICE DETECTED","Keep speaking. JARVIS will detect the end of your sentence.");
+        }else{
+          ambientNoiseRms=(ambientNoiseRms*0.96)+(Math.min(rms,0.05)*0.04);
+          if(now-recordStarted>=VAD_IDLE_RESET_MS){audioPreRoll=[];audioPreSamples=0;recordStarted=now;}
+        }
+      }else{
+        audioChunks.push(chunk);audioSamples+=chunk.length;
+        if(rms>=Math.max(VAD_START_RMS*0.62,ambientNoiseRms*1.7))voiceLastSpeechAt=now;
+      }
+      if(voiceHasSpeech){
+        if(now-voiceLastSpeechAt>=VAD_SILENCE_MS&&now-voiceStartedAt>=VAD_MIN_SPEECH_MS)void finishVoiceCapture();
+        else if(now-voiceStartedAt>=VAD_MAX_UTTERANCE_MS)void finishVoiceCapture();
+      }
     };
-    audioSource.connect(audioProcessor);
-    audioProcessor.connect(audioMute);
-    audioMute.connect(audioContext.destination);
-    recording=true;
-    recordStarted=Date.now();
-    $("voiceButtonLabel").textContent="STOP & SEND";
-    $("voiceButton").setAttribute("aria-label","Stop recording and send speech");
-    $("voiceDuration").textContent="00:00";
-    setVoiceState("recording","LISTENING — SPEAK NOW","JARVIS is recording from your microphone. Tap STOP & SEND when finished.");
+    audioSource.connect(audioProcessor);audioProcessor.connect(audioMute);audioMute.connect(audioContext.destination);
+    recording=true;recordStarted=Date.now();$("voiceDuration").textContent="00:00";
+    setVoiceState("recording","ALWAYS LISTENING","Speak naturally. JARVIS detects pauses and sends your request automatically.");
+    updateHandsFreeControl();
     recordTimer=setInterval(()=>{
+      if(!recording)return;
       const seconds=Math.floor((Date.now()-recordStarted)/1000);
       $("voiceDuration").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
-    },250);
+    },500);
   }catch(error){
-    cleanupMicrophone();
+    cleanupMicrophone();handsFreeEnabled=false;updateHandsFreeControl();
     const messages={
       NotAllowedError:"Microphone access was denied. Allow microphone access for DARSHAN JARVIS in GNOME/Electron settings.",
-      NotFoundError:"No microphone was detected. Connect or enable a microphone and try again.",
+      NotFoundError:"No microphone was detected. Connect or enable a microphone.",
       NotReadableError:"The microphone is busy or cannot be opened. Close other apps using it.",
-      SecurityError:"Microphone access is blocked by the desktop security settings."
+      SecurityError:"Microphone access is blocked by desktop security settings."
     };
-    setVoiceState("idle","MICROPHONE COULD NOT START",messages[error.name]||error.message);
-    console.error("Microphone capture:",error);
+    setVoiceState("idle","MICROPHONE COULD NOT START",messages[error.name]||error.message);console.error("Microphone capture:",error);
   }
 }
-
 function cleanupMicrophone(){
-  recording=false;
-  if(recordTimer){clearInterval(recordTimer);recordTimer=null;}
+  recording=false;if(recordTimer){clearInterval(recordTimer);recordTimer=null;}
   try{if(audioProcessor){audioProcessor.disconnect();audioProcessor.onaudioprocess=null;}}catch(_){}
   try{if(audioSource)audioSource.disconnect();}catch(_){}
   try{if(audioMute)audioMute.disconnect();}catch(_){}
   if(audioStream){audioStream.getTracks().forEach(track=>track.stop());audioStream=null;}
-  if(audioContext){const ctx=audioContext;audioContext=null;ctx.close().catch(()=>{});}
+  if(audioContext){const context=audioContext;audioContext=null;context.close().catch(()=>{});}
   audioProcessor=null;audioSource=null;audioMute=null;
-  $("voiceButtonLabel").textContent="START TALKING";
-  $("voiceButton").setAttribute("aria-label","Start speaking to JARVIS");
 }
-
 async function finishVoiceCapture(){
-  if(!recording)return;
-  cleanupMicrophone();
-  $("voiceDuration").textContent="00:00";
-  if(audioSamples<4000){
-    setVoiceState("idle","NO SPEECH CAPTURED","Speak a little longer and try again.");
-    audioChunks=[];audioSamples=0;return;
-  }
-  const encoded=pcmToBase64(audioChunks,audioSamples);
-  audioChunks=[];audioSamples=0;
-  $("voiceButton").disabled=true;
-  $("voiceButtonLabel").disabled=true;
-  $("voiceTranscript").textContent="Transcribing your voice...";
-  setVoiceState("idle","UNDERSTANDING YOUR VOICE","Sending the recording to the local offline speech recognizer.");
+  if(!recording||voiceProcessing)return;
+  voiceProcessing=true;cleanupMicrophone();$("voiceDuration").textContent="00:00";
+  const encoded=audioSamples>=4000?pcmToBase64(audioChunks,audioSamples):"";
+  audioChunks=[];audioSamples=0;audioPreRoll=[];audioPreSamples=0;voiceHasSpeech=false;
   try{
-    const result=await api("/voice/transcribe",{
-      method:"POST",headers:headers(),body:JSON.stringify({audio_base64:encoded})
-    });
+    if(!encoded){setVoiceState("idle","NO CLEAR SPEECH","Listening again. Speak a little louder or closer to the microphone.");return;}
+    $("voiceTranscript").textContent="Transcribing your voice…";
+    setVoiceState("idle","UNDERSTANDING YOUR VOICE","Sending audio to the local Vosk recognizer.");
+    const result=await api("/voice/transcribe",{method:"POST",headers:headers(),body:JSON.stringify({audio_base64:encoded})});
     if(!result.recognized||!result.text){
       $("voiceTranscript").textContent="No words were recognized.";
-      setVoiceState("idle","I DIDN'T CATCH THAT","Move closer to the microphone and speak clearly.");
-      return;
+      setVoiceState("idle","I DIDN'T CATCH THAT","Listening again. Please speak clearly.");return;
     }
     $("voiceTranscript").textContent=result.text;
     await submitAgentRequest(result.text,"voiceReply","voiceApproval",true);
-  }catch(error){
-    $("voiceReply").textContent=error.message;
-    setVoiceState("idle","VOICE REQUEST FAILED",error.message);
-  }finally{
-    $("voiceButton").disabled=!voiceServices.speech_input_ready;
-    $("voiceButtonLabel").disabled=!voiceServices.speech_input_ready;
-  }
+  }catch(error){$("voiceReply").textContent=error.message;setVoiceState("idle","VOICE REQUEST FAILED",error.message);}
+  finally{voiceProcessing=false;updateHandsFreeControl();if(handsFreeEnabled)scheduleHandsFreeRestart(700);}
 }
+
 async function api(url,opt={}){let r=await fetch(url,opt);let d=await r.json().catch(()=>({detail:r.statusText}));if(!r.ok)throw Error(d.detail||JSON.stringify(d));return d}
 async function health(){
   try{
@@ -1929,16 +1988,16 @@ async function refreshVoiceCockpit(){
   const tts=!!voiceServices?.speech_output_ready;
   const voice=$("vcVoiceStatus"),detail=$("vcVoiceDetail");
   if(voice)voice.textContent=stt&&tts?"READY":!stt?"INPUT NEEDED":"OUTPUT NEEDED";
-  if(detail)detail.textContent="Input "+(stt?"ready":"unavailable")+" · Output "+(tts?"ready":"unavailable");
+  if(detail)detail.textContent=(voiceServices.speech_input_engine||"Vosk")+" · "+(voiceServices.speech_output_engine||"Speech output unavailable");
 }
 
 async function voiceQuickAsk(){
   const prompt=$("vcQuickPrompt").value.trim();
-  if(!prompt){
-    $("voiceQuickOutput").textContent="Type a request first, or use the central microphone.";
-    return;
-  }
+  if(!prompt){$("voiceQuickOutput").textContent="Type a request first, or use the central microphone.";return;}
+  if(recording){cleanupMicrophone();audioChunks=[];audioSamples=0;audioPreRoll=[];audioPreSamples=0;voiceHasSpeech=false;}
+  if(handsFreeRestartTimer){clearTimeout(handsFreeRestartTimer);handsFreeRestartTimer=null;}
   await submitAgentRequest(prompt,"voiceQuickOutput","voiceQuickApproval",true);
+  if(handsFreeEnabled&&!voiceProcessing&&!currentAudio)scheduleHandsFreeRestart(700);
 }
 
 function initVoiceCockpit(){
@@ -1951,6 +2010,11 @@ function initVoiceCockpit(){
       }
     });
   }
+  updateHandsFreeControl();
+  window.addEventListener("beforeunload",()=>{
+    if(handsFreeRestartTimer)clearTimeout(handsFreeRestartTimer);
+    cleanupMicrophone();stopSpeaking();
+  });
 }
 
 function show(id,b){
