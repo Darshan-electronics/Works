@@ -573,6 +573,8 @@ main{padding:18px 24px 28px!important}
 .vc-screen-dot.wait{background:#ffb45e;box-shadow:0 0 10px #ffb45e99}
 .vc-screen-toggle{flex:none;border:1px solid #825020;border-radius:6px;padding:7px 10px;background:#28180d;color:#ffca91;font:700 9px Inter,system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
 .vc-screen-toggle:hover{background:#43250e;border-color:#f6a04a}
+.vc-screen-actions{display:flex;align-items:center;gap:6px;flex:none}
+.vc-floating-show{background:#18130e;border-color:#54422d;color:#d9c3a5}
 @media(max-width:560px){.vc-screen-strip{align-items:flex-start;flex-direction:column}.vc-screen-toggle{align-self:flex-end}}
 </style>
 </head>
@@ -662,7 +664,10 @@ main{padding:18px 24px 28px!important}
   </div>
   <div class="vc-screen-strip" role="status" aria-live="polite">
     <div class="vc-screen-meta"><span id="vcScreenDot" class="vc-screen-dot"></span><div><strong id="vcScreenLabel">SCREEN VIEW STARTING</strong><small id="vcScreenPrivacy">The latest screen frame is kept locally until you ask JARVIS a question.</small></div></div>
-    <button id="vcScreenToggle" class="vc-screen-toggle" type="button" onclick="toggleScreenAwareness()">SCREEN VIEW OFF</button>
+    <div class="vc-screen-actions">
+      <button class="vc-screen-toggle vc-floating-show" type="button" onclick="showFloatingJarvis()">SHOW FLOATING</button>
+      <button id="vcScreenToggle" class="vc-screen-toggle" type="button" onclick="toggleScreenAwareness()">SCREEN VIEW OFF</button>
+    </div>
   </div>
   <div class="vc-health-strip">
     <div class="vc-health-card"><span>AI ENGINE</span><b id="vcAiStatus">CHECKING</b><small id="vcAiDetail">Local inference</small></div>
@@ -1135,6 +1140,15 @@ async function refreshScreenAwareness(statusOverride=null){
   }catch(error){
     screenAwarenessState={...screenAwarenessState,available:false,message:error.message};
     updateScreenAwarenessUI();
+  }
+}
+
+function showFloatingJarvis(){
+  if(window.jarvisDesktop&&typeof window.jarvisDesktop.showFloatingWidget==="function"){
+    window.jarvisDesktop.showFloatingWidget();
+    if($("voiceHint"))$("voiceHint").textContent="JARVIS floating control is visible.";
+  }else if($("voiceHint")){
+    $("voiceHint").textContent="Open JARVIS in its desktop app to show the floating control.";
   }
 }
 

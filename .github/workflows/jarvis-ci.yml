@@ -87,6 +87,8 @@ jobs:
           grep -Fq 'safeStorage.encryptString' desktop/main.js
           grep -Fq 'jarvis:get-screen-context' desktop/main.js
           grep -Fq 'getScreenContext' desktop/preload.js
+          grep -Fq 'showFloatingWidget' desktop/preload.js
+          grep -Fq 'function showFloatingJarvis' frontend/index.html
           grep -Fq 'id="vcScreenToggle"' frontend/index.html
           grep -Fq 'function collectPromptImages' frontend/index.html
           grep -Fq 'images:await collectPromptImages()' frontend/index.html
