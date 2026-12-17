@@ -621,7 +621,9 @@ async def engineering_test(project_id: str, req: EngineeringTestRequest, authori
     )
     audit("engineering_test", "HIGH", "passed" if result.get("passed") else "failed", f"{project_id}: {req.command[:300]}")
     return result
-\n\n@app.post("/engineering/projects/{project_id}/notes")
+
+
+@app.post("/engineering/projects/{project_id}/notes")
 def engineering_note_save(project_id: str, req: EngineeringMemoryRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
     try:
