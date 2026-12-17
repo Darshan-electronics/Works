@@ -307,12 +307,12 @@ async def agent_assist(req: AgentAssistRequest, authorization: str | None = Head
     if req.save_knowledge and sources:
         try:
             note = await learn_from_research(research_query, sources)
-            source_urls = "\\n".join(item.get("url", "") for item in sources[:8] if item.get("url"))
-            facts = "\\n".join(f"- {item}" for item in note.get("facts", []))
-            caveats = "\\n".join(f"- {item}" for item in note.get("caveats", []))
+            source_urls = "\n".join(item.get("url", "") for item in sources[:8] if item.get("url"))
+            facts = "\n".join(f"- {item}" for item in note.get("facts", []))
+            caveats = "\n".join(f"- {item}" for item in note.get("caveats", []))
             note_content = (
-                f"{note.get('summary', '')}\\n\\nFacts:\\n{facts}"
-                f"\\n\\nCaveats:\\n{caveats}"
+                f"{note.get('summary', '')}\n\nFacts:\n{facts}"
+                f"\n\nCaveats:\n{caveats}"
             )
             remember(note.get("title", research_query), note_content, source="agent_documentation_research", url=source_urls)
             saved = True
@@ -344,20 +344,28 @@ async def agent_project_test(req: ProjectTestRequest, authorization: str | None 
         project = inspect_project(req.project_path, question="test configuration and project files")
         cwd = str(project_root.relative_to(ROOT))
         result = run_project_tests(req.command, cwd=cwd)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, f"Test runner is not installed: {exc.filename}") from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
     diagnosis = ""
     if not result.get("passed"):
-        diagnosis = await answer(
-            "Diagnose this project test failure. Identify the first actionable failure, likely cause, "
-            "evidence from the output, and a safe next fix. Do not claim to change files or rerun tests. "
-            "Suggest the next exact command only if it is supported by the project snapshot.\n\n"
-            + req.command,
-            {"project": project, "test_result": result},
-        )
-        if not diagnosis.lstrip().lower().startswith("sir"):
-            diagnosis = "Sir, " + diagnosis.lstrip()
+        try:
+            diagnosis = await answer(
+                "Diagnose this project test failure. Identify the first actionable failure, likely cause, "
+                "evidence from the output, and a safe next fix. Do not claim to change files or rerun tests. "
+                "Suggest the next exact command only if it is supported by the project snapshot.\\n\\n"
+                + req.command,
+                {"project": project, "test_result": result},
+            )
+            if not diagnosis.lstrip().lower().startswith("sir"):
+                diagnosis = "Sir, " + diagnosis.lstrip()
+        except Exception as exc:
+            diagnosis = (
+                "Sir, the tests failed, but JARVIS could not produce an AI diagnosis: "
+                f"{type(exc).__name__}: {exc}. Review the captured stdout/stderr."
+            )
 
     audit(
         "project_tests",
@@ -800,7 +808,10 @@ async def code_generate_proposal(req: CodeGenerationRequest, authorization: str 
         if req.research and get_web_research_enabled():
             research_query = f"{project.get('project', 'software project')} {req.task} official documentation"
             for search_url in get_searxng_urls():
-                sources = await search_web(research_query, search_url)
+                try:
+                    sources = await search_web(research_query, search_url)
+                except Exception:
+                    sources = []
                 if sources:
                     break
             if sources:
