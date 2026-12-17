@@ -91,7 +91,12 @@ def desktop_app_launch(req: DesktopLaunchRequest, authorization: str | None = He
     auth(authorization)
     if not req.confirmed:
         raise HTTPException(409, "Opening an application requires explicit confirmation.")
-    result = launch_desktop_app(req.desktop_id)
+    try:
+        result = launch_desktop_app(req.desktop_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     audit("app_launch", "MEDIUM", "launched" if result["launched"] else "failed", req.desktop_id)
     return result
 
@@ -108,7 +113,12 @@ class DnfPackageRequest(BaseModel):
 @app.post("/packages/dnf/search")
 def dnf_package_search(req: PackageSearchRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
-    return search_dnf(req.query)
+    try:
+        return search_dnf(req.query)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 @app.post("/packages/dnf/install")
@@ -116,7 +126,12 @@ def dnf_package_install(req: DnfPackageRequest, authorization: str | None = Head
     auth(authorization)
     if not req.confirmed:
         raise HTTPException(409, "DNF installation requires explicit user confirmation.")
-    result = install_dnf(req.package)
+    try:
+        result = install_dnf(req.package)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     audit("dnf_install", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.package)
     return result
 
@@ -126,7 +141,12 @@ def dnf_package_remove(req: DnfPackageRequest, authorization: str | None = Heade
     auth(authorization)
     if not req.confirmed:
         raise HTTPException(409, "DNF removal requires explicit user confirmation.")
-    result = remove_dnf(req.package)
+    try:
+        result = remove_dnf(req.package)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     audit("dnf_remove", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.package)
     return result
 
@@ -141,7 +161,12 @@ def download_file(req: DownloadRequest, authorization: str | None = Header(defau
     auth(authorization)
     if not req.confirmed:
         raise HTTPException(409, "Downloading this exact URL requires explicit user confirmation.")
-    result = download_https(req.url)
+    try:
+        result = download_https(req.url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (RuntimeError, OSError) as exc:
+        raise HTTPException(502, str(exc)) from exc
     audit("download", "HIGH", "saved_not_executed", result.get("filename", req.url)[:300])
     return result
 
@@ -585,12 +610,17 @@ async def code_generate_proposal(req: CodeGenerationRequest, authorization: str 
     auth(authorization)
     _last_user_activity = time.monotonic()
     from .ai import generate_code
-    generated = await generate_code(req.task, req.path)
-    result = create_proposal(
-        req.path,
-        generated,
-        reason=f"AI-generated draft: {req.task[:1500]}",
-    )
+    try:
+        generated = await generate_code(req.task, req.path)
+        result = create_proposal(
+            req.path,
+            generated,
+            reason=f"AI-generated draft: {req.task[:1500]}",
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise HTTPException(502, str(exc)) from exc
     audit("code_generated", "HIGH", "proposal_created", req.path)
     return {
         **result,
