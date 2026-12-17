@@ -79,6 +79,86 @@ def _process_names() -> list[str]:
         return []
 
 
+def _active_window() -> dict:
+    """Best-effort active-window metadata on X11; Wayland may restrict this."""
+    if os.getenv("XDG_SESSION_TYPE", "").lower() == "wayland":
+        return {
+            "available": False,
+            "session": "wayland",
+            "reason": "Wayland does not expose the focused window to this background service by default.",
+        }
+    try:
+        title = subprocess.run(
+            ["xdotool", "getactivewindow", "getwindowname"],
+            capture_output=True, text=True, timeout=3, check=False,
+        )
+        pid = subprocess.run(
+            ["xdotool", "getactivewindow", "getwindowpid"],
+            capture_output=True, text=True, timeout=3, check=False,
+        )
+        if title.returncode != 0 or pid.returncode != 0:
+            return {"available": False, "reason": "No active window could be read."}
+        raw_pid = pid.stdout.strip()
+        process = ""
+        if raw_pid.isdigit():
+            proc = subprocess.run(
+                ["ps", "-p", raw_pid, "-o", "comm="],
+                capture_output=True, text=True, timeout=3, check=False,
+            )
+            process = proc.stdout.strip()
+        return {
+            "available": True,
+            "title": title.stdout.strip()[:300],
+            "pid": int(raw_pid) if raw_pid.isdigit() else None,
+            "process": process[:120],
+            "session": "x11",
+        }
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": False, "reason": "Install xdotool for X11 active-window metadata."}
+
+
+def resolve_desktop_app(query: str) -> list[dict]:
+    needle = (query or "").strip().lower()
+    if not needle or len(needle) > 120:
+        raise ValueError("Enter an application name.")
+    snapshot = desktop_snapshot(limit=200)
+    matches = []
+    for app in snapshot["applications"]:
+        haystack = " ".join((app["name"], app["id"], app["description"])).lower()
+        if needle in haystack:
+            matches.append(app)
+    return matches[:10]
+
+
+def launch_desktop_app(desktop_id: str) -> dict:
+    value = (desktop_id or "").strip()
+    if not value or "/" in value or not value.endswith(".desktop"):
+        raise ValueError("Select an application from the detected desktop app list.")
+    found = False
+    for directory in APP_DIRS:
+        candidate = directory / value
+        if candidate.is_file() and _read_desktop_file(candidate):
+            found = True
+            break
+    if not found:
+        raise ValueError("That desktop application is not in the detected application inventory.")
+    launcher = value[:-len(".desktop")]
+    try:
+        result = subprocess.run(
+            ["gtk-launch", launcher],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("gtk-launch is not installed. Install the GTK desktop utilities first.") from exc
+    return {
+        "desktop_id": value,
+        "returncode": result.returncode,
+        "stdout": result.stdout[-2000:],
+        "stderr": result.stderr[-3000:],
+        "launched": result.returncode == 0,
+    }
+
+
 def desktop_snapshot(limit: int = 120) -> dict:
     """Read-only inventory of visible desktop launchers and running process names."""
     apps_by_id: dict[str, dict] = {}
@@ -121,6 +201,7 @@ def desktop_snapshot(limit: int = 120) -> dict:
     return {
         "platform": "linux",
         "desktop": os.getenv("XDG_CURRENT_DESKTOP", ""),
+        "active_window": _active_window(),
         "installed_app_count": len(apps),
         "running_processes": processes[:60],
         "running_apps": running_apps[:60],
