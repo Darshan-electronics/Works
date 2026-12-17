@@ -278,18 +278,34 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
         desktop = {"error": f"Desktop inventory unavailable: {type(exc).__name__}"}
     context = {"memories": memories, "knowledge": knowledge, "desktop": desktop}
     lowered = req.message.lower()
-    app_question = any(
+    active = desktop.get("active_window", {}) if isinstance(desktop, dict) else {}
+    refers_to_current_app = any(
         phrase in lowered
-        for phrase in ("what is ", "what's ", "why is ", "what does ", "used for", "purpose of", "what are ")
+        for phrase in ("this app", "current app", "active app", "this window", "what am i using")
+    )
+    known_app_names = [
+        str(app.get("name", "")).lower()
+        for app in desktop.get("applications", [])
+        if isinstance(app, dict) and len(str(app.get("name", ""))) >= 3
+    ]
+    known_process_names = [
+        str(name).lower()
+        for name in desktop.get("running_processes", [])
+        if len(str(name)) >= 3
+    ]
+    mentions_known_app = any(name in lowered for name in known_app_names + known_process_names)
+    app_question = (
+        refers_to_current_app
+        or any(term in lowered for term in (" application ", " app ", " software ", " process ", " program "))
+        or ("why is " in lowered and mentions_known_app)
+        or ("what does " in lowered and mentions_known_app)
+        or ("what is " in lowered and mentions_known_app)
+        or ("explain " in lowered and mentions_known_app)
+        or ("about " in lowered and mentions_known_app)
     )
     if app_question and get_web_research_enabled():
         try:
             research_question = req.message
-            active = desktop.get("active_window", {}) if isinstance(desktop, dict) else {}
-            refers_to_current_app = any(
-                phrase in lowered
-                for phrase in ("this app", "current app", "active app", "this window", "what am i using")
-            )
             if refers_to_current_app and active.get("available"):
                 research_question = (
                     f"{active.get('title', '')} {active.get('process', '')} "
