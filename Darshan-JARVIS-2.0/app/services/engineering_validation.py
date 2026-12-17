@@ -79,7 +79,7 @@ def _check_spice_netlist(path: Path, root: Path) -> None:
         line = raw.strip()
         if not line or line.startswith(("*", ";")):
             continue
-        if re.match(r"^(?:shell\\b|source\\b|!)", line, flags=re.IGNORECASE):
+        if re.match(r"^(?:shell\b|source\b|!)", line, flags=re.IGNORECASE):
             raise ValueError(
                 f"SPICE netlist contains a shell or external-script command at line {line_number}; refusing to run it."
             )
