@@ -20,10 +20,12 @@ from .services.trading_engine import TradingEngine
 from .services.quantum_engine import service_status as quantum_status, analyze_algorithm, quantum_vlsi_plan, bell_state
 from .services.trading_engine import TradingEngine
 from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
-from .services.desktop_inspector import desktop_snapshot
+from .services.desktop_inspector import desktop_snapshot, resolve_desktop_app, launch_desktop_app
 from .services.terminal_guard import run_safe_command
 from .services.flatpak_manager import install_flatpak, uninstall_flatpak
 from .services.background_learning import background_learning_loop
+from .services.dnf_manager import search_dnf, install_dnf, remove_dnf
+from .services.download_manager import download_https
 
 _last_user_activity = time.monotonic()
 
@@ -71,6 +73,77 @@ def health():
 def desktop_apps(authorization: str | None = Header(default=None)):
     auth(authorization)
     return desktop_snapshot()
+
+
+@app.get("/desktop/apps/search")
+def desktop_app_search(q: str = "", authorization: str | None = Header(default=None)):
+    auth(authorization)
+    return {"matches": resolve_desktop_app(q)}
+
+
+class DesktopLaunchRequest(BaseModel):
+    desktop_id: str = Field(min_length=1, max_length=255)
+    confirmed: bool = False
+
+
+@app.post("/desktop/apps/launch")
+def desktop_app_launch(req: DesktopLaunchRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Opening an application requires explicit confirmation.")
+    result = launch_desktop_app(req.desktop_id)
+    audit("app_launch", "MEDIUM", "launched" if result["launched"] else "failed", req.desktop_id)
+    return result
+
+
+class PackageSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=100)
+
+
+class DnfPackageRequest(BaseModel):
+    package: str = Field(min_length=1, max_length=200)
+    confirmed: bool = False
+
+
+@app.post("/packages/dnf/search")
+def dnf_package_search(req: PackageSearchRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    return search_dnf(req.query)
+
+
+@app.post("/packages/dnf/install")
+def dnf_package_install(req: DnfPackageRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "DNF installation requires explicit user confirmation.")
+    result = install_dnf(req.package)
+    audit("dnf_install", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.package)
+    return result
+
+
+@app.post("/packages/dnf/remove")
+def dnf_package_remove(req: DnfPackageRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "DNF removal requires explicit user confirmation.")
+    result = remove_dnf(req.package)
+    audit("dnf_remove", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.package)
+    return result
+
+
+class DownloadRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=4000)
+    confirmed: bool = False
+
+
+@app.post("/downloads")
+def download_file(req: DownloadRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Downloading this exact URL requires explicit user confirmation.")
+    result = download_https(req.url)
+    audit("download", "HIGH", "saved_not_executed", result.get("filename", req.url)[:300])
+    return result
 
 
 class TerminalRunRequest(BaseModel):
@@ -497,8 +570,34 @@ class CodeChangeRequest(BaseModel):
     new_content: str = Field(max_length=200000)
     reason: str = Field(default="", max_length=2000)
 
+
+class CodeGenerationRequest(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    task: str = Field(min_length=5, max_length=8000)
+
+
 class CodeApprovalRequest(BaseModel):
     approved: bool
+
+@app.post("/code/generate-proposal")
+async def code_generate_proposal(req: CodeGenerationRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
+    auth(authorization)
+    _last_user_activity = time.monotonic()
+    from .ai import generate_code
+    generated = await generate_code(req.task, req.path)
+    result = create_proposal(
+        req.path,
+        generated,
+        reason=f"AI-generated draft: {req.task[:1500]}",
+    )
+    audit("code_generated", "HIGH", "proposal_created", req.path)
+    return {
+        **result,
+        "preview": generated[:12000],
+        "message": "AI generated a draft. It is not applied until you review and approve it.",
+    }
+
 
 @app.post("/code/propose")
 async def code_propose(req: CodeChangeRequest, authorization: str | None = Header(default=None)):
