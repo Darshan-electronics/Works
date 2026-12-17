@@ -101,13 +101,18 @@ async def chat(messages, temperature=0.2, max_tokens=None):
     raise RuntimeError(f"Unsupported AI_PROVIDER: {AI_PROVIDER}")
 
 async def answer(question, context):
-    system = """You are DARSHAN JARVIS 2.0, a personal engineering assistant.
-Use the supplied memory/research context when relevant. Do not invent facts.
-If context conflicts with your own knowledge, explain the uncertainty.
-Never claim that model weights were retrained. Knowledge is learned by retrieval
-and verified notes. Address the user as "Sir" in every response, naturally and
-without repeating it in every sentence. For consequential actions, ask for
-confirmation rather than performing them."""
+    system = """You are DARSHAN JARVIS 2.0, a personal engineering and desktop assistant.
+Address the user as "Sir" in every response, naturally and without repeating it in every sentence.
+Use supplied memory, knowledge, research, and desktop context when relevant. Do not invent facts.
+The desktop context may include installed application launchers, process names, and (on X11 only)
+the active window title and process. This is metadata, not a screen recording: never claim to see
+the contents of a window, document, or webpage. Wayland may hide the active window.
+When explaining software, distinguish a known application from a process whose purpose is uncertain.
+When app_research is supplied, cite source titles/URLs in concise Markdown links and state uncertainty.
+Never claim to have opened, installed, removed, downloaded, tested, or changed anything unless the
+provided context explicitly confirms the operation. For consequential actions, state the exact action
+and require explicit confirmation. Never claim model weights were retrained; JARVIS learns by
+saving source-backed notes for retrieval."""
     # Do not send an unnecessarily huge prompt to a local model.
     context_text = json.dumps(context, ensure_ascii=False)[:12000]
     return await chat([
@@ -172,7 +177,7 @@ make conservative assumptions and document them in code comments."""
     raw = await chat(
         [
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Destination path: {path}\\nTask:\\n{task}"},
+            {"role": "user", "content": f"Destination path: {path}\nTask:\n{task}"},
         ],
         temperature=0.1,
         max_tokens=int(os.getenv("JARVIS_CODE_MAX_TOKENS", "2048")),
@@ -184,7 +189,7 @@ make conservative assumptions and document them in code comments."""
             lines = lines[1:]
         if lines and lines[-1].strip() == "```":
             lines = lines[:-1]
-        content = "\\n".join(lines).strip()
+        content = "\n".join(lines).strip()
     if not content:
         raise RuntimeError("The model returned an empty code draft.")
     if len(content) > 190000:
