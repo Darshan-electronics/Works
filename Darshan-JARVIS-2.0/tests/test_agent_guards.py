@@ -7,6 +7,12 @@ from app.services.project_context import safe_project_path, _walk_files
 from app.services.terminal_guard import run_project_tests
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import hashlib
+import json
+
+from app.services.engineering_pipeline import validate_relative_file, validate_plan, save_project_memory, search_project_memory
+from app.services.github_publisher import _collect_approved_files
 
 
 class TerminalGuardTests(unittest.TestCase):
@@ -96,6 +102,110 @@ class ProjectTestCommandTests(unittest.TestCase):
     def test_rejects_general_shell_command(self):
         with self.assertRaises(ValueError):
             run_project_tests("python3 -c print(1)", cwd=".")
+
+
+class EngineeringPlanTests(unittest.TestCase):
+    def test_accepts_hdl_and_kicad_file_paths(self):
+        self.assertEqual(validate_relative_file("rtl/top.sv"), "rtl/top.sv")
+        self.assertEqual(validate_relative_file("board/main.kicad_pcb"), "board/main.kicad_pcb")
+
+    def test_rejects_project_path_traversal(self):
+        for value in ("../escape.py", "src/../../escape.py", "/tmp/escape.py", "src//main.py"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    validate_relative_file(value)
+
+    def test_rejects_duplicate_plan_files(self):
+        with self.assertRaises(ValueError):
+            validate_plan({
+                "name": "Duplicate demo",
+                "objective": "Test duplicate planned file rejection.",
+                "files": [
+                    {"path": "src/main.py", "purpose": "Main"},
+                    {"path": "src/main.py", "purpose": "Duplicate"},
+                ],
+            })
+
+    def test_requires_a_file_plan(self):
+        with self.assertRaises(ValueError):
+            validate_plan({"name": "No files", "objective": "No files provided.", "files": []})
+
+
+class EngineeringMemoryTests(unittest.TestCase):
+    def test_project_memory_is_scoped_to_project_id(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            plans = root / "plans"
+            projects = root / "engineering_projects"
+            workspace = root / "workspace"
+            plans.mkdir()
+            projects.mkdir()
+            workspace.mkdir()
+            db_path = root / "jarvis-test.db"
+            project_id = "a" * 32
+            plan = {
+                "id": project_id,
+                "name": "STM32 CAN demo",
+                "project_path": "engineering_projects/stm32-can-demo",
+                "files": [],
+            }
+            (plans / f"{project_id}.json").write_text(json.dumps(plan), encoding="utf-8")
+            with patch("app.services.engineering_pipeline.PLAN_DIR", plans), \\
+                 patch("app.services.engineering_pipeline.PROJECT_DIR", projects), \\
+                 patch("app.services.engineering_pipeline.WORKSPACE", workspace), \\
+                 patch("app.services.engineering_pipeline.DB_PATH", db_path):
+                saved = save_project_memory(project_id, "CAN timing", "CAN1 configured for 500 kbps.")
+                results = search_project_memory(project_id, "CAN timing")
+            self.assertTrue(saved["id"])
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["title"], "CAN timing")
+
+
+class ApprovedPublishTests(unittest.TestCase):
+    def test_publish_collection_requires_approved_and_validated_files(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            project = workspace / "engineering_projects" / "demo"
+            project.mkdir(parents=True)
+            proposals = root / "proposals"
+            proposals.mkdir()
+            content = "print('hello')\\n"
+            source = project / "main.py"
+            source.write_text(content, encoding="utf-8")
+            digest = hashlib.sha256(content.encode()).hexdigest()
+            (proposals / "approved.json").write_text(json.dumps({
+                "status": "APPLIED",
+                "path": "engineering_projects/demo/main.py",
+            }), encoding="utf-8")
+            plan = {
+                "project_path": "engineering_projects/demo",
+                "files": [{"path": "main.py"}],
+                "validation_runs": [{"status": "PASS", "file_hashes": {"main.py": digest}}],
+            }
+            with patch("app.services.github_publisher.WORKSPACE", workspace), \\
+                 patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
+                files = _collect_approved_files(plan)
+            self.assertEqual(files, [("main.py", content.encode())])
+
+    def test_publish_collection_rejects_unapproved_file(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            project = workspace / "engineering_projects" / "demo"
+            project.mkdir(parents=True)
+            (project / "main.py").write_text("print('unsafe')", encoding="utf-8")
+            proposals = root / "proposals"
+            proposals.mkdir()
+            plan = {
+                "project_path": "engineering_projects/demo",
+                "files": [{"path": "main.py"}],
+                "validation_runs": [{"status": "PASS", "file_hashes": {"main.py": hashlib.sha256(b"print('unsafe')").hexdigest()}}],
+            }
+            with patch("app.services.github_publisher.WORKSPACE", workspace), \\
+                 patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
+                with self.assertRaises(ValueError):
+                    _collect_approved_files(plan)
 
 
 if __name__ == "__main__":
