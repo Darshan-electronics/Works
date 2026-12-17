@@ -1,0 +1,43 @@
+name: JARVIS Agent Checks
+
+on:
+  push:
+    branches:
+      - feat/jarvis-always-on-desktop-agent
+  pull_request:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-agent-checks.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile Python modules
+        working-directory: Darshan-JARVIS-2.0
+        run: python -m compileall -q app
+      - name: Check Electron JavaScript
+        run: node --check Darshan-JARVIS-2.0/desktop/main.js
+      - name: Check desktop autostart script
+        run: bash -n Darshan-JARVIS-2.0/scripts/enable_desktop_autostart.sh
+      - name: Check dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("Darshan-JARVIS-2.0/frontend/index.html").read_text(encoding="utf-8")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-dashboard-check.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-dashboard-check.js
+      - name: Install lightweight test dependencies
+        run: python -m pip install httpx python-dotenv
+      - name: Run agent safety tests
+        working-directory: Darshan-JARVIS-2.0
+        run: python -m unittest discover -s tests -p 'test_*.py' -v

@@ -10,7 +10,7 @@ async def search_web(query, searxng_url):
             data=r.json()
     except (httpx.HTTPError, ValueError):
         return []
-        return [{'title':x.get('title',''),'url':x.get('url',''),'content':x.get('content','')} for x in data.get('results',[])[:8]]
+    return [{'title':x.get('title',''),'url':x.get('url',''),'content':x.get('content','')} for x in data.get('results',[])[:8]]
 
 async def fetch_page(url):
     async with httpx.AsyncClient(timeout=30,follow_redirects=True,headers={'User-Agent':'Darshan-JARVIS/2.0'}) as c:

@@ -9,7 +9,7 @@
 body{overflow-x:hidden}body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 38%,#321504 0,transparent 35%),linear-gradient(90deg,transparent 49.8%,#3a1806 50%,transparent 50.2%);opacity:.45}
 header{height:64px;border-bottom:1px solid #351608;background:#050505e8;backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:5}
 .brand{letter-spacing:.22em;font-weight:800;color:#ffb15b}.status{font-size:12px;color:#9d8b7b;display:flex;align-items:center;gap:8px}.dot{width:8px;height:8px;border-radius:50%;background:#6b625b;box-shadow:0 0 0 #ff8a22}.dot.ok{background:#ff8a22;box-shadow:0 0 16px #ff8a22}
-main{max-width:1500px;margin:auto;padding:18px 22px 45px}.topgrid{display:grid;grid-template-columns:1fr 380px;gap:18px}.orbpanel{min-height:560px;position:relative;overflow:hidden;border:1px solid #4b2109;background:radial-gradient(circle at 50% 50%,#291003 0,#070504 32%,#020202 65%);box-shadow:inset 0 0 80px #1b0801,0 0 35px #170800}
+main{max-width:1500px;margin:auto;padding:18px 22px 280px}.topgrid{display:grid;grid-template-columns:1fr 380px;gap:18px}.orbpanel{min-height:560px;position:relative;overflow:hidden;border:1px solid #4b2109;background:radial-gradient(circle at 50% 50%,#291003 0,#070504 32%,#020202 65%);box-shadow:inset 0 0 80px #1b0801,0 0 35px #170800}
 .gridlines{position:absolute;inset:0;background:linear-gradient(#5b260c22 1px,transparent 1px),linear-gradient(90deg,#5b260c22 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle,#000 25%,transparent 75%)}
 .orb{position:absolute;left:50%;top:52%;width:340px;height:340px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 50% 50%,#ffd08a 0 2%,#ff9a2b 4%,#b83c05 18%,#351003 40%,transparent 66%);box-shadow:0 0 35px #ff8a22,0 0 100px #8b2f05,0 0 190px #3b1000;animation:pulse 3.8s ease-in-out infinite}
 .orb:before,.orb:after{content:"";position:absolute;inset:-35px;border:1px solid #ff8a2270;border-radius:50%;transform:rotate(24deg) scaleY(.35);animation:spin 8s linear infinite}
@@ -23,6 +23,20 @@ main{max-width:1500px;margin:auto;padding:18px 22px 45px}.topgrid{display:grid;g
 .section{display:none}.section.active{display:block}.cards{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
 input,textarea{width:100%;background:#050505;color:#ffe8d2;border:1px solid #4b2109;border-radius:7px;padding:11px;outline:none}input:focus,textarea:focus{border-color:#ff8425;box-shadow:0 0 12px #ff6b1825}textarea{resize:vertical}.row{display:flex;gap:8px}.row>*{flex:1}pre{white-space:pre-wrap;word-break:break-word;max-height:330px;overflow:auto;background:#030303;border:1px solid #261006;padding:12px;color:#d8b18b;font:12px ui-monospace,monospace;border-radius:7px}
 .command{display:flex;gap:8px;margin-top:12px}.command input{flex:1}.mini{font-size:11px;color:#806957}.bars{display:flex;gap:4px;height:35px;align-items:end}.bar{width:8px;background:#8e360b;box-shadow:0 0 7px #ff7b1a;animation:bar 1.2s ease-in-out infinite}.bar:nth-child(2){height:75%;animation-delay:.1s}.bar:nth-child(3){height:100%;animation-delay:.2s}.bar:nth-child(4){height:55%;animation-delay:.3s}.bar:nth-child(5){height:85%;animation-delay:.4s}.bar:nth-child(1){height:45%}@keyframes bar{50%{height:20%}}
+
+.jarvis-dock{position:fixed;left:14px;right:14px;bottom:12px;z-index:1000;background:rgba(8,6,5,.97);border:1px solid #ff8a2277;border-radius:12px;box-shadow:0 8px 36px #000b,0 0 28px #ff6a1420;backdrop-filter:blur(18px);padding:10px;display:flex;flex-direction:column;gap:8px}
+.dock-reply{min-height:34px;max-height:20vh;overflow:auto;padding:7px 10px;color:#ffe4c4;font-size:13px;line-height:1.45;white-space:pre-wrap;border-bottom:1px solid #5a260b}
+.dock-row{display:flex;align-items:center;gap:8px}
+.dock-brand{font-size:11px;font-weight:900;letter-spacing:.15em;color:#ffb15b;padding:0 8px;white-space:nowrap}
+.dock-row input{flex:1;min-width:80px;height:42px}
+.dock-row .btn{white-space:nowrap}
+.dock-apps{max-height:30vh;overflow:auto;border-top:1px solid #5a260b;padding:8px;color:#e8c49e;font-size:12px}
+.dock-apps ul{margin:6px 0;padding-left:20px}
+.dock-apps li{margin:4px 0}
+.dock-apps .mini{color:#9c8068}
+#dockAppsPanel[hidden]{display:none}
+@media(max-width:600px){.jarvis-dock{left:6px;right:6px;bottom:6px}.dock-brand{display:none}.dock-row{gap:5px}.dock-row .btn{padding:9px 8px;font-size:11px}.dock-reply{max-height:16vh}}
+
 @media(max-width:950px){.topgrid{grid-template-columns:1fr}.c4,.c6,.c8{grid-column:span 12}.orbpanel{min-height:440px}.orb{width:270px;height:270px}}
 </style>
 </head>
@@ -39,7 +53,7 @@ input,textarea{width:100%;background:#050505;color:#ffe8d2;border:1px solid #4b2
 </aside>
 </div>
 
-<div class="tabs"><button class="active" onclick="show('command',this)">COMMAND</button><button onclick="show('engineering',this)">ENGINEERING</button><button onclick="show('vlsi',this)">VLSI / ASIC</button><button onclick="show('quantum',this)">QUANTUM</button><button onclick="show('trading',this)">PAPER TRADING</button><button onclick="show('learning',this)">LEARNING</button><button onclick="show('selfmod',this)">SELF-MODIFICATION</button></div>
+<div class="tabs"><button class="active" onclick="show('command',this)">COMMAND</button><button onclick="show('engineering',this)">ENGINEERING</button><button onclick="show('vlsi',this)">VLSI / ASIC</button><button onclick="show('quantum',this)">QUANTUM</button><button onclick="show('trading',this)">PAPER TRADING</button><button onclick="show('learning',this)">LEARNING</button><button onclick="show('selfmod',this)">SELF-MODIFICATION</button><button id="terminalTab" onclick="show('terminal',this)">TERMINAL / APPS</button><button onclick="show('agent',this)">AGENT WORKSPACE</button><button onclick="show('factory',this)">PROJECT FACTORY</button></div>
 
 <section id="command" class="section active"><div class="cards">
 <div class="card c8"><div class="muted">JARVIS COMMAND CONSOLE</div><h2>What do you want me to do?</h2><textarea id="msg" rows="5" placeholder="Design a VLSI accelerator... Create a PCB... Explain a quantum architecture..."></textarea><div class="row"><button class="btn" onclick="chat()">EXECUTE COMMAND</button><button class="btn" id="listenBtn" onclick="toggleListening()">🎤 START LISTENING</button><button class="btn" onclick="toggleVoice(this)">🔊 VOICE ON</button><button class="btn" onclick="stopSpeaking()">STOP VOICE</button></div><pre id="chatout">Awaiting command...</pre></div>
@@ -71,13 +85,50 @@ Ollama / Qwen 3.5 9B</pre></div>
 <div class="card c12"><button class="btn" onclick="tradingStatus()">REFRESH PAPER ACCOUNT</button><pre id="tradeout"></pre><div class="mini">Research/paper trading only. Real-money execution is intentionally disabled.</div></div>
 </div></section>
 
-<section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">LOCAL-FIRST</div><p class="mini">Knowledge is stored with source references. Model weights are not silently retrained.</p></div></div></section>
+<section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">BACKGROUND LEARNING</div><pre id="backgroundStatus">Checking scheduled research...</pre><p class="mini">When JARVIS has been unused for a while, it searches configured interests and stores source-backed notes locally.</p></div><div class="card c12"><div class="muted">LOCAL-FIRST KNOWLEDGE</div><p class="mini">JARVIS stores sourced notes for retrieval. It does not silently retrain its model weights or claim to learn everything on the Internet.</p></div></div></section>
 
 
 <section id="selfmod" class="section"><div class="cards">
 <div class="card c8"><div class="muted">JARVIS SELF-MODIFICATION CONTROL</div><h2>Every code change requires your approval</h2><p class="mini">JARVIS may propose improvements, including tiny changes, but it cannot modify its code until you explicitly approve the exact proposal.</p><button class="btn" onclick="refreshProposals()">CHECK PENDING CHANGES</button><div id="proposals"></div></div>
 <div class="card c4"><div class="muted">SAFETY LOCK</div><div class="metric">USER APPROVAL</div><p class="mini">No permanent "auto-approve" mode. Each proposal is individually approved or rejected.</p></div>
-</div></section></main>
+</div></section>
+<section id="terminal" class="section"><div class="cards">
+<div class="card c8"><div class="muted">GUARDED TERMINAL ACCESS</div><h2>Run and test code</h2><p class="mini">Commands run without a shell and stay inside the JARVIS project folder. Each command requires confirmation. Destructive and privilege-escalation commands are blocked.</p><input id="terminalCommand" placeholder="Example: git status  |  python -m pytest"><div class="command"><button class="btn" onclick="runTerminal()">REVIEW & RUN COMMAND</button></div><pre id="terminalout">No terminal command has been run.</pre></div>
+<div class="card c4"><div class="muted">FLATPAK APP MANAGER</div><h2>Install or remove an app</h2><p class="mini">Use the exact Flatpak application ID from Flathub. This manages user-level Flatpaks only and asks before changes.</p><input id="flatpakId" placeholder="Example: org.kicad.KiCad"><div class="row"><button class="btn" onclick="manageFlatpak('install')">INSTALL</button><button class="btn" onclick="manageFlatpak('uninstall')">REMOVE</button></div><pre id="flatpakout"></pre></div>
+<div class="card c12"><div class="muted">CODE WRITER • REVIEW • TEST</div><h2>Prepare a code change</h2><p class="mini">Enter a path relative to the isolated JARVIS workspace and paste the code. JARVIS saves it as a proposal; it does not change the file until you review and approve it under SELF-MODIFICATION.</p><input id="codePath" placeholder="src/example.py"><input id="codeReason" placeholder="What does this change do?"><textarea id="codeContent" rows="8" placeholder="Paste the complete file contents here..."></textarea><button class="btn" onclick="proposeCode()">CREATE CODE PROPOSAL</button><pre id="codeProposalOut"></pre></div>
+</div></section>
+
+<section id="agent" class="section"><div class="cards">
+<div class="card c6"><div class="muted">DESKTOP + PROJECT UNDERSTANDING</div><h2>Ask JARVIS to inspect your work</h2><p class="mini">On supported X11 desktops, JARVIS can identify the active window title and process. It also reads a limited project tree and selected text files inside the JARVIS workspace.</p><input id="agentProjectPath" value="." placeholder="Project folder inside JARVIS workspace"><textarea id="agentQuestion" rows="4" placeholder="Explain the current app, or ask a question about this project..."></textarea><div class="row"><button class="btn" onclick="inspectCurrentApp()">INSPECT CURRENT APP</button><button class="btn" onclick="assistProject()">ASK ABOUT PROJECT</button></div><pre id="agentOutput">Ready to inspect the current app and project.</pre></div>
+<div class="card c6"><div class="muted">RUN TESTS + DIAGNOSE</div><h2>Project test runner</h2><p class="mini">Runs approved test commands only: pytest, npm test, npm run test or node --test. JARVIS diagnoses the output if a test fails.</p><input id="agentTestPath" value="." placeholder="Project folder inside JARVIS workspace"><input id="agentTestCommand" value="python -m pytest" placeholder="python -m pytest"><button class="btn" onclick="testProject()">REVIEW & RUN TESTS</button><pre id="agentTestOutput">No project tests have been run.</pre></div>
+<div class="card c6"><div class="muted">SEARCHABLE ENGINEERING MEMORY</div><h2>Search saved knowledge</h2><input id="knowledgeQuery" placeholder="Search VLSI, Qiskit, KiCad, project decisions..."><button class="btn" onclick="searchKnowledge()">SEARCH KNOWLEDGE</button><pre id="knowledgeOutput">Search saved notes and documentation.</pre></div>
+<div class="card c6"><div class="muted">SAVE A PROJECT NOTE</div><h2>Remember technical decisions</h2><input id="knowledgeTitle" placeholder="Title, e.g. STM32 CAN timing"><textarea id="knowledgeContent" rows="4" placeholder="Paste a design decision, debugging result, pin mapping or useful note..."></textarea><button class="btn" onclick="saveKnowledge()">SAVE TO JARVIS MEMORY</button><pre id="knowledgeSaveOutput"></pre></div>
+<div class="card c12"><div class="muted">CODE WORKFLOW</div><p class="mini">Use the persistent chat bar: <code>write code in jarvis_projects/MyProject to src/main.py: create a UART driver</code>. JARVIS uses the selected project files and saved notes to prepare a proposal. Review it under SELF-MODIFICATION before applying.</p></div>
+</div></section>
+
+
+<section id="factory" class="section"><div class="cards">
+<div class="card c12"><div class="muted">ENGINEERING PROJECT FACTORY</div><h2>Describe what you want JARVIS to build</h2><p class="mini">JARVIS prepares an engineering plan, researches documentation, proposes a multi-file structure, generates code drafts, validates them with installed toolchains and can publish a pull request. Every generated file remains a proposal until you approve it.</p><textarea id="factoryRequest" rows="4" placeholder="Example: Build an STM32F103 CAN node with 500 kbps communication, ADC temperature input, potentiometer input, PA5 status LED, HAL-based firmware and a host-side test plan. State assumptions and identify required hardware."></textarea><div class="row"><button class="btn" onclick="createEngineeringPlan()">CREATE ENGINEERING PLAN</button><button class="btn" onclick="loadEngineeringProjects()">REFRESH PROJECTS</button></div><pre id="factoryPlanOutput">No engineering plan created in this session.</pre></div>
+<div class="card c6"><div class="muted">GENERATE MULTI-FILE CODE</div><h2>Generate proposals</h2><input id="factoryProjectId" placeholder="Engineering project ID"><input id="factoryFiles" placeholder="File paths, comma separated (blank = first five)"><p class="mini">JARVIS generates up to five files per batch. Each file is a separate proposal in SELF-MODIFICATION.</p><button class="btn" onclick="generateEngineeringFiles()">GENERATE FILE PROPOSALS</button><pre id="factoryGenerateOutput"></pre></div>
+<div class="card c6"><div class="muted">COMPILE • LINT • DRC</div><h2>Validate project</h2><input id="factoryValidationFiles" placeholder="Optional file paths, comma separated"><select id="factoryProfile" block options={[{label:"Python compile",value:"python"},{label:"JavaScript syntax",value:"javascript"},{label:"TypeScript check",value:"typescript"},{label:"C / C++ syntax",value:"c"},{label:"Verilog / SystemVerilog compile",value:"hdl"},{label:"Verilog simulation (testbench top)",value:"hdl_sim"},{label:"Verilator lint",value:"verilator"},{label:"Yosys synthesis checks",value:"yosys"},{label:"ngspice batch simulation",value:"ngspice"},{label:"KiCad PCB DRC",value:"kicad"},{label:"KiCad schematic ERC",value:"kicad_erc"}]}/><input id="factoryTopModule" placeholder="HDL top module (required for HDL/Yosys)"><button class="btn" onclick="validateEngineeringProject()">RUN VALIDATION</button><pre id="factoryValidationOutput"></pre></div>
+<div class="card c6"><div class="muted">BUILD PROJECT</div><h2>Compile the project</h2><input id="factoryBuildCommand" value="make" placeholder="make / cmake --build build / idf.py build / platformio run"><p class="mini">Build commands execute inside the selected project folder after confirmation. JARVIS does not install dependencies automatically.</p><button class="btn" onclick="buildEngineeringProject()">REVIEW & BUILD</button><pre id="factoryBuildOutput"></pre></div>
+<div class="card c6"><div class="muted">RUN PROJECT TEST SUITE</div><h2>Test and diagnose</h2><input id="factoryTestCommand" value="python -m pytest -q" placeholder="python -m pytest -q / npm test / node --test"><button class="btn" onclick="runEngineeringTests()">RUN PROJECT TESTS</button><pre id="factoryTestOutput"></pre></div>
+<div class="card c6"><div class="muted">PROJECT-SPECIFIC MEMORY</div><h2>Save engineering decisions</h2><input id="factoryNoteTitle" placeholder="Note title"><textarea id="factoryNoteContent" rows="3" placeholder="Pin mappings, interface decisions, bugs, test observations..."></textarea><div class="row"><button class="btn" onclick="saveEngineeringNote()">SAVE PROJECT NOTE</button><button class="btn" onclick="searchEngineeringNotes()">SEARCH NOTES</button></div><input id="factoryNoteQuery" placeholder="Search this project's memory"><pre id="factoryNotesOutput"></pre></div>
+<div class="card c6"><div class="muted">PUBLISH APPROVED WORK</div><h2>Create a GitHub pull request</h2><input id="factoryRepo" value="Darshan-electronics/Works" placeholder="owner/repository"><input id="factoryBaseBranch" value="main" placeholder="Base branch"><p class="mini">Requires GITHUB_TOKEN in JARVIS .env. All planned files must have approved/applied proposals and successful validation hashes matching current contents. This creates a branch and PR only; it never merges.</p><button class="btn" onclick="publishEngineeringProject()">PUBLISH TO GITHUB</button><pre id="factoryPublishOutput"></pre></div>
+<div class="card c12"><div class="muted">SAVED ENGINEERING PROJECTS</div><div id="factoryProjectList" class="mini">Press REFRESH PROJECTS to load plans.</div></div>
+</div></section>
+
+</main>
+<div id="jarvisDock" class="jarvis-dock" role="region" aria-label="Always available JARVIS assistant">
+  <div id="dockReply" class="dock-reply">Sir, JARVIS is ready. Type a request below — no mode or model selection is needed.</div>
+  <div class="dock-row">
+    <span class="dock-brand">JARVIS</span>
+    <input id="dockMsg" type="text" autocomplete="off" placeholder="Type a request — e.g. open app Firefox, research Verilog, write code..." aria-label="Message JARVIS">
+    <button class="btn" onclick="sendDock()">SEND</button>
+    <button class="btn" onclick="toggleApps()">APPS</button>
+  </div>
+  <div id="dockAppsPanel" class="dock-apps" hidden><span class="mini">Loading desktop inventory...</span></div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 let token=sessionStorage.getItem("jarvis_token")||"";
@@ -205,6 +256,8 @@ async function health(){
   }catch(e){$("qstate").textContent="ERROR"}
   tradingStatus();
   researchStatus();
+  loadDesktopApps();
+  loadLearningStatus();
 }
 async function researchStatus(){
   try{
@@ -212,15 +265,34 @@ async function researchStatus(){
     $("web").textContent=!d.enabled?"DISABLED":(d.ready?"READY":"OFFLINE");
   }catch(e){$("web").textContent="CHECK"}
 }
-async function chat(){
+async function chat(messageOverride){
+  const message=String(messageOverride ?? $("msg").value).trim();
+  if(!message) return;
+  $("msg").value=message;
   $("chatout").textContent="JARVIS PROCESSING...";
+  $("dockReply").textContent="Sir, I'm working on that...";
   try{
-    const a=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$("msg").value})})).answer;
+    const a=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message})})).answer;
     $("chatout").textContent=a;
+    $("dockReply").textContent=a;
     speak(a);
-  }catch(e){$("chatout").textContent=e.message}
+  }catch(e){
+    $("chatout").textContent=e.message;
+    $("dockReply").textContent="Sir, "+e.message;
+  }
 }
 async function chatText(a,b){$(b).textContent="PROCESSING...";try{$(b).textContent=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$(a).value})})).answer}catch(e){$(b).textContent=e.message}}
+async function loadLearningStatus(){
+  try{
+    const d=await api("/learning/status",{headers:headers()});
+    const topics=(d.interests||[]).map(x=>"• "+x).join("\n");
+    $("backgroundStatus").textContent=(d.enabled?"ENABLED":"DISABLED")
+      +"\nRuns after "+d.idle_minutes+" minutes without JARVIS use"
+      +"\nResearch interval: "+d.interval_hours+" hours"
+      +"\n\nInterests:\n"+topics
+      +"\n\n"+d.mode;
+  }catch(e){$("backgroundStatus").textContent="Status unavailable: "+e.message}
+}
 async function learn(){$("learnout").textContent="RESEARCHING...";try{$("learnout").textContent=JSON.stringify(await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic:$("topic").value,save:true})}),null,2)}catch(e){$("learnout").textContent=e.message}}
 async function createProject(){$("projectout").textContent="GENERATING ARTIFACTS...";try{$("projectout").textContent=JSON.stringify(await api("/artifacts/project",{method:"POST",headers:headers(),body:JSON.stringify({request:$("project").value})}),null,2)}catch(e){$("projectout").textContent=e.message}}
 async function validateProject(){$("validateout").textContent="VALIDATING...";try{$("validateout").textContent=JSON.stringify(await api("/artifacts/validate",{method:"POST",headers:headers(),body:JSON.stringify({request:$("folder").value})}),null,2)}catch(e){$("validateout").textContent=e.message}}
@@ -246,6 +318,443 @@ async function decideCode(id,approved){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 
-initSpeechRecognition();\nconnect();setInterval(connect,15000);
+initSpeechRecognition();
+connect();
+setInterval(connect,15000);
+setInterval(()=>{if(token) loadDesktopApps()},45000);
+
+async function sendDock(){
+  const message=$("dockMsg").value.trim();
+  if(!message) return;
+  $("dockMsg").value="";
+  const factoryTab=document.querySelector(".tabs button[onclick=\"show('factory',this)\"]");
+  const engineeringMatch=message.match(/^(?:plan|build|engineer)\s+project\s*:\s*(.+)$/i);
+  if(engineeringMatch){$("factoryRequest").value=engineeringMatch[1].trim();show("factory",factoryTab);await createEngineeringPlan();return;}
+  const buildProjectMatch=message.match(/^build project\s+([a-f0-9]{32})\s*:\s*(.+)$/i);
+  if(buildProjectMatch){$("factoryProjectId").value=buildProjectMatch[1];$("factoryBuildCommand").value=buildProjectMatch[2].trim();show("factory",factoryTab);await buildEngineeringProject();return;}
+  const publishProjectMatch=message.match(/^publish project\s+([a-f0-9]{32})\s+to\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/i);
+  if(publishProjectMatch){$("factoryProjectId").value=publishProjectMatch[1];$("factoryRepo").value=publishProjectMatch[2];show("factory",factoryTab);await publishEngineeringProject();return;}
+  const generateProjectMatch=message.match(/^generate project\s+([a-f0-9]{32})$/i);
+  if(generateProjectMatch){$("factoryProjectId").value=generateProjectMatch[1];show("factory",factoryTab);await generateEngineeringFiles();return;}
+  const runProjectMatch=message.match(/^run project tests\s+([a-f0-9]{32})\s*:\s*(.+)$/i);
+  if(runProjectMatch){$("factoryProjectId").value=runProjectMatch[1];$("factoryTestCommand").value=runProjectMatch[2];show("factory",factoryTab);await runEngineeringTests();return;}
+  const inspectCurrent=message.match(/^(?:inspect|explain)\s+(?:the\s+)?current\s+app(?:lication)?$/i);
+  if(inspectCurrent){await inspectCurrentApp();return;}
+  const inspectApp=message.match(/^(?:inspect|explain)\s+app(?:lication)?\s+(.+)$/i);
+  if(inspectApp){await inspectCurrentApp(inspectApp[1].trim());return;}
+  const projectQuestion=message.match(/^(?:ask|inspect|help with)\s+project\s+(.+?)\s*:\s*(.+)$/i);
+  if(projectQuestion){await assistProject(projectQuestion[1].trim(),projectQuestion[2].trim());return;}
+  const projectTest=message.match(/^test\s+project\s+(.+?)\s+with\s+(.+)$/i);
+  if(projectTest){await testProject(projectTest[1].trim(),projectTest[2].trim());return;}
+  const saveNote=message.match(/^save\s+knowledge\s+(.+?)\s*:\s*(.+)$/i);
+  if(saveNote){await saveKnowledge(saveNote[1].trim(),saveNote[2].trim());return;}
+  const findNote=message.match(/^(?:find|search)\s+knowledge\s*:\s*(.+)$/i);
+  if(findNote){await searchKnowledge(findNote[1].trim());return;}
+  const codeInProject=message.match(/^(?:write|create|generate)\s+code\s+in\s+(.+?)\s+to\s+(.+?)\s*:\s*(.+)$/i);
+  if(codeInProject){await generateCodeTask(codeInProject[2].trim(),codeInProject[3].trim(),codeInProject[1].trim());return;}
+  const terminalMatch=message.match(/^(?:terminal|run terminal)\s*:\s*(.+)$/i);
+  if(terminalMatch){
+    $("terminalCommand").value=terminalMatch[1].trim();
+    await runTerminal();
+    return;
+  }
+  const openMatch=message.match(/^(?:open|launch|start)\s+app\s+(.+)$/i);
+  if(openMatch){await launchAppByName(openMatch[1].trim());return;}
+  const flatpakMatch=message.match(/^(install|remove|uninstall)\s+(?:app\s+)?flatpak\s+([A-Za-z0-9_][A-Za-z0-9_.-]{1,199})$/i);
+  if(flatpakMatch){
+    $("flatpakId").value=flatpakMatch[2];
+    await manageFlatpak(flatpakMatch[1].toLowerCase()==="install"?"install":"uninstall");
+    return;
+  }
+  const dnfMatch=message.match(/^(install|remove|uninstall)\s+(?:app\s+)?(?:dnf\s+)?([A-Za-z0-9][A-Za-z0-9_.+:-]{0,199})$/i);
+  if(dnfMatch){await manageDnf(dnfMatch[1].toLowerCase()==="install"?"install":"remove",dnfMatch[2]);return;}
+  const packageSearch=message.match(/^(?:search|find)\s+(?:dnf\s+)?packages?\s+(.+)$/i);
+  if(packageSearch){await searchPackages(packageSearch[1].trim());return;}
+  const downloadMatch=message.match(/^download\s+(https:\/\/\S+)$/i);
+  if(downloadMatch){await downloadFile(downloadMatch[1]);return;}
+  const researchMatch=message.match(/^(?:research|learn)\s*:\s*(.+)$/i);
+  if(researchMatch){await researchTopic(researchMatch[1].trim());return;}
+  const codeMatch=message.match(/^(?:write|create|generate)\s+code\s+(.+?)\s*:\s*(.+)$/i);
+  if(codeMatch){await generateCodeTask(codeMatch[1].trim(),codeMatch[2].trim());return;}
+  await chat(message);
+}
+$("dockMsg").addEventListener("keydown",event=>{
+  if(event.key==="Enter" && !event.shiftKey){
+    event.preventDefault();
+    sendDock();
+  }
+});
+
+
+
+let activeEngineeringProjectId="";
+async function createEngineeringPlan(){
+  const request=$("factoryRequest").value.trim();
+  if(request.length<10){$("factoryPlanOutput").textContent="Describe the engineering goal in more detail.";return;}
+  $("factoryPlanOutput").textContent="Sir, researching the design and preparing an engineering plan...";
+  try{
+    const d=await api("/engineering/plan",{method:"POST",headers:headers(),body:JSON.stringify({request,research:true})});
+    const p=d.plan;
+    activeEngineeringProjectId=p.id;
+    $("factoryProjectId").value=p.id;
+    $("factoryPlanOutput").textContent=JSON.stringify(p,null,2);
+    await loadEngineeringProjects();
+  }catch(e){$("factoryPlanOutput").textContent="Sir, "+e.message}
+}
+async function loadEngineeringProjects(){
+  try{
+    const d=await api("/engineering/projects",{headers:headers()});
+    const items=d.projects||[];
+    $("factoryProjectList").innerHTML=items.length?items.map(p=>
+      '<div class="panel" style="margin-top:8px;padding:10px"><b>'+escapeHtml(p.name)+'</b><p class="mini">'+escapeHtml(p.project_path)+' • '+escapeHtml(p.status)+' • '+p.file_count+' files</p><button class="btn" onclick="selectEngineeringProject(\''+p.id+'\')">OPEN PROJECT</button></div>'
+    ).join(""):"No saved engineering plans yet.";
+  }catch(e){$("factoryProjectList").textContent=e.message}
+}
+async function selectEngineeringProject(id){
+  activeEngineeringProjectId=id;
+  $("factoryProjectId").value=id;
+  $("dockReply").textContent="Sir, loading the engineering plan...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id),{headers:headers()});
+    $("factoryPlanOutput").textContent=JSON.stringify(d.plan,null,2);
+    $("dockReply").textContent="Sir, selected "+d.plan.name+". Project memory notes: "+(d.notes||[]).length+".";
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function generateEngineeringFiles(){
+  const id=$("factoryProjectId").value.trim();
+  if(!id)return;
+  const files=$("factoryFiles").value.split(",").map(x=>x.trim()).filter(Boolean);
+  const summary=files.length?files.join("\n"):"first five planned files";
+  if(!confirm("Sir, generate review-only code proposals for "+summary+"? No project files will be changed until you approve them."))return;
+  $("factoryGenerateOutput").textContent="Generating files sequentially...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/generate",{
+      method:"POST",headers:headers(),body:JSON.stringify({files:files.length?files:null,confirmed:true})
+    });
+    $("factoryGenerateOutput").textContent=JSON.stringify(d,null,2);
+    await refreshProposals();
+  }catch(e){$("factoryGenerateOutput").textContent="Sir, "+e.message}
+}
+async function validateEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  if(!id)return;
+  const profile=$("factoryProfile").value;
+  const files=$("factoryValidationFiles").value.split(",").map(x=>x.trim()).filter(Boolean);
+  const top_module=$("factoryTopModule").value.trim();
+  if(!confirm("Sir, run "+profile+" validation on the selected approved project files? This invokes the local compiler or DRC tool."))return;
+  $("factoryValidationOutput").textContent="Running validation...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/validate",{
+      method:"POST",headers:headers(),body:JSON.stringify({profile,files:files.length?files:null,top_module,confirmed:true})
+    });
+    $("factoryValidationOutput").textContent=JSON.stringify(d,null,2);
+  }catch(e){$("factoryValidationOutput").textContent="Sir, "+e.message}
+}
+
+
+async function buildEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  const command=$("factoryBuildCommand").value.trim();
+  if(!id||!command)return;
+  if(!confirm("Sir, execute this build command inside the selected project?\n\n"+command+"\n\nBuild scripts may execute project-defined code."))return;
+  $("factoryBuildOutput").textContent="Building project...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/build",{
+      method:"POST",headers:headers(),body:JSON.stringify({command,confirmed:true})
+    });
+    $("factoryBuildOutput").textContent=JSON.stringify(d,null,2);
+    $("dockReply").textContent="Sir, build status: "+d.status+".";
+  }catch(e){$("factoryBuildOutput").textContent="Sir, "+e.message}
+}
+async function runEngineeringTests(){
+  const id=$("factoryProjectId").value.trim();
+  const command=$("factoryTestCommand").value.trim();
+  if(!id||!command)return;
+  if(!confirm("Sir, run this test command in the selected engineering project? Project test code will execute.\n\n"+command))return;
+  $("factoryTestOutput").textContent="Running project tests...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/test",{
+      method:"POST",headers:headers(),body:JSON.stringify({command,confirmed:true})
+    });
+    $("factoryTestOutput").textContent=JSON.stringify(d,null,2);
+    $("dockReply").textContent=d.passed?"Sir, project tests passed.":"Sir, project tests failed. The result includes a diagnosis where available.";
+  }catch(e){$("factoryTestOutput").textContent="Sir, "+e.message}
+}
+async function saveEngineeringNote(){
+  const id=$("factoryProjectId").value.trim();
+  const title=$("factoryNoteTitle").value.trim();
+  const content=$("factoryNoteContent").value.trim();
+  if(!id||!title||!content)return;
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/notes",{
+      method:"POST",headers:headers(),body:JSON.stringify({title,content,source:"user_engineering_decision"})
+    });
+    $("factoryNotesOutput").textContent="Sir, project note saved: "+d.title;
+  }catch(e){$("factoryNotesOutput").textContent=e.message}
+}
+async function searchEngineeringNotes(){
+  const id=$("factoryProjectId").value.trim();
+  const q=$("factoryNoteQuery").value.trim();
+  if(!id||!q)return;
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/notes?q="+encodeURIComponent(q),{headers:headers()});
+    $("factoryNotesOutput").textContent=(d.notes||[]).map(n=>n.title+" ["+n.source+"]\n"+n.content).join("\n\n")||"No matching project notes.";
+  }catch(e){$("factoryNotesOutput").textContent=e.message}
+}
+async function publishEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  const repository=$("factoryRepo").value.trim();
+  const base_branch=$("factoryBaseBranch").value.trim()||"main";
+  if(!id||!repository)return;
+  if(!confirm("Sir, publish only approved and validated project files to "+repository+" and create a pull request against "+base_branch+"? This will push a new branch, but it will not merge the pull request."))return;
+  $("factoryPublishOutput").textContent="Checking approvals and validation evidence, then publishing...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/publish",{
+      method:"POST",headers:headers(),body:JSON.stringify({repository,base_branch,confirmed:true})
+    });
+    $("factoryPublishOutput").textContent=JSON.stringify(d,null,2);
+  }catch(e){$("factoryPublishOutput").textContent="Sir, "+e.message}
+}
+
+async function inspectCurrentApp(appName=""){
+  const projectPath=$("agentProjectPath")?.value||".";
+  const question=appName
+    ? "Explain "+appName+": what it is, what it is used for, its important features, and how I should start using it. Include official documentation and safety notes."
+    : "Identify my current active application if desktop metadata allows it. Explain what it is used for, its important features, how to use it, and where to find its official documentation.";
+  $("dockReply").textContent="Sir, identifying the app and researching its official documentation...";
+  if($("agentOutput")) $("agentOutput").textContent="Inspecting desktop and project context...";
+  try{
+    const d=await api("/agent/assist",{method:"POST",headers:headers(),body:JSON.stringify({
+      question,project_path:projectPath,app_name:appName,research:true,save_knowledge:true
+    })});
+    const links=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    const output=d.answer+"\n\nDetected app: "+(d.app_name||"Not identified")+
+      "\nProject: "+(d.project||"")+
+      "\nProject files inspected: "+(d.project_file_count||0)+
+      "\nKnowledge saved: "+(d.knowledge_saved?"yes":"no")+
+      "\n\nDocumentation sources:\n"+(links||"No search results returned.");
+    $("dockReply").textContent=output;
+    if($("agentOutput")) $("agentOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentOutput")) $("agentOutput").textContent=e.message;
+  }
+}
+async function assistProject(projectPath=".",question=null){
+  projectPath=projectPath||$("agentProjectPath").value||".";
+  question=question||$("agentQuestion").value.trim();
+  if(!question){$("dockReply").textContent="Sir, enter a project question first.";return;}
+  $("dockReply").textContent="Sir, reading the project structure, relevant source files and saved notes...";
+  if($("agentOutput")) $("agentOutput").textContent="Inspecting project and researching documentation...";
+  try{
+    const d=await api("/agent/assist",{method:"POST",headers:headers(),body:JSON.stringify({
+      question,project_path:projectPath,research:true,save_knowledge:false
+    })});
+    const links=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    const output=d.answer+"\n\nProject: "+(d.project||projectPath)+
+      "\nFiles indexed: "+(d.project_file_count||0)+
+      "\n\nSources:\n"+(links||"No sources found.");
+    $("dockReply").textContent=output;
+    if($("agentOutput")) $("agentOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentOutput")) $("agentOutput").textContent=e.message;
+  }
+}
+async function testProject(projectPath=".",command=null){
+  projectPath=projectPath||$("agentTestPath").value||".";
+  command=command||$("agentTestCommand").value.trim();
+  if(!command)return;
+  if(!confirm("Sir, run this project test command? It may execute the project's test code.\n\nFolder: "+projectPath+"\nCommand: "+command))return;
+  $("dockReply").textContent="Sir, running the project's test suite...";
+  if($("agentTestOutput")) $("agentTestOutput").textContent="Running tests...";
+  try{
+    const d=await api("/agent/project/test",{method:"POST",headers:headers(),body:JSON.stringify({
+      project_path:projectPath,command,confirmed:true
+    })});
+    const output=JSON.stringify(d.test_result,null,2)+(d.diagnosis?"\n\nJARVIS DIAGNOSIS\n"+d.diagnosis:"");
+    $("dockReply").textContent=d.test_result.passed
+      ? "Sir, project tests passed.\n"+output
+      : "Sir, tests did not pass. I analysed the output below.\n"+output;
+    if($("agentTestOutput")) $("agentTestOutput").textContent=$("dockReply").textContent;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentTestOutput")) $("agentTestOutput").textContent=e.message;
+  }
+}
+async function searchKnowledge(query=null){
+  query=query||$("knowledgeQuery").value.trim();
+  if(!query)return;
+  $("dockReply").textContent="Sir, searching your saved engineering knowledge...";
+  try{
+    const d=await api("/knowledge?q="+encodeURIComponent(query),{headers:headers()});
+    const results=d.results||[];
+    const output=results.length?results.map((item,i)=>
+      (i+1)+". "+item.title+" ["+item.source+"]\n"+item.content+"\n"+(item.url||"")
+    ).join("\n\n"):"No matching saved notes were found.";
+    $("dockReply").textContent=output;
+    if($("knowledgeOutput")) $("knowledgeOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("knowledgeOutput")) $("knowledgeOutput").textContent=e.message;
+  }
+}
+async function saveKnowledge(title=null,content=null){
+  title=title||$("knowledgeTitle").value.trim();
+  content=content||$("knowledgeContent").value.trim();
+  if(!title||!content){$("dockReply").textContent="Sir, enter both a note title and note content.";return;}
+  try{
+    const d=await api("/knowledge/save",{method:"POST",headers:headers(),body:JSON.stringify({
+      title,content,source:"user_engineering_note"
+    })});
+    const output="Sir, saved to your searchable JARVIS knowledge base: "+d.title;
+    $("dockReply").textContent=output;
+    if($("knowledgeSaveOutput")) $("knowledgeSaveOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("knowledgeSaveOutput")) $("knowledgeSaveOutput").textContent=e.message;
+  }
+}
+async function launchAppByName(query){
+  $("dockReply").textContent="Sir, finding the installed application...";
+  try{
+    const d=await api("/desktop/apps/search?q="+encodeURIComponent(query),{headers:headers()});
+    const matches=d.matches||[];
+    if(!matches.length){$("dockReply").textContent="Sir, I could not find an installed desktop launcher matching: "+query;return;}
+    let chosen=matches[0];
+    if(matches.length>1){
+      const options=matches.map((app,i)=>(i+1)+". "+app.name+" ["+app.id+"]").join("\n");
+      const answer=prompt("Sir, several applications match. Enter the number to open:\n\n"+options,"1");
+      if(answer===null)return;
+      const index=Number(answer)-1;
+      if(!Number.isInteger(index)||index<0||index>=matches.length){$("dockReply").textContent="Invalid application selection.";return;}
+      chosen=matches[index];
+    }
+    if(!confirm("Sir, open this application?\n\n"+chosen.name+"\n"+chosen.id))return;
+    const result=await api("/desktop/apps/launch",{method:"POST",headers:headers(),body:JSON.stringify({desktop_id:chosen.id,confirmed:true})});
+    $("dockReply").textContent=result.launched
+      ? "Sir, launched "+chosen.name+"."
+      : "Sir, the launcher returned an error: "+(result.stderr||result.stdout||"unknown error");
+    await loadDesktopApps();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function searchPackages(query){
+  $("dockReply").textContent="Sir, searching the Rocky Linux DNF repositories...";
+  try{
+    const d=await api("/packages/dnf/search",{method:"POST",headers:headers(),body:JSON.stringify({query})});
+    $("dockReply").textContent=(d.stdout||d.stderr||"No package matches.")+"\n\nTo install, type: install app dnf package-name";
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function manageDnf(action,packageName){
+  const verb=action==="install"?"install":"remove";
+  if(!confirm("Sir, confirm that I should "+verb+" this RPM package through the system authentication prompt?\n\n"+packageName))return;
+  $("dockReply").textContent="Sir, requesting PolicyKit authorization for DNF...";
+  try{
+    const d=await api("/packages/dnf/"+(action==="install"?"install":"remove"),{
+      method:"POST",headers:headers(),body:JSON.stringify({package:packageName,confirmed:true})
+    });
+    $("dockReply").textContent=JSON.stringify(d,null,2);
+    await loadDesktopApps();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function downloadFile(url){
+  if(!confirm("Sir, download this exact HTTPS URL into ~/Downloads/JARVIS? The file will not be opened or executed.\n\n"+url))return;
+  $("dockReply").textContent="Sir, downloading the approved file...";
+  try{
+    const d=await api("/downloads",{method:"POST",headers:headers(),body:JSON.stringify({url,confirmed:true})});
+    $("dockReply").textContent="Sir, download complete.\nFile: "+d.filename+"\nSaved: "+d.path+"\nSize: "+d.bytes+" bytes\nSHA-256: "+d.sha256+"\n"+d.note;
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function researchTopic(topic){
+  $("dockReply").textContent="Sir, searching online and preparing a sourced note...";
+  try{
+    const d=await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic,save:true})});
+    const sources=(d.sources||[]).slice(0,5).map(item=>item.title+" — "+item.url).join("\n");
+    $("dockReply").textContent="Sir, "+(d.note?.summary||"Research complete.")+"\n\nSources:\n"+sources+"\n\nSaved to JARVIS knowledge.";
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function generateCodeTask(path,task,projectPath="."){
+  const cleanProject=String(projectPath||".").replace(/\/+$/,"");
+  const cleanPath=String(path||"").replace(/^\/+/, "");
+  const targetPath=cleanProject && cleanProject!=="." && !cleanPath.startsWith(cleanProject+"/")
+    ? cleanProject+"/"+cleanPath : cleanPath;
+  if(!confirm("Sir, generate a context-aware code draft for "+targetPath+"? It will be saved for review and not applied automatically."))return;
+  $("dockReply").textContent="Sir, reading project files, saved knowledge and documentation...";
+  try{
+    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path:targetPath,task,project_path:projectPath,research:true})});
+    const sourceText=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    $("dockReply").textContent="Sir, a context-aware code proposal is ready.\nProject: "+(d.project||projectPath)+"\nPath: "+d.path+"\nProposal ID: "+d.id+"\n\nPreview:\n"+(d.preview||"")+"\n\nDocumentation:\n"+sourceText+"\n\nOpen SELF-MODIFICATION to review and approve it.";
+    await refreshProposals();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+
+async function loadDesktopApps(){
+  try{
+    const d=await api("/desktop/apps",{headers:headers()});
+    const running=d.running_apps||[];
+    const processes=d.running_processes||[];
+    const panel=$("dockAppsPanel");
+    const runningHtml=running.length
+      ? running.map(app=>"<li><b>"+escapeHtml(app.name)+"</b>"+(app.description?" — "+escapeHtml(app.description):"")+"</li>").join("")
+      : "<li>No recognised desktop apps are currently running.</li>";
+    const processHtml=processes.slice(0,35).map(name=>"<li>"+escapeHtml(name)+"</li>").join("");
+    const active=d.active_window||{};
+    const activeHtml=active.available
+      ? "<b>Active window (X11)</b><p>"+escapeHtml(active.title||"Unknown title")+" — "+escapeHtml(active.process||"unknown process")+"</p>"
+      : "<b>Active window</b><p>"+escapeHtml(active.reason||"Unavailable in this desktop session.")+"</p>";
+    panel.innerHTML=activeHtml+"<b>Running desktop apps: "+running.length+"</b><ul>"+runningHtml+"</ul><b>Observed process names</b><ul>"+processHtml+"</ul><div class='mini'>Installed launchers detected: "+Number(d.installed_app_count||0)+". Metadata only; no screen contents are captured.</div>";
+    $("tokenStatus").textContent="CONNECTED • "+running.length+" APPS RUNNING";
+  }catch(e){
+    $("dockAppsPanel").textContent="Desktop inventory unavailable: "+e.message;
+  }
+}
+function toggleApps(){
+  const panel=$("dockAppsPanel");
+  panel.hidden=!panel.hidden;
+  if(!panel.hidden) loadDesktopApps();
+}
+async function runTerminal(){
+  const command=$("terminalCommand").value.trim();
+  if(!command) return;
+  if(!confirm("Sir, allow JARVIS to run this exact command inside its project folder?\n\n"+command)) return;
+  $("terminalout").textContent="Running...";
+  $("dockReply").textContent="Sir, running the approved terminal command...";
+  try{
+    const d=await api("/terminal/run",{method:"POST",headers:headers(),body:JSON.stringify({command,cwd:".",confirmed:true})});
+    $("terminalout").textContent=JSON.stringify(d,null,2);
+    $("dockReply").textContent="Sir, command finished with exit code "+d.returncode+".\n"+(d.stdout||d.stderr||"No output.");
+  }catch(e){
+    $("terminalout").textContent=e.message;
+    $("dockReply").textContent="Sir, "+e.message;
+  }
+}
+async function manageFlatpak(action){
+  const application_id=$("flatpakId").value.trim();
+  if(!application_id) return;
+  const verb=action==="install"?"install":"remove";
+  if(!confirm("Sir, confirm that JARVIS should "+verb+" this user-level Flatpak?\n\n"+application_id)) return;
+  $("flatpakout").textContent="Working...";
+  try{
+    const d=await api("/desktop/apps/"+(action==="install"?"install":"uninstall"),{
+      method:"POST",headers:headers(),body:JSON.stringify({application_id,confirmed:true})
+    });
+    $("flatpakout").textContent=JSON.stringify(d,null,2);
+    await loadDesktopApps();
+  }catch(e){$("flatpakout").textContent=e.message}
+}
+async function proposeCode(){
+  const path=$("codePath").value.trim();
+  const new_content=$("codeContent").value;
+  const reason=$("codeReason").value.trim();
+  if(!path || !new_content){$("codeProposalOut").textContent="Enter a path and code first.";return;}
+  if(!confirm("Sir, create a review proposal for "+path+"? The file will not change until you approve it.")) return;
+  $("codeProposalOut").textContent="Creating proposal...";
+  try{
+    const d=await api("/code/propose",{method:"POST",headers:headers(),body:JSON.stringify({path,new_content,reason})});
+    $("codeProposalOut").textContent=JSON.stringify(d,null,2);
+    await refreshProposals();
+  }catch(e){$("codeProposalOut").textContent=e.message}
+}
+
 </script>
 </body></html>
