@@ -40,6 +40,14 @@ cd ~/Works/Darshan-JARVIS-2.0
 bash scripts/start_desktop.sh
 ```
 
+To make the companion launch automatically after you sign in to GNOME:
+
+```bash
+bash scripts/enable_desktop_autostart.sh
+```
+
+This creates a user-level XDG autostart entry. Remove `~/.config/autostart/darshan-jarvis.desktop` to disable it.
+
 The regular browser dashboard also has the fixed chat bar at http://127.0.0.1:8787.
 
 ## Commands you can type in the persistent chat bar
