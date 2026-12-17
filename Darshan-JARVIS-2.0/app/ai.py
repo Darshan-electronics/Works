@@ -160,7 +160,7 @@ async def embed(text):
         return data.get("embeddings", [None])[0]
 
 
-async def generate_code(task, path):
+async def generate_code(task, path, context=None):
     """Generate a complete source-file draft; caller must store it as an approval proposal."""
     if not task.strip() or not path.strip():
         raise ValueError("A code task and destination path are required.")
@@ -174,10 +174,11 @@ background activity unless the user explicitly requested a safe, reviewed featur
 Do not claim that code was run or tested. Do not invent dependencies; use the
 project's existing stack when known. If the requested task is underspecified,
 make conservative assumptions and document them in code comments."""
+    context_text = json.dumps(context or {}, ensure_ascii=False)[:7000]
     raw = await chat(
         [
-            {"role": "system", "content": system},
-            {"role": "user", "content": f"Destination path: {path}\nTask:\n{task}"},
+            {"role": "system", "content": system + "\\nUse the supplied project snapshot, existing files, saved knowledge, and documentation sources to match the project's current architecture and conventions. Do not invent APIs or dependencies."},
+            {"role": "user", "content": f"Destination path: {path}\\nTask:\\n{task}\\n\\nProject and research context:\\n{context_text}"},
         ],
         temperature=0.1,
         max_tokens=int(os.getenv("JARVIS_CODE_MAX_TOKENS", "2048")),
