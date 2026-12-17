@@ -1,3 +1,6 @@
+import asyncio
+import os
+import time
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,11 +49,80 @@ def auth(authorization: str | None):
 def startup():
     init_knowledge()
     audit("server_start", "LOW", "ok", "JARVIS started")
+    idle_minutes = max(10, min(240, int(os.getenv("JARVIS_LEARNING_IDLE_MINUTES", "30"))))
+    asyncio.create_task(
+        background_learning_loop(
+            lambda: (time.monotonic() - _last_user_activity) >= idle_minutes * 60
+        )
+    )
 
 @app.get("/health")
 def health():
     return {"ok": True, "ai": __import__("os").getenv("AI_PROVIDER", "ollama"),
             "web_research": get_web_research_enabled()}
+
+@app.get("/desktop/apps")
+def desktop_apps(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    return desktop_snapshot()
+
+
+class TerminalRunRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=1500)
+    cwd: str = Field(default=".", max_length=1000)
+    confirmed: bool = False
+
+
+@app.post("/terminal/run")
+def terminal_run(req: TerminalRunRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Run this exact command only after explicit user approval.")
+    result = run_safe_command(req.command, req.cwd)
+    audit("terminal_command", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.command[:500])
+    return result
+
+
+class FlatpakActionRequest(BaseModel):
+    application_id: str = Field(min_length=3, max_length=200)
+    confirmed: bool = False
+
+
+@app.post("/desktop/apps/install")
+def desktop_app_install(req: FlatpakActionRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Installing this Flatpak requires explicit user approval.")
+    result = install_flatpak(req.application_id)
+    audit("app_install", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.application_id)
+    return result
+
+
+@app.post("/desktop/apps/uninstall")
+def desktop_app_uninstall(req: FlatpakActionRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Removing this Flatpak requires explicit user approval.")
+    result = uninstall_flatpak(req.application_id)
+    audit("app_uninstall", "HIGH", "completed" if result["returncode"] == 0 else "failed", req.application_id)
+    return result
+
+
+@app.get("/learning/status")
+def learning_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    interests = os.getenv(
+        "JARVIS_INTERESTS",
+        "VLSI semiconductor design and ASIC physical design;quantum computing hardware and quantum control electronics;AI accelerators and electronics engineering;embedded systems robotics and FPGA design",
+    )
+    return {
+        "enabled": os.getenv("JARVIS_BACKGROUND_LEARNING", "true").lower() in {"1", "true", "yes", "on"},
+        "idle_minutes": int(os.getenv("JARVIS_LEARNING_IDLE_MINUTES", "30")),
+        "interval_hours": int(os.getenv("JARVIS_LEARNING_INTERVAL_HOURS", "6")),
+        "interests": [item.strip() for item in interests.split(";") if item.strip()],
+        "mode": "source-backed summaries stored in local knowledge; model weights are not retrained",
+    }
+
 
 @app.get("/research/status")
 async def research_status():
@@ -91,10 +163,16 @@ def ui_session(request: Request):
 
 @app.post("/chat")
 async def chat(req: ChatRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
     auth(authorization)
+    _last_user_activity = time.monotonic()
     memories = search_memories(req.message)
     knowledge = search_knowledge(req.message)
-    context = {"memories": memories, "knowledge": knowledge}
+    try:
+        desktop = desktop_snapshot()
+    except Exception as exc:
+        desktop = {"error": f"Desktop inventory unavailable: {type(exc).__name__}"}
+    context = {"memories": memories, "knowledge": knowledge, "desktop": desktop}
     result = await answer(req.message, context)
     audit("chat", "LOW", "ok", req.message[:300])
     return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
