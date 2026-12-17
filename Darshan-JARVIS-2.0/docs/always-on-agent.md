@@ -102,7 +102,8 @@ The Project Factory turns a plain-language engineering request into a saved proj
 
 1. **Plan** — creates a structured plan with objective, requirements, architecture, interfaces, components, risks, acceptance criteria and a bounded file plan. Optional documentation search runs through the configured SearXNG endpoint(s).
 2. **Generate** — creates up to five file proposals per batch. Every file is a separate Self-Modification proposal. No source file is changed until it is individually approved.
-3. **Validate** — records the exact SHA-256 hashes of validated source files. Current profiles:
+3. **Build** — executes one allow-listed build command inside the project folder after confirmation: make, ninja, cmake --build, npm run build, cargo build, idf.py build, PlatformIO, west or gradle. Build logs are saved to project memory. It does not automatically install dependencies.
+4. **Validate** — records the exact SHA-256 hashes of validated source files. Current profiles:
    - Python compile
    - JavaScript syntax and TypeScript compiler check
    - C/C++ syntax-only compile
@@ -112,9 +113,9 @@ The Project Factory turns a plain-language engineering request into a saved proj
    - Yosys hierarchy/proc/check flow
    - ngspice batch simulation
    - KiCad PCB DRC and schematic ERC
-4. **Test** — runs pytest, npm test, npm run test or node --test after confirmation and stores the result/diagnosis in project memory.
-5. **Remember** — each engineering project has its own SQLite-backed note namespace for interface decisions, pin mappings, validation runs, failures and design assumptions.
-6. **Publish** — creates a Git branch and pull request. It will only include planned text files that have an APPLIED proposal and a successful validation hash matching the current file bytes. It never merges the PR.
+5. **Test** — runs pytest, npm test, npm run test or node --test after confirmation and stores the result/diagnosis in project memory.
+6. **Remember** — each engineering project has its own SQLite-backed note namespace for interface decisions, pin mappings, build/test/validation runs, failures and design assumptions.
+7. **Publish** — creates a Git branch and pull request. It will only include planned text files that have an APPLIED proposal and a successful validation hash matching the current file bytes. It never merges the PR.
 
 ### Use the Project Factory UI
 
@@ -126,7 +127,7 @@ Open **PROJECT FACTORY** in the JARVIS dashboard. Enter a project request, creat
 - generate project followed by a 32-character project ID
 - run project tests followed by a 32-character project ID and a colon, then python -m pytest -q
 
-The UI exposes validation, project notes and GitHub publishing controls.
+The UI exposes build, validation/simulation, project tests, project notes and GitHub publishing controls.
 
 ### GitHub configuration
 
