@@ -82,20 +82,26 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
             for path in files:
                 results.append(_run([node, "--check", str(path)], root))
     elif profile == "c":
-        compiler = shutil.which("gcc") or shutil.which("clang")
+        has_cpp = any(path.suffix.lower() in {".cpp", ".hpp"} for path in files)
+        compiler = (
+            shutil.which("g++") or shutil.which("clang++")
+            if has_cpp
+            else shutil.which("gcc") or shutil.which("clang")
+        )
         if not compiler:
-            results.append({"ok": False, "returncode": 127, "stderr": "gcc or clang is not installed"})
+            results.append({"ok": False, "returncode": 127, "stderr": "A suitable C/C++ compiler is not installed"})
         else:
             source = [str(path) for path in files if path.suffix.lower() in {".c", ".cpp"}]
             if not source:
                 raise ValueError("Select at least one .c or .cpp translation unit.")
-            results.append(_run([compiler, "-std=c11", "-Wall", "-Wextra", "-fsyntax-only", *source], root))
+            standard = "-std=c++17" if has_cpp else "-std=c11"
+            results.append(_run([compiler, standard, "-Wall", "-Wextra", "-fsyntax-only", *source], root))
     elif profile == "hdl":
         compiler = shutil.which("iverilog")
         if not compiler:
             results.append({"ok": False, "returncode": 127, "stderr": "iverilog is not installed"})
         else:
-            if not top_module or not top_module.replace("_", "a").isalnum():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top_module):
                 raise ValueError("Enter a valid HDL top-module identifier.")
             results.append(_run([compiler, "-g2012", "-tnull", "-s", top_module, *[str(path) for path in files]], root))
     elif profile == "yosys":
@@ -103,7 +109,7 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
         if not yosys:
             results.append({"ok": False, "returncode": 127, "stderr": "yosys is not installed"})
         else:
-            if not top_module or not top_module.replace("_", "a").isalnum():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top_module):
                 raise ValueError("Enter a valid HDL top-module identifier.")
             source_list = " ".join('"' + path.relative_to(root).as_posix().replace('"', '') + '"' for path in files)
             script = f"read_verilog -sv {source_list}; hierarchy -check -top {top_module}; proc; check"
