@@ -3,6 +3,10 @@ import unittest
 from app.services.terminal_guard import validate_command
 from app.services.dnf_manager import _package_name
 from app.services.download_manager import _public_https_url, _filename
+from app.services.project_context import safe_project_path, _walk_files
+from app.services.terminal_guard import run_project_tests
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 class TerminalGuardTests(unittest.TestCase):
@@ -53,6 +57,45 @@ class DownloadValidationTests(unittest.TestCase):
             _filename("https://example.com/a.zip", 'attachment; filename="../../evil file.zip"'),
             "evil file.zip",
         )
+
+
+class ProjectContextTests(unittest.TestCase):
+    def test_rejects_project_path_escape(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp) / "workspace"
+            root.mkdir()
+            with self.assertRaises(ValueError):
+                safe_project_path("../outside", root=root)
+
+    def test_accepts_project_inside_workspace(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp) / "workspace"
+            project = root / "demo"
+            project.mkdir(parents=True)
+            self.assertEqual(safe_project_path("demo", root=root), project.resolve())
+
+    def test_ignores_env_and_dependency_folders(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text("Demo project", encoding="utf-8")
+            (root / ".env").write_text("TOKEN=do-not-read", encoding="utf-8")
+            dependency = root / "node_modules" / "pkg"
+            dependency.mkdir(parents=True)
+            (dependency / "index.js").write_text("ignored", encoding="utf-8")
+            files = [item.relative_to(root).as_posix() for item in _walk_files(root)]
+            self.assertIn("README.md", files)
+            self.assertNotIn(".env", files)
+            self.assertNotIn("node_modules/pkg/index.js", files)
+
+
+class ProjectTestCommandTests(unittest.TestCase):
+    def test_rejects_non_test_command(self):
+        with self.assertRaises(ValueError):
+            run_project_tests("rm -rf .", cwd=".")
+
+    def test_rejects_general_shell_command(self):
+        with self.assertRaises(ValueError):
+            run_project_tests("python3 -c print(1)", cwd=".")
 
 
 if __name__ == "__main__":
