@@ -38,8 +38,11 @@ def _source_files(plan: dict, names: list[str] | None, profile: str) -> list[Pat
         relative = Path(name)
         if relative.is_absolute() or ".." in relative.parts:
             raise ValueError("Project source path traversal is not allowed.")
-        path = (root / relative).resolve()
-        if root not in path.parents or not path.is_file() or path.is_symlink():
+        candidate = root / relative
+        if candidate.is_symlink():
+            raise ValueError(f"Project source symlinks are not allowed: {name}")
+        path = candidate.resolve()
+        if root not in path.parents or not path.is_file():
             raise ValueError(f"Project source file is missing or outside the project: {name}")
         if path.suffix.lower() not in PROFILE_EXTENSIONS[profile]:
             raise ValueError(f"{name} is not supported by the {profile} validation profile.")
@@ -101,6 +104,9 @@ def _check_spice_netlist(path: Path, root: Path) -> None:
             output_path = Path(tokens[1])
             if output_path.is_absolute() or ".." in output_path.parts:
                 raise ValueError(f"SPICE output path escapes the project folder at line {line_number}.")
+            resolved_output = (root / output_path).resolve()
+            if root not in resolved_output.parents:
+                raise ValueError(f"SPICE output path resolves outside the project at line {line_number}.")
 
 
 def validate_engineering_project(plan: dict, profile: str, names: list[str] | None = None, top_module: str = "") -> dict:
