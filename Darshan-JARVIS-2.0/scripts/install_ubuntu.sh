@@ -77,7 +77,7 @@ for i in $(seq 1 20); do
   sleep 1
 done
 
-ollama pull qwen3.5:9b
+ollama pull qwen3.5:2b
 ollama pull embeddinggemma
 
 python -m compileall -q app

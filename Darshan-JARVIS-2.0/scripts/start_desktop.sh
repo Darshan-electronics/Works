@@ -1,42 +1,52 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+mkdir -p "$ROOT/logs"
+exec >>"$ROOT/logs/jarvis-desktop.log" 2>&1
 
-if [ ! -x ".venv/bin/python" ]; then
-  echo "JARVIS Python environment is missing. Run ./install.sh first."
+echo "[$(date --iso-8601=seconds)] Starting DARSHAN JARVIS desktop..."
+
+if [[ ! -x "$ROOT/.venv/bin/uvicorn" ]]; then
+  echo "ERROR: JARVIS Python environment is missing. Run scripts/install_rocky.sh."
+  command -v notify-send >/dev/null 2>&1 && notify-send "DARSHAN JARVIS" "Setup is incomplete. Run scripts/install_rocky.sh."
   exit 1
 fi
 
 if ! command -v npm >/dev/null 2>&1; then
-  echo "npm is missing. Run the installer again."
+  echo "ERROR: npm is missing. Re-run the Rocky Linux installer."
+  command -v notify-send >/dev/null 2>&1 && notify-send "DARSHAN JARVIS" "npm is missing. Re-run the installer."
   exit 1
 fi
 
-if [ ! -d desktop/node_modules/electron ]; then
-  echo "Installing desktop shell..."
-  (cd desktop && npm install)
+if [[ ! -d "$ROOT/desktop/node_modules/electron" ]]; then
+  echo "ERROR: Electron is not installed. Run scripts/install_rocky.sh."
+  command -v notify-send >/dev/null 2>&1 && notify-send "DARSHAN JARVIS" "Desktop components are missing. Re-run the installer."
+  exit 1
 fi
 
-# Electron's Chromium sandbox on Linux requires the helper to be root-owned
-# with the setuid bit. Repair it when npm installed the helper with normal user
-# permissions. This keeps the Chromium sandbox enabled instead of using --no-sandbox.
-SANDBOX_HELPER="$ROOT/desktop/node_modules/electron/dist/chrome-sandbox"
-if [ -f "$SANDBOX_HELPER" ]; then
-  OWNER="$(stat -c '%U:%G' "$SANDBOX_HELPER" 2>/dev/null || true)"
-  MODE="$(stat -c '%a' "$SANDBOX_HELPER" 2>/dev/null || true)"
-  if [ "$OWNER" != "root:root" ] || [ "$MODE" != "4755" ]; then
-    echo "Repairing Electron Linux sandbox helper permissions..." 
-    sudo chown root:root "$SANDBOX_HELPER"
-    sudo chmod 4755 "$SANDBOX_HELPER"
+# The user service owns the backend lifecycle. Never launch a second Uvicorn
+# process here; that could conflict with systemd's restart policy.
+if command -v systemctl >/dev/null 2>&1 && systemctl --user cat jarvis.service >/dev/null 2>&1; then
+  systemctl --user start jarvis.service || true
+fi
+
+echo "Waiting for the JARVIS backend..."
+ready=false
+for attempt in $(seq 1 60); do
+  if curl -fsS --max-time 2 http://127.0.0.1:8787/health >/dev/null 2>&1; then
+    ready=true
+    break
   fi
+  sleep 1
+done
+
+if [[ "$ready" != true ]]; then
+  echo "ERROR: JARVIS backend did not become ready. Check: systemctl --user status jarvis"
+  command -v notify-send >/dev/null 2>&1 && notify-send "DARSHAN JARVIS startup issue" "The backend did not become ready. Check the JARVIS user service."
+  exit 1
 fi
 
-if ! curl -fsS http://127.0.0.1:8787/health >/dev/null 2>&1; then
-  echo "Starting JARVIS server..."
-  nohup "$ROOT/.venv/bin/uvicorn" app.main:app --host 127.0.0.1 --port 8787 >"$ROOT/logs/jarvis.log" 2>&1 &
-  echo $! >"$ROOT/logs/jarvis.pid"
-  sleep 2
-fi
-
-exec npm --prefix desktop start
+echo "Backend is ready; launching desktop application."
+exec npm --prefix "$ROOT/desktop" start

@@ -1,0 +1,143 @@
+name: JARVIS CI
+
+on:
+  push:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  pull_request:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Darshan-JARVIS-2.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal test dependencies
+        run: python -m pip install --upgrade pip httpx fastapi python-dotenv
+      - name: Compile application and tests
+        run: python -m compileall -q app tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Electron main and preload syntax
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
+      - name: Extract and check dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("frontend/index.html").read_text(encoding="utf-8")
+          if "<script>" not in html or "</script>" not in html:
+              raise SystemExit("Dashboard inline script tag not found")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-dashboard.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-dashboard.js
+      - name: Verify floating widget JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("frontend/widget.html").read_text(encoding="utf-8")
+          if "<script>" not in html or "</script>" not in html:
+              raise SystemExit("Floating widget script tag not found")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-widget.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-widget.js
+      - name: Verify Hybrid Voice V3 is the default UI
+        run: |
+          grep -Fq 'HYBRID VOICE · V3' frontend/index.html
+          grep -Fq '<section id="voiceMode" class="section active vc-landing">' frontend/index.html
+          grep -Fq '<section id="missionControl" class="section">' frontend/index.html
+          grep -Fq 'vc-health-strip' frontend/index.html
+          grep -Fq 'voiceQuickAsk' frontend/index.html
+          grep -Fq 'jarvis-screen-awareness-2026-12-17' desktop/main.js
+          grep -Fq 'Cache-Control' app/main.py
+      - name: Verify offline hands-free voice and Piper integration
+        run: |
+          grep -Fq 'id="voicePauseToggle"' frontend/index.html
+          grep -Fq 'function toggleHandsFree()' frontend/index.html
+          grep -Fq 'function scheduleHandsFreeRestart' frontend/index.html
+          grep -Fq 'VAD_SILENCE_MS' frontend/index.html
+          if grep -Fq 'id="voiceOutputToggle"' frontend/index.html || grep -Fq 'id="voiceButtonLabel"' frontend/index.html; then
+            echo "Duplicate voice controls must not return."
+            exit 1
+          fi
+          grep -Fq 'piper_tts' app/services/voice_service.py
+          grep -Fq 'piper-tts>=1.9.0' requirements.txt
+          grep -Fq 'piper_tts.download_voices' scripts/setup_voice.sh
+      - name: Verify persistent screen awareness and admin-only approvals
+        run: |
+          test -f frontend/widget.html
+          grep -Fq 'persistMode: "persistent"' desktop/main.js
+          grep -Fq 'let screenAwarenessEnabled = true;' desktop/main.js
+          if grep -Fq 'saved.screenAwarenessEnabled' desktop/main.js; then
+            echo "Screen awareness must default on at every launch."
+            exit 1
+          fi
+          grep -Fq 'getScreenSources' desktop/main.js
+          grep -Fq 'safeStorage.encryptString' desktop/main.js
+          grep -Fq 'jarvis:get-screen-context' desktop/main.js
+          grep -Fq 'getScreenContext' desktop/preload.js
+          grep -Fq 'showFloatingWidget' desktop/preload.js
+          grep -Fq 'function showFloatingJarvis' frontend/index.html
+          grep -Fq 'id="vcScreenToggle"' frontend/index.html
+          grep -Fq '("/widget", "GET")' app/main.py
+          grep -Fq 'async function refreshSessionToken' frontend/index.html
+          grep -Fq 'r.status===401&&d.detail==="Invalid JARVIS token"' frontend/index.html
+          grep -Fq 'function collectPromptImages' frontend/index.html
+          grep -Fq 'images:await collectPromptImages()' frontend/index.html
+          grep -Fq '"46.0.0-beta.5"' desktop/package.json
+          grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
+          grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
+          grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py
+      - name: Verify Project Engineer repair safeguards
+        run: |
+          test -f app/services/project_engineer.py
+          test -f tests/test_project_engineer.py
+          grep -Fq '"name": "project_engineer"' app/services/agent_runtime.py
+          grep -Fq 'apply_project_patch' app/services/agent_runtime.py
+          grep -Fq 'POST_CHANGE_CHECKS_FAILED' app/services/project_engineer.py
+          grep -Fq 'APPROVED_BRANCH = "jarvis/reliability-foundation"' app/services/project_engineer.py
+          grep -Fq 'JARVIS_ALLOW_CLOUD_CODE_REVIEW' app/services/project_engineer.py
+      - name: Check installer and launcher shell syntax
+        run: for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Verify desktop sign-in startup configuration
+        run: |
+          grep -Fq 'X-GNOME-Autostart-enabled=true' scripts/enable_desktop_autostart.sh
+          grep -Fq 'Sir, any help?' desktop/main.js
+          grep -Fq 'systemctl --user start jarvis.service' scripts/start_desktop.sh
+          if grep -Eq 'sudo|run_privileged' scripts/start_desktop.sh; then
+            echo "Desktop launcher must not request sudo at login."
+            exit 1
+          fi
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Build Android debug APK
+        run: gradle -p Darshan-JARVIS-2.0/android :app:assembleDebug

@@ -8,7 +8,6 @@ a lossy server-side audio conversion step.
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import os
 from typing import Awaitable, Callable
@@ -69,12 +68,18 @@ async def run_call_bridge(
                 }))
 
         async def twilio_to_stt() -> None:
-            nonlocal stream_sid
+            nonlocal stream_sid, call_sid
             async for raw in twilio_ws.iter_text():
                 event = json.loads(raw)
                 kind = event.get("event")
                 if kind == "start":
-                    stream_sid = event.get("start", {}).get("streamSid") or event.get("streamSid")
+                    start = event.get("start", {})
+                    stream_sid = start.get("streamSid") or event.get("streamSid")
+                    call_sid = start.get("callSid") or call_sid
+                    custom = start.get("customParameters") or {}
+                    initial_message = str(custom.get("opening", "")).strip()
+                    if initial_message:
+                        await send_tts(initial_message[:1500])
                 elif kind == "media":
                     payload = event.get("media", {}).get("payload")
                     if payload:

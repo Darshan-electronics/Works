@@ -11,3 +11,6 @@ qiskit
 qiskit-aer
 numpy
 pandas
+ddgs>=9.16.1
+vosk>=0.3.45
+piper-tts>=1.9.0
