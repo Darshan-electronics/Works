@@ -50,7 +50,7 @@ class DownloadValidationTests(unittest.TestCase):
 
     def test_sanitizes_download_filename(self):
         self.assertEqual(
-            _filename("https://example.com/a.zip", "../../evil file.zip"),
+            _filename("https://example.com/a.zip", 'attachment; filename="../../evil file.zip"'),
             "evil file.zip",
         )
 
