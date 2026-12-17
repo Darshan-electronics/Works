@@ -95,6 +95,52 @@ Project paths are relative to the configured JARVIS workspace (default: `Darshan
 - Code generation creates review proposals only. It does not claim tests passed until a confirmed test run returns a passing result.
 - Documentation research depends on the configured SearXNG search endpoint(s). Search results are references, not proof that every result is official or current.
 
+ 
+## Engineering Project Factory
+
+The Project Factory turns a plain-language engineering request into a saved project lifecycle:
+
+1. **Plan** — creates a structured plan with objective, requirements, architecture, interfaces, components, risks, acceptance criteria and a bounded file plan. Optional documentation search runs through the configured SearXNG endpoint(s).
+2. **Generate** — creates up to five file proposals per batch. Every file is a separate Self-Modification proposal. No source file is changed until it is individually approved.
+3. **Validate** — records the exact SHA-256 hashes of validated source files. Current profiles:
+   - Python compile
+   - JavaScript syntax and TypeScript compiler check
+   - C/C++ syntax-only compile
+   - Icarus Verilog/SystemVerilog compile
+   - Icarus Verilog simulation (compile plus vvp run; use the testbench module as top)
+   - Verilator lint
+   - Yosys hierarchy/proc/check flow
+   - ngspice batch simulation
+   - KiCad PCB DRC and schematic ERC
+4. **Test** — runs pytest, npm test, npm run test or node --test after confirmation and stores the result/diagnosis in project memory.
+5. **Remember** — each engineering project has its own SQLite-backed note namespace for interface decisions, pin mappings, validation runs, failures and design assumptions.
+6. **Publish** — creates a Git branch and pull request. It will only include planned text files that have an APPLIED proposal and a successful validation hash matching the current file bytes. It never merges the PR.
+
+### Use the Project Factory UI
+
+Open **PROJECT FACTORY** in the JARVIS dashboard. Enter a project request, create the plan, then use its project ID to generate proposals, approve them in **SELF-MODIFICATION**, run the correct validation profile(s), and publish.
+
+### Typed commands
+
+- build project: create an STM32F103 CAN ECU with ADC temperature and potentiometer inputs
+- generate project followed by a 32-character project ID
+- run project tests followed by a 32-character project ID and a colon, then python -m pytest -q
+
+The UI exposes validation, project notes and GitHub publishing controls.
+
+### GitHub configuration
+
+To enable pull-request publishing on the Rocky Linux machine, set a GitHub token in the local .env file. Use a fine-grained token restricted to the target repository with **Contents: Read and write** and **Pull requests: Read and write** permissions. Never commit the token, print it in logs, or paste it into project memory. The publisher always creates a branch and PR; it does not push directly to the default branch or merge.
+
+### Scope and validation notes
+
+- Project files are generated under workspace/engineering_projects/<project-slug-and-id>/.
+- The project scanner excludes hidden directories, dependency trees, build outputs, model/data folders and likely secrets.
+- HDL simulation runs the generated testbench executable in a temporary directory; it does not program an FPGA or connect physical hardware.
+- Yosys checks are a synthesis front-end flow, not timing closure or physical design.
+- ngspice and KiCad checks require those tools to be installed locally. A missing tool is reported as a failed check, not silently skipped.
+- GitHub publishing supports bounded UTF-8 text files only. Binary deliverables, secrets, and unapproved files are excluded.
+
 ## Configure research interests
 
 Optional settings can be added to the project's .env file:
