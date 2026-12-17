@@ -11,11 +11,16 @@ from .engineering_pipeline import project_root
 
 PROFILE_EXTENSIONS = {
     "python": {".py"},
-    "javascript": {".js", ".ts"},
+    "javascript": {".js"},
+    "typescript": {".ts", ".tsx"},
     "c": {".c", ".cpp", ".h", ".hpp"},
     "hdl": {".v", ".sv", ".vh"},
+    "hdl_sim": {".v", ".sv", ".vh"},
+    "verilator": {".v", ".sv", ".vh"},
     "yosys": {".v", ".sv", ".vh"},
+    "ngspice": {".cir", ".sp", ".spice"},
     "kicad": {".kicad_pcb"},
+    "kicad_erc": {".kicad_sch"},
 }
 
 
@@ -83,6 +88,13 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
         else:
             for path in files:
                 results.append(_run([node, "--check", str(path)], root))
+
+    elif profile == "typescript":
+        compiler = shutil.which("tsc")
+        if not compiler:
+            results.append({"ok": False, "returncode": 127, "stderr": "TypeScript compiler (tsc) is not installed"})
+        else:
+            results.append(_run([compiler, "--noEmit", "--skipLibCheck", *[str(path) for path in files]], root, timeout=180))
     elif profile == "c":
         has_cpp = any(path.suffix.lower() in {".cpp", ".hpp"} for path in files)
         compiler = (
@@ -106,6 +118,37 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top_module):
                 raise ValueError("Enter a valid HDL top-module identifier.")
             results.append(_run([compiler, "-g2012", "-tnull", "-s", top_module, *[str(path) for path in files]], root))
+
+    elif profile == "hdl_sim":
+        compiler = shutil.which("iverilog")
+        simulator = shutil.which("vvp")
+        if not compiler or not simulator:
+            results.append({"ok": False, "returncode": 127, "stderr": "iverilog and vvp are required for HDL simulation"})
+        else:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top_module):
+                raise ValueError("Enter a valid HDL testbench top-module identifier.")
+            with tempfile.TemporaryDirectory(prefix="jarvis-hdl-") as temporary:
+                output = str(Path(temporary) / "simulation.vvp")
+                compiled = _run([compiler, "-g2012", "-s", top_module, "-o", output, *[str(path) for path in files]], root)
+                compiled["stage"] = "compile"
+                results.append(compiled)
+                if compiled.get("ok"):
+                    simulated = _run([simulator, output], root, timeout=180)
+                    simulated["stage"] = "simulate"
+                    results.append(simulated)
+    elif profile == "verilator":
+        verilator = shutil.which("verilator")
+        if not verilator:
+            results.append({"ok": False, "returncode": 127, "stderr": "verilator is not installed"})
+        else:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top_module):
+                raise ValueError("Enter a valid HDL top-module identifier.")
+            with tempfile.TemporaryDirectory(prefix="jarvis-verilator-") as temporary:
+                results.append(_run([
+                    verilator, "--lint-only", "--Wall", "--Wno-fatal",
+                    "--top-module", top_module, "--Mdir", str(Path(temporary) / "obj_dir"),
+                    *[str(path) for path in files],
+                ], root, timeout=180))
     elif profile == "yosys":
         yosys = shutil.which("yosys")
         if not yosys:
@@ -125,6 +168,25 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
                 with tempfile.TemporaryDirectory(prefix="jarvis-kicad-") as temporary:
                     report = str(Path(temporary) / "drc.rpt")
                     results.append(_run([cli, "pcb", "drc", "--severity-all", "--exit-code-violations", "-o", report, str(path)], root, timeout=180))
+
+    elif profile == "kicad_erc":
+        cli = shutil.which("kicad-cli")
+        if not cli:
+            results.append({"ok": False, "returncode": 127, "stderr": "kicad-cli is not installed"})
+        else:
+            for path in files:
+                with tempfile.TemporaryDirectory(prefix="jarvis-kicad-") as temporary:
+                    report = str(Path(temporary) / "erc.rpt")
+                    results.append(_run([cli, "sch", "erc", "--severity-all", "--exit-code-violations", "-o", report, str(path)], root, timeout=180))
+    elif profile == "ngspice":
+        simulator = shutil.which("ngspice")
+        if not simulator:
+            results.append({"ok": False, "returncode": 127, "stderr": "ngspice is not installed"})
+        else:
+            for path in files:
+                with tempfile.TemporaryDirectory(prefix="jarvis-spice-") as temporary:
+                    log = str(Path(temporary) / "ngspice.log")
+                    results.append(_run([simulator, "-b", "-o", log, str(path)], root, timeout=240))
 
     passed = sum(1 for item in results if item.get("ok"))
     file_hashes = {}
