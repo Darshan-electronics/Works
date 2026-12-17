@@ -20,6 +20,12 @@ from .services.trading_engine import TradingEngine
 from .services.quantum_engine import service_status as quantum_status, analyze_algorithm, quantum_vlsi_plan, bell_state
 from .services.trading_engine import TradingEngine
 from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
+from .services.desktop_inspector import desktop_snapshot
+from .services.terminal_guard import run_safe_command
+from .services.flatpak_manager import install_flatpak, uninstall_flatpak
+from .services.background_learning import background_learning_loop
+
+_last_user_activity = time.monotonic()
 
 app = FastAPI(title="Darshan JARVIS 2.0")
 mobile_clients: set[WebSocket] = set()
