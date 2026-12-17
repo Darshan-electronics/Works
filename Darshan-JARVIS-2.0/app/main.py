@@ -201,6 +201,8 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
         except Exception:
             pass
     result = await answer(req.message, context)
+    if not result.lstrip().lower().startswith("sir"):
+        result = "Sir, " + result.lstrip()
     audit("chat", "LOW", "ok", req.message[:300])
     return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
 
