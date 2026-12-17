@@ -30,6 +30,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Check Electron JavaScript
         run: node --check Darshan-JARVIS-2.0/desktop/main.js
+      - name: Check desktop autostart script
+        run: bash -n Darshan-JARVIS-2.0/scripts/enable_desktop_autostart.sh
       - name: Check dashboard JavaScript
         run: |
           python - <<'PY'
