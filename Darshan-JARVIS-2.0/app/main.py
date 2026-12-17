@@ -663,7 +663,9 @@ def engineering_publish(project_id: str, req: EngineeringPublishRequest, authori
         raise HTTPException(502, f"GitHub publishing failed: {type(exc).__name__}: {exc}") from exc
     audit("engineering_github_publish", "HIGH", "pull_request_created", result["pull_request_url"])
     return result
-\n\n@app.get("/research/status")
+
+
+@app.get("/research/status")
 async def research_status():
     enabled = get_web_research_enabled()
     urls = get_searxng_urls()
