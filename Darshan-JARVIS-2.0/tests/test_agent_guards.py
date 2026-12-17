@@ -14,7 +14,7 @@ import json
 from app.services.engineering_pipeline import validate_relative_file, validate_plan, save_project_memory, search_project_memory
 from app.services.github_publisher import _collect_approved_files
 from app.services.engineering_build import validate_build_command
-from app.services.engineering_validation import PROFILE_EXTENSIONS, _source_files
+from app.services.engineering_validation import PROFILE_EXTENSIONS, _source_files, _check_spice_netlist
 
 
 class TerminalGuardTests(unittest.TestCase):
@@ -280,6 +280,32 @@ class EngineeringBuildCommandTests(unittest.TestCase):
                 with patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
                     with self.assertRaises(ValueError):
                         _collect_approved_files(plan)
+
+
+class SpiceSafetyTests(unittest.TestCase):
+    def test_blocks_shell_commands_in_netlist(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            netlist = root / "unsafe.cir"
+            netlist.write_text(".control\\nshell touch /tmp/not-allowed\\n.endc\\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                _check_spice_netlist(netlist, root)
+
+    def test_blocks_external_include_paths(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            netlist = root / "unsafe.cir"
+            netlist.write_text('.include "/etc/passwd"\\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                _check_spice_netlist(netlist, root)
+
+    def test_accepts_project_local_model_include(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model.lib").write_text("* local model\\n", encoding="utf-8")
+            netlist = root / "safe.cir"
+            netlist.write_text('.include "model.lib"\\n', encoding="utf-8")
+            _check_spice_netlist(netlist, root)
 
 
 if __name__ == "__main__":
