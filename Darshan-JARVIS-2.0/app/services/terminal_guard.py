@@ -120,3 +120,55 @@ def run_safe_command(command: str, cwd: str = ".") -> dict:
             "stderr": stderr[-8000:],
             "timed_out": True,
         }
+
+
+
+def run_project_tests(command: str, cwd: str = ".") -> dict:
+    """Run only recognised test commands after explicit API-level confirmation."""
+    args = validate_command(command)
+    allowed_prefixes = (
+        ("python", "-m", "pytest"),
+        ("python3", "-m", "pytest"),
+        ("pytest",),
+        ("npm", "test"),
+        ("npm", "run", "test"),
+        ("node", "--test"),
+    )
+    if not any(
+        len(args) >= len(prefix) and tuple(args[: len(prefix)]) == prefix
+        for prefix in allowed_prefixes
+    ):
+        raise ValueError(
+            "Project test runs are limited to pytest, npm test, npm run test, and node --test."
+        )
+    working_dir = _inside_workspace(cwd)
+    try:
+        result = subprocess.run(
+            args,
+            cwd=str(working_dir),
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+        )
+        return {
+            "command": command,
+            "cwd": str(working_dir),
+            "returncode": result.returncode,
+            "passed": result.returncode == 0,
+            "stdout": result.stdout[-22000:],
+            "stderr": result.stderr[-12000:],
+            "timed_out": False,
+        }
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        return {
+            "command": command,
+            "cwd": str(working_dir),
+            "returncode": None,
+            "passed": False,
+            "stdout": stdout[-22000:],
+            "stderr": stderr[-12000:],
+            "timed_out": True,
+        }
