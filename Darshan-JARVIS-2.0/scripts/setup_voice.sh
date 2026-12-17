@@ -19,31 +19,31 @@ PIPER_DATA_DIR="${JARVIS_PIPER_DATA_DIR:-$ROOT/models/piper}"
 
 # Respect local JARVIS .env settings without executing the file as shell code.
 if [[ -f "$ROOT/.env" ]]; then
-  if [[ -z "${JARVIS_PIPER_VOICE:-}" ]]; then
-    CONFIGURED_VOICE="$("$PYTHON" - "$ROOT/.env" <<'PY'
+  mapfile -t CONFIGURED_VALUES < <("$PYTHON" - "$ROOT/.env" <<'PY'
 from pathlib import Path
 import sys
+
+values = {}
 for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
     line = line.strip()
-    if line.startswith("JARVIS_PIPER_VOICE="):
-        print(line.split("=", 1)[1].strip().strip("\\"'"))
-        break
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    key, value = line.split("=", 1)
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+        value = value[1:-1]
+    if key.strip() in {"JARVIS_PIPER_VOICE", "JARVIS_PIPER_DATA_DIR"}:
+        values[key.strip()] = value
+
+print(values.get("JARVIS_PIPER_VOICE", ""))
+print(values.get("JARVIS_PIPER_DATA_DIR", ""))
 PY
-)"
-    [[ -n "$CONFIGURED_VOICE" ]] && PIPER_VOICE="$CONFIGURED_VOICE"
+  )
+  if [[ -z "${JARVIS_PIPER_VOICE:-}" && -n "${CONFIGURED_VALUES[0]:-}" ]]; then
+    PIPER_VOICE="${CONFIGURED_VALUES[0]}"
   fi
-  if [[ -z "${JARVIS_PIPER_DATA_DIR:-}" ]]; then
-    CONFIGURED_DATA_DIR="$("$PYTHON" - "$ROOT/.env" <<'PY'
-from pathlib import Path
-import sys
-for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
-    line = line.strip()
-    if line.startswith("JARVIS_PIPER_DATA_DIR="):
-        print(line.split("=", 1)[1].strip().strip("\\"'"))
-        break
-PY
-)"
-    [[ -n "$CONFIGURED_DATA_DIR" ]] && PIPER_DATA_DIR="$CONFIGURED_DATA_DIR"
+  if [[ -z "${JARVIS_PIPER_DATA_DIR:-}" && -n "${CONFIGURED_VALUES[1]:-}" ]]; then
+    PIPER_DATA_DIR="${CONFIGURED_VALUES[1]}"
   fi
 fi
 
