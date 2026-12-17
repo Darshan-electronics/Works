@@ -6,7 +6,7 @@ from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from .config import get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
+from .config import ROOT, get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
 from .ai import answer, learn_from_research
 from .knowledge import init_knowledge, remember, search_knowledge
 from .memory import add_memory, search_memories, audit
@@ -21,7 +21,8 @@ from .services.quantum_engine import service_status as quantum_status, analyze_a
 from .services.trading_engine import TradingEngine
 from .services.quantum_engine import available_backends, bell_state, analyze_algorithm, quantum_vlsi_plan
 from .services.desktop_inspector import desktop_snapshot, resolve_desktop_app, launch_desktop_app
-from .services.terminal_guard import run_safe_command
+from .services.terminal_guard import run_safe_command, run_project_tests
+from .services.project_context import inspect_project, safe_project_path
 from .services.flatpak_manager import install_flatpak, uninstall_flatpak
 from .services.background_learning import background_learning_loop
 from .services.dnf_manager import search_dnf, install_dnf, remove_dnf
@@ -45,6 +46,27 @@ class ChatRequest(BaseModel):
 class LearnRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=500)
     save: bool = True
+
+
+class AgentAssistRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=8000)
+    project_path: str = Field(default=".", max_length=1000)
+    app_name: str = Field(default="", max_length=200)
+    research: bool = True
+    save_knowledge: bool = False
+
+
+class ProjectTestRequest(BaseModel):
+    project_path: str = Field(default=".", max_length=1000)
+    command: str = Field(min_length=3, max_length=1500)
+    confirmed: bool = False
+
+
+class KnowledgeSaveRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=300)
+    content: str = Field(min_length=2, max_length=20000)
+    source: str = Field(default="user_note", max_length=100)
+    url: str = Field(default="", max_length=2000)
 
 def auth(authorization: str | None):
     token = get_access_token()
@@ -228,7 +250,131 @@ def learning_status(authorization: str | None = Header(default=None)):
     }
 
 
-@app.get("/research/status")
+
+
+@app.post("/agent/assist")
+async def agent_assist(req: AgentAssistRequest, authorization: str | None = Header(default=None)):
+    """Combine desktop, project, saved knowledge and optional documentation research."""
+    global _last_user_activity
+    auth(authorization)
+    _last_user_activity = time.monotonic()
+
+    try:
+        desktop = desktop_snapshot()
+        project = inspect_project(req.project_path, question=req.question)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    app_name = req.app_name.strip()
+    question_lower = req.question.lower()
+    refers_to_current_app = any(
+        phrase in question_lower
+        for phrase in ("current app", "this app", "active app", "current window", "this window", "what am i using")
+    )
+    active = desktop.get("active_window", {}) if isinstance(desktop, dict) else {}
+    if not app_name and refers_to_current_app and active.get("available"):
+        app_name = str(active.get("process") or active.get("title") or "").strip()
+
+    context = {
+        "desktop": desktop,
+        "project": project,
+        "memories": search_memories(req.question),
+        "knowledge": search_knowledge(req.question, 8),
+    }
+
+    sources = []
+    research_query = ""
+    if req.research and get_web_research_enabled():
+        if app_name:
+            research_query = f"{app_name} official documentation user guide getting started reference"
+        else:
+            research_query = f"{project.get('project', 'software project')} {req.question} official documentation"
+        for search_url in get_searxng_urls():
+            try:
+                sources = await search_web(research_query, search_url)
+            except Exception:
+                sources = []
+            if sources:
+                break
+        if sources:
+            context["documentation_sources"] = sources[:8]
+
+    response = await answer(req.question, context)
+    if not response.lstrip().lower().startswith("sir"):
+        response = "Sir, " + response.lstrip()
+
+    saved = False
+    if req.save_knowledge and sources:
+        try:
+            note = await learn_from_research(research_query, sources)
+            source_urls = "\\n".join(item.get("url", "") for item in sources[:8] if item.get("url"))
+            facts = "\\n".join(f"- {item}" for item in note.get("facts", []))
+            caveats = "\\n".join(f"- {item}" for item in note.get("caveats", []))
+            note_content = (
+                f"{note.get('summary', '')}\\n\\nFacts:\\n{facts}"
+                f"\\n\\nCaveats:\\n{caveats}"
+            )
+            remember(note.get("title", research_query), note_content, source="agent_documentation_research", url=source_urls)
+            saved = True
+        except Exception as exc:
+            audit("agent_knowledge_save", "LOW", "failed", f"{type(exc).__name__}: {exc}"[:300])
+
+    audit("agent_assist", "LOW", "completed", req.question[:300])
+    return {
+        "answer": response,
+        "app_name": app_name,
+        "project": project.get("project"),
+        "project_file_count": project.get("file_count"),
+        "sources": sources[:8],
+        "knowledge_saved": saved,
+        "active_window": active,
+    }
+
+
+@app.post("/agent/project/test")
+async def agent_project_test(req: ProjectTestRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
+    auth(authorization)
+    _last_user_activity = time.monotonic()
+    if not req.confirmed:
+        raise HTTPException(409, "Running project tests requires explicit confirmation of the selected command.")
+
+    try:
+        project_root = safe_project_path(req.project_path)
+        project = inspect_project(req.project_path, question="test configuration and project files")
+        cwd = str(project_root.relative_to(ROOT))
+        result = run_project_tests(req.command, cwd=cwd)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    diagnosis = ""
+    if not result.get("passed"):
+        diagnosis = await answer(
+            "Diagnose this project test failure. Identify the first actionable failure, likely cause, "
+            "evidence from the output, and a safe next fix. Do not claim to change files or rerun tests. "
+            "Suggest the next exact command only if it is supported by the project snapshot.\n\n"
+            + req.command,
+            {"project": project, "test_result": result},
+        )
+        if not diagnosis.lstrip().lower().startswith("sir"):
+            diagnosis = "Sir, " + diagnosis.lstrip()
+
+    audit(
+        "project_tests",
+        "HIGH",
+        "passed" if result.get("passed") else "failed_and_diagnosed",
+        f"{req.project_path}: {req.command}"[:500],
+    )
+    return {"project": project.get("project"), "test_result": result, "diagnosis": diagnosis}
+
+
+@app.post("/knowledge/save")
+def knowledge_save(req: KnowledgeSaveRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    remember(req.title, req.content, source=req.source, url=req.url)
+    audit("knowledge_save", "LOW", "saved", req.title[:300])
+    return {"saved": True, "title": req.title, "source": req.source}
+\n\n@app.get("/research/status")
 async def research_status():
     enabled = get_web_research_enabled()
     urls = get_searxng_urls()
@@ -630,6 +776,8 @@ class CodeChangeRequest(BaseModel):
 class CodeGenerationRequest(BaseModel):
     path: str = Field(min_length=1, max_length=500)
     task: str = Field(min_length=5, max_length=8000)
+    project_path: str = Field(default=".", max_length=1000)
+    research: bool = True
 
 
 class CodeApprovalRequest(BaseModel):
@@ -642,11 +790,26 @@ async def code_generate_proposal(req: CodeGenerationRequest, authorization: str 
     _last_user_activity = time.monotonic()
     from .ai import generate_code
     try:
-        generated = await generate_code(req.task, req.path)
+        project = inspect_project(req.project_path, question=req.task)
+        context = {
+            "project": project,
+            "knowledge": search_knowledge(req.task, 8),
+            "memories": search_memories(req.task, 6),
+        }
+        sources = []
+        if req.research and get_web_research_enabled():
+            research_query = f"{project.get('project', 'software project')} {req.task} official documentation"
+            for search_url in get_searxng_urls():
+                sources = await search_web(research_query, search_url)
+                if sources:
+                    break
+            if sources:
+                context["documentation_sources"] = sources[:6]
+        generated = await generate_code(req.task, req.path, context=context)
         result = create_proposal(
             req.path,
             generated,
-            reason=f"AI-generated draft: {req.task[:1500]}",
+            reason=f"Context-aware AI-generated draft: {req.task[:1500]}",
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -656,7 +819,9 @@ async def code_generate_proposal(req: CodeGenerationRequest, authorization: str 
     return {
         **result,
         "preview": generated[:12000],
-        "message": "AI generated a draft. It is not applied until you review and approve it.",
+        "message": "AI generated a draft using project context. It is not applied until you review and approve it.",
+        "project": context.get("project", {}).get("project"),
+        "sources": sources[:6],
     }
 
 
