@@ -13,6 +13,7 @@ import json
 
 from app.services.engineering_pipeline import validate_relative_file, validate_plan, save_project_memory, search_project_memory
 from app.services.github_publisher import _collect_approved_files
+from app.services.engineering_validation import PROFILE_EXTENSIONS, _source_files
 
 
 class TerminalGuardTests(unittest.TestCase):
@@ -206,6 +207,35 @@ class ApprovedPublishTests(unittest.TestCase):
                  patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
                 with self.assertRaises(ValueError):
                     _collect_approved_files(plan)
+
+
+class EngineeringValidationProfileTests(unittest.TestCase):
+    def test_profiles_cover_common_ece_toolchains(self):
+        self.assertIn("hdl_sim", PROFILE_EXTENSIONS)
+        self.assertIn("verilator", PROFILE_EXTENSIONS)
+        self.assertIn("yosys", PROFILE_EXTENSIONS)
+        self.assertIn("ngspice", PROFILE_EXTENSIONS)
+        self.assertIn("kicad_erc", PROFILE_EXTENSIONS)
+
+    def test_selected_validation_files_must_be_in_the_plan(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "top.sv").write_text("module top; endmodule", encoding="utf-8")
+            plan = {
+                "id": "b" * 32,
+                "name": "HDL validation test",
+                "project_path": "engineering_projects/hdl-test",
+                "files": [{"path": "top.sv"}],
+            }
+            with patch("app.services.engineering_validation.project_root", return_value=root):
+                files = _source_files(plan, ["top.sv"], "hdl")
+                self.assertEqual(files, [root / "top.sv"])
+                with self.assertRaises(ValueError):
+                    _source_files(plan, ["../outside.sv"], "hdl")
+
+    def test_typescript_has_its_own_compiler_profile(self):
+        self.assertEqual(PROFILE_EXTENSIONS["javascript"], {".js"})
+        self.assertIn(".ts", PROFILE_EXTENSIONS["typescript"])
 
 
 if __name__ == "__main__":
