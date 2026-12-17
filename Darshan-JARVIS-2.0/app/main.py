@@ -453,6 +453,17 @@ async def engineering_plan(req: EngineeringPlanRequest, authorization: str | Non
         raise HTTPException(400, str(exc)) from exc
     except (RuntimeError, TimeoutError) as exc:
         raise HTTPException(502, str(exc)) from exc
+    source_urls = "\\n".join(item.get("url", "") for item in research[:6] if item.get("url"))
+    try:
+        save_project_memory(
+            plan["id"],
+            "Engineering project plan",
+            json.dumps(plan, ensure_ascii=False)[:18000],
+            source="jarvis_project_plan",
+            url=source_urls,
+        )
+    except Exception as exc:
+        audit("engineering_plan_memory", "LOW", "failed", f"{type(exc).__name__}: {exc}"[:300])
     audit("engineering_plan", "MEDIUM", "created", f"{plan['id']}: {plan['name']}")
     return {"plan": plan}
 
@@ -488,6 +499,7 @@ async def engineering_generate(project_id: str, req: EngineeringGenerateRequest,
         snapshot = inspect_project(plan["project_path"], question=plan["request"])
         project_notes = search_project_memory(project_id, plan["request"], 8)
         proposals = []
+        generated_files = []
         from .ai import generate_code
         for name in selected:
             item = known[name]
@@ -498,6 +510,7 @@ async def engineering_generate(project_id: str, req: EngineeringGenerateRequest,
                 "project_memory": project_notes,
                 "global_knowledge": search_knowledge(item["purpose"] + " " + plan["request"], 6),
                 "documentation_sources": plan.get("research_sources", [])[:6],
+                "previously_generated_project_files": generated_files[-4:],
                 "file_purpose": item["purpose"],
                 "implementation_constraints": [
                     "Implement only this file's responsibility.",
@@ -520,6 +533,7 @@ async def engineering_generate(project_id: str, req: EngineeringGenerateRequest,
                 reason=f"Engineering project {plan['name']}: {item['purpose']}",
             )
             proposals.append(proposal)
+            generated_files.append({"path": name, "content": generated[:4000]})
         save_project_memory(
             project_id,
             "Generated code proposal batch",
