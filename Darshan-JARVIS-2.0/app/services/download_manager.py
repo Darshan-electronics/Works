@@ -67,7 +67,11 @@ def download_https(url: str, max_bytes: int = MAX_BYTES) -> dict:
     response_url = current
     headers = {"User-Agent": "Darshan-JARVIS/2.0 (user-approved download)"}
 
-    with httpx.Client(timeout=httpx.Timeout(connect=15, read=60, write=30, pool=15), follow_redirects=False) as client:
+    with httpx.Client(
+        timeout=httpx.Timeout(connect=15, read=60, write=30, pool=15),
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
         for redirect in range(MAX_REDIRECTS + 1):
             with client.stream("GET", current, headers=headers) as response:
                 if response.status_code in {301, 302, 303, 307, 308}:
