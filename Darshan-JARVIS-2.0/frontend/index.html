@@ -85,7 +85,7 @@ Ollama / Qwen 3.5 9B</pre></div>
 <div class="card c12"><button class="btn" onclick="tradingStatus()">REFRESH PAPER ACCOUNT</button><pre id="tradeout"></pre><div class="mini">Research/paper trading only. Real-money execution is intentionally disabled.</div></div>
 </div></section>
 
-<section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">LOCAL-FIRST</div><p class="mini">Knowledge is stored with source references. Model weights are not silently retrained.</p></div></div></section>
+<section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">BACKGROUND LEARNING</div><pre id="backgroundStatus">Checking scheduled research...</pre><p class="mini">When JARVIS has been unused for a while, it searches configured interests and stores source-backed notes locally.</p></div><div class="card c12"><div class="muted">LOCAL-FIRST KNOWLEDGE</div><p class="mini">JARVIS stores sourced notes for retrieval. It does not silently retrain its model weights or claim to learn everything on the Internet.</p></div></div></section>
 
 
 <section id="selfmod" class="section"><div class="cards">
@@ -95,6 +95,7 @@ Ollama / Qwen 3.5 9B</pre></div>
 <section id="terminal" class="section"><div class="cards">
 <div class="card c8"><div class="muted">GUARDED TERMINAL ACCESS</div><h2>Run and test code</h2><p class="mini">Commands run without a shell and stay inside the JARVIS project folder. Each command requires confirmation. Destructive and privilege-escalation commands are blocked.</p><input id="terminalCommand" placeholder="Example: git status  |  python -m pytest"><div class="command"><button class="btn" onclick="runTerminal()">REVIEW & RUN COMMAND</button></div><pre id="terminalout">No terminal command has been run.</pre></div>
 <div class="card c4"><div class="muted">FLATPAK APP MANAGER</div><h2>Install or remove an app</h2><p class="mini">Use the exact Flatpak application ID from Flathub. This manages user-level Flatpaks only and asks before changes.</p><input id="flatpakId" placeholder="Example: org.kicad.KiCad"><div class="row"><button class="btn" onclick="manageFlatpak('install')">INSTALL</button><button class="btn" onclick="manageFlatpak('uninstall')">REMOVE</button></div><pre id="flatpakout"></pre></div>
+<div class="card c12"><div class="muted">CODE WRITER • REVIEW • TEST</div><h2>Prepare a code change</h2><p class="mini">Enter a path relative to the isolated JARVIS workspace and paste the code. JARVIS saves it as a proposal; it does not change the file until you review and approve it under SELF-MODIFICATION.</p><input id="codePath" placeholder="src/example.py"><input id="codeReason" placeholder="What does this change do?"><textarea id="codeContent" rows="8" placeholder="Paste the complete file contents here..."></textarea><button class="btn" onclick="proposeCode()">CREATE CODE PROPOSAL</button><pre id="codeProposalOut"></pre></div>
 </div></section>
 </main>
 <div id="jarvisDock" class="jarvis-dock" role="region" aria-label="Always available JARVIS assistant">
@@ -234,6 +235,8 @@ async function health(){
   }catch(e){$("qstate").textContent="ERROR"}
   tradingStatus();
   researchStatus();
+  loadDesktopApps();
+  loadLearningStatus();
 }
 async function researchStatus(){
   try{
@@ -258,6 +261,17 @@ async function chat(messageOverride){
   }
 }
 async function chatText(a,b){$(b).textContent="PROCESSING...";try{$(b).textContent=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$(a).value})})).answer}catch(e){$(b).textContent=e.message}}
+async function loadLearningStatus(){
+  try{
+    const d=await api("/learning/status",{headers:headers()});
+    const topics=(d.interests||[]).map(x=>"• "+x).join("\n");
+    $("backgroundStatus").textContent=(d.enabled?"ENABLED":"DISABLED")
+      +"\nRuns after "+d.idle_minutes+" minutes without JARVIS use"
+      +"\nResearch interval: "+d.interval_hours+" hours"
+      +"\n\nInterests:\n"+topics
+      +"\n\n"+d.mode;
+  }catch(e){$("backgroundStatus").textContent="Status unavailable: "+e.message}
+}
 async function learn(){$("learnout").textContent="RESEARCHING...";try{$("learnout").textContent=JSON.stringify(await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic:$("topic").value,save:true})}),null,2)}catch(e){$("learnout").textContent=e.message}}
 async function createProject(){$("projectout").textContent="GENERATING ARTIFACTS...";try{$("projectout").textContent=JSON.stringify(await api("/artifacts/project",{method:"POST",headers:headers(),body:JSON.stringify({request:$("project").value})}),null,2)}catch(e){$("projectout").textContent=e.message}}
 async function validateProject(){$("validateout").textContent="VALIDATING...";try{$("validateout").textContent=JSON.stringify(await api("/artifacts/validate",{method:"POST",headers:headers(),body:JSON.stringify({request:$("folder").value})}),null,2)}catch(e){$("validateout").textContent=e.message}}
@@ -354,6 +368,19 @@ async function manageFlatpak(action){
     $("flatpakout").textContent=JSON.stringify(d,null,2);
     await loadDesktopApps();
   }catch(e){$("flatpakout").textContent=e.message}
+}
+async function proposeCode(){
+  const path=$("codePath").value.trim();
+  const new_content=$("codeContent").value;
+  const reason=$("codeReason").value.trim();
+  if(!path || !new_content){$("codeProposalOut").textContent="Enter a path and code first.";return;}
+  if(!confirm("Sir, create a review proposal for "+path+"? The file will not change until you approve it.")) return;
+  $("codeProposalOut").textContent="Creating proposal...";
+  try{
+    const d=await api("/code/propose",{method:"POST",headers:headers(),body:JSON.stringify({path,new_content,reason})});
+    $("codeProposalOut").textContent=JSON.stringify(d,null,2);
+    await refreshProposals();
+  }catch(e){$("codeProposalOut").textContent=e.message}
 }
 
 </script>
