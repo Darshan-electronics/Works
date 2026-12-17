@@ -13,6 +13,7 @@ import json
 
 from app.services.engineering_pipeline import validate_relative_file, validate_plan, save_project_memory, search_project_memory
 from app.services.github_publisher import _collect_approved_files
+from app.services.engineering_build import validate_build_command
 from app.services.engineering_validation import PROFILE_EXTENSIONS, _source_files
 
 
@@ -236,6 +237,19 @@ class EngineeringValidationProfileTests(unittest.TestCase):
     def test_typescript_has_its_own_compiler_profile(self):
         self.assertEqual(PROFILE_EXTENSIONS["javascript"], {".js"})
         self.assertIn(".ts", PROFILE_EXTENSIONS["typescript"])
+
+
+class EngineeringBuildCommandTests(unittest.TestCase):
+    def test_accepts_common_project_build_commands(self):
+        self.assertEqual(validate_build_command("make"), ["make"])
+        self.assertEqual(validate_build_command("idf.py build"), ["idf.py", "build"])
+        self.assertEqual(validate_build_command("cmake --build build"), ["cmake", "--build", "build"])
+
+    def test_rejects_shell_chaining_and_arbitrary_commands(self):
+        for command in ("make; rm -rf .", "python3 -c print(1)", "npm install", "cmake --build ../outside"):
+            with self.subTest(command=command):
+                with self.assertRaises(ValueError):
+                    validate_build_command(command)
 
 
 if __name__ == "__main__":
