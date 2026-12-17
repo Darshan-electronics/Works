@@ -49,12 +49,12 @@ async def background_learning_loop(is_idle: Callable[[], bool]) -> None:
                 await asyncio.sleep(3600)
                 continue
             note = await learn_from_research(topic, results)
-            urls = "\\n".join(item.get("url", "") for item in results[:8] if item.get("url"))
-            facts = "\\n".join(f"- {item}" for item in note.get("facts", []))
-            caveats = "\\n".join(f"- {item}" for item in note.get("caveats", []))
+            urls = "\n".join(item.get("url", "") for item in results[:8] if item.get("url"))
+            facts = "\n".join(f"- {item}" for item in note.get("facts", []))
+            caveats = "\n".join(f"- {item}" for item in note.get("caveats", []))
             content = (
-                f"{note.get('summary', '')}\\n\\nFacts:\\n{facts}"
-                f"\\n\\nCaveats:\\n{caveats}"
+                f"{note.get('summary', '')}\n\nFacts:\n{facts}"
+                f"\n\nCaveats:\n{caveats}"
             )
             remember(note.get("title", topic), content, source="background_web_research", url=urls)
             add_memory("learned_topic", f"Background research: {topic}", source="background_web_research", confidence=0.65, approved=True)
