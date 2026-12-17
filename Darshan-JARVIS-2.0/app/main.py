@@ -179,13 +179,30 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
     except Exception as exc:
         desktop = {"error": f"Desktop inventory unavailable: {type(exc).__name__}"}
     context = {"memories": memories, "knowledge": knowledge, "desktop": desktop}
+    lowered = req.message.lower()
+    app_question = any(
+        phrase in lowered
+        for phrase in ("what is ", "what's ", "why is ", "what does ", "used for", "purpose of", "what are ")
+    )
+    if app_question and get_web_research_enabled():
+        try:
+            app_research = await asyncio.wait_for(
+                search_web(req.message + " software application purpose and use", get_searxng_url()),
+                timeout=8,
+            )
+            if app_research:
+                context["app_research"] = app_research[:6]
+        except Exception:
+            pass
     result = await answer(req.message, context)
     audit("chat", "LOW", "ok", req.message[:300])
     return {"answer": result, "memory_hits": len(memories), "knowledge_hits": len(knowledge)}
 
 @app.post("/learn")
 async def learn(req: LearnRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
     auth(authorization)
+    _last_user_activity = time.monotonic()
     if not get_web_research_enabled():
         raise HTTPException(503, "Web research is disabled in JARVIS configuration")
     results = await search_web(req.topic, get_searxng_url())
