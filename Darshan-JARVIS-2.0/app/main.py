@@ -26,6 +26,7 @@ from .services.terminal_guard import run_safe_command, run_project_tests
 from .services.project_context import inspect_project, safe_project_path
 from .services.engineering_pipeline import create_plan, get_plan, list_plans, planned_file_path, save_project_memory, search_project_memory, save_plan, project_root
 from .services.engineering_validation import validate_engineering_project
+from .services.engineering_build import build_engineering_project
 from .services.github_publisher import publish_project_pull_request
 from .services.flatpak_manager import install_flatpak, uninstall_flatpak
 from .services.background_learning import background_learning_loop
@@ -106,6 +107,11 @@ class EngineeringMemoryRequest(BaseModel):
 
 class EngineeringTestRequest(BaseModel):
     command: str = Field(min_length=3, max_length=1500)
+    confirmed: bool = False
+
+
+class EngineeringBuildRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=300)
     confirmed: bool = False
 
 def auth(authorization: str | None):
@@ -585,6 +591,30 @@ def engineering_validate(project_id: str, req: EngineeringValidateRequest, autho
     return result
 
 
+
+
+
+
+@app.post("/engineering/projects/{project_id}/build")
+def engineering_build(project_id: str, req: EngineeringBuildRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Running a project build requires explicit confirmation of the build command.")
+    try:
+        plan = get_plan(project_id)
+        result = build_engineering_project(plan, req.command)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    save_project_memory(
+        project_id,
+        f"Build run: {result['status']}",
+        json.dumps(result, ensure_ascii=False)[:18000],
+        source="jarvis_build",
+    )
+    audit("engineering_build", "HIGH", result["status"].lower(), f"{project_id}: {req.command[:200]}")
+    return result
 
 
 @app.post("/engineering/projects/{project_id}/test")
