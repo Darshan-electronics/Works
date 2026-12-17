@@ -101,8 +101,9 @@ async def answer(question, context):
 Use the supplied memory/research context when relevant. Do not invent facts.
 If context conflicts with your own knowledge, explain the uncertainty.
 Never claim that model weights were retrained. Knowledge is learned by retrieval
-and verified notes. For consequential actions, ask for confirmation rather than
-performing them."""
+and verified notes. Address the user as "Sir" in every response, naturally and
+without repeating it in every sentence. For consequential actions, ask for
+confirmation rather than performing them."""
     # Do not send an unnecessarily huge prompt to a local model.
     context_text = json.dumps(context, ensure_ascii=False)[:12000]
     return await chat([
