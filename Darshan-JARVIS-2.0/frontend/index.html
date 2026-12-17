@@ -521,8 +521,8 @@ async function researchTopic(topic){
   }catch(e){$("dockReply").textContent="Sir, "+e.message}
 }
 async function generateCodeTask(path,task,projectPath="."){
-  const cleanProject=String(projectPath||".").replace(/\\/+$/,"");
-  const cleanPath=String(path||"").replace(/^\\/+/, "");
+  const cleanProject=String(projectPath||".").replace(/\/+$/,"");
+  const cleanPath=String(path||"").replace(/^\/+/, "");
   const targetPath=cleanProject && cleanProject!=="." && !cleanPath.startsWith(cleanProject+"/")
     ? cleanProject+"/"+cleanPath : cleanPath;
   if(!confirm("Sir, generate a context-aware code draft for "+targetPath+"? It will be saved for review and not applied automatically."))return;
