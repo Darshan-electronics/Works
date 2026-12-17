@@ -22,16 +22,19 @@ def _validate_repo(value: str) -> tuple[str, str]:
     return match.group(1), match.group(2)
 
 
-def _applied_proposal_paths() -> set[str]:
-    paths = set()
+def _applied_proposal_hashes() -> dict[str, set[str]]:
+    approved: dict[str, set[str]] = {}
     for path in PROPOSAL_DIR.glob("*.json"):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
             if record.get("status") == "APPLIED":
-                paths.add(record.get("path", ""))
+                relative = record.get("path", "")
+                digest = record.get("new_sha256", "")
+                if relative and digest:
+                    approved.setdefault(relative, set()).add(digest)
         except (OSError, ValueError):
             continue
-    return paths
+    return approved
 
 
 def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
@@ -39,7 +42,7 @@ def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
     project_root = (workspace / plan["project_path"]).resolve()
     if workspace not in project_root.parents:
         raise ValueError("Project directory is outside the JARVIS workspace.")
-    approved = _applied_proposal_paths()
+    approved_hashes = _applied_proposal_hashes()
     validated_hashes = {}
     for run in plan.get("validation_runs", []):
         if run.get("status") == "PASS":
@@ -48,7 +51,7 @@ def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
     for item in plan.get("files", []):
         relative = item["path"]
         proposal_path = f"{plan['project_path']}/{relative}"
-        if proposal_path not in approved:
+        if proposal_path not in approved_hashes:
             raise ValueError(f"{relative} does not have an applied, explicitly approved code proposal.")
         path = (project_root / relative).resolve()
         if project_root not in path.parents or not path.is_file() or path.is_symlink():
@@ -59,10 +62,18 @@ def _collect_approved_files(plan: dict) -> list[tuple[str, bytes]]:
             raise ValueError(f"Potential secret file is excluded from publishing: {relative}")
         content = path.read_bytes()
         try:
-            content.decode("utf-8")
+            decoded = content.decode("utf-8")
         except UnicodeDecodeError as exc:
             raise ValueError(f"Binary file cannot be published by this text-file publisher: {relative}") from exc
+        secret_markers = ("-----BEGIN PRIVATE KEY-----", "ghp_", "github_pat_", "AKIA")
+        if any(marker in decoded for marker in secret_markers):
+            raise ValueError(f"Potential secret material detected in {relative}; publishing was blocked.")
         current_hash = hashlib.sha256(content).hexdigest()
+        if current_hash not in approved_hashes[proposal_path]:
+            raise ValueError(
+                f"{relative} has changed since its approved proposal was applied. "
+                "Generate and approve a new proposal before publishing."
+            )
         if validated_hashes.get(relative) != current_hash:
             raise ValueError(
                 f"{relative} has not passed a successful validation against its current content. "
