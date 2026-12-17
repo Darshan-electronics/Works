@@ -330,6 +330,10 @@ async function sendDock(){
   const factoryTab=document.querySelector(".tabs button[onclick=\"show('factory',this)\"]");
   const engineeringMatch=message.match(/^(?:plan|build|engineer)\s+project\s*:\s*(.+)$/i);
   if(engineeringMatch){$("factoryRequest").value=engineeringMatch[1].trim();show("factory",factoryTab);await createEngineeringPlan();return;}
+  const buildProjectMatch=message.match(/^build project\s+([a-f0-9]{32})\s*:\s*(.+)$/i);
+  if(buildProjectMatch){$("factoryProjectId").value=buildProjectMatch[1];$("factoryBuildCommand").value=buildProjectMatch[2].trim();show("factory",factoryTab);await buildEngineeringProject();return;}
+  const publishProjectMatch=message.match(/^publish project\s+([a-f0-9]{32})\s+to\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/i);
+  if(publishProjectMatch){$("factoryProjectId").value=publishProjectMatch[1];$("factoryRepo").value=publishProjectMatch[2];show("factory",factoryTab);await publishEngineeringProject();return;}
   const generateProjectMatch=message.match(/^generate project\s+([a-f0-9]{32})$/i);
   if(generateProjectMatch){$("factoryProjectId").value=generateProjectMatch[1];show("factory",factoryTab);await generateEngineeringFiles();return;}
   const runProjectMatch=message.match(/^run project tests\s+([a-f0-9]{32})\s*:\s*(.+)$/i);
