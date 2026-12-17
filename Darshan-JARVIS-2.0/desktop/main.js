@@ -148,7 +148,6 @@ if (!gotSingleInstanceLock) {
   function saveScreenSettings() {
     if (!screenSettingsPath) return;
     const payload = {
-      screenAwarenessEnabled,
       widgetHidden,
       encryptedRestoreToken: encryptedScreenRestoreToken
     };
@@ -173,9 +172,9 @@ if (!gotSingleInstanceLock) {
     screenSettingsPath = path.join(app.getPath("userData"), "screen-awareness.json");
     try {
       const saved = JSON.parse(fs.readFileSync(screenSettingsPath, "utf8"));
-      if (typeof saved.screenAwarenessEnabled === "boolean") {
-        screenAwarenessEnabled = saved.screenAwarenessEnabled;
-      }
+      // Screen awareness deliberately resets to ON on each JARVIS launch.
+      // The Screen View switch is a session choice; the user can disable it
+      // any time, and the next desktop sign-in defaults back to ON.
       if (typeof saved.widgetHidden === "boolean") widgetHidden = saved.widgetHidden;
       const encrypted = typeof saved.encryptedRestoreToken === "string"
         ? saved.encryptedRestoreToken : "";

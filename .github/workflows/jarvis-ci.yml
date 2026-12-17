@@ -83,6 +83,11 @@ jobs:
         run: |
           test -f frontend/widget.html
           grep -Fq 'persistMode: "persistent"' desktop/main.js
+          grep -Fq 'let screenAwarenessEnabled = true;' desktop/main.js
+          if grep -Fq 'saved.screenAwarenessEnabled' desktop/main.js; then
+            echo "Screen awareness must default on at every launch."
+            exit 1
+          fi
           grep -Fq 'getScreenSources' desktop/main.js
           grep -Fq 'safeStorage.encryptString' desktop/main.js
           grep -Fq 'jarvis:get-screen-context' desktop/main.js

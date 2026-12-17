@@ -2,7 +2,7 @@
 
 ## Default behaviour
 
-Screen awareness is enabled by default on a fresh installation and starts when the JARVIS desktop app starts. The desktop helper captures a reduced JPEG snapshot of the primary display approximately every five seconds and keeps only the newest frame in memory. It does not continuously upload a screen recording or send frames to the model in the background.
+Screen awareness defaults to ON every time the JARVIS desktop app starts. Turning it off pauses capture for the current session; the next app/desktop launch starts it ON again. The floating widget's hidden preference remains saved. The desktop helper captures a reduced JPEG snapshot of the primary display approximately every five seconds and keeps only the newest frame in memory. It does not continuously upload a screen recording or send frames to the model in the background.
 
 When the user speaks or types a request, the most recent fresh frame is attached to that request. Turning Screen View off stops capture and prevents screen images from being attached. Hiding the floating control only hides the widget; it does not turn off screen awareness. The tray menu can show the widget again, open the main JARVIS window, toggle screen awareness or quit JARVIS.
 
