@@ -330,12 +330,13 @@ async function loadDesktopApps(){
   try{
     const d=await api("/desktop/apps",{headers:headers()});
     const running=d.running_apps||[];
-    const installed=d.applications||[];
+    const processes=d.running_processes||[];
     const panel=$("dockAppsPanel");
     const runningHtml=running.length
       ? running.map(app=>"<li><b>"+escapeHtml(app.name)+"</b>"+(app.description?" — "+escapeHtml(app.description):"")+"</li>").join("")
       : "<li>No recognised desktop apps are currently running.</li>";
-    panel.innerHTML="<b>Running desktop apps: "+running.length+"</b><ul>"+runningHtml+"</ul><div class='mini'>Installed launchers detected: "+Number(d.installed_app_count||0)+". Inventory is read-only; app window contents are not captured.</div>";
+    const processHtml=processes.slice(0,35).map(name=>"<li>"+escapeHtml(name)+"</li>").join("");
+    panel.innerHTML="<b>Running desktop apps: "+running.length+"</b><ul>"+runningHtml+"</ul><b>Observed process names</b><ul>"+processHtml+"</ul><div class='mini'>Installed launchers detected: "+Number(d.installed_app_count||0)+". Inventory is read-only; app window contents are not captured.</div>";
     $("tokenStatus").textContent="CONNECTED • "+running.length+" APPS RUNNING";
   }catch(e){
     $("dockAppsPanel").textContent="Desktop inventory unavailable: "+e.message;
