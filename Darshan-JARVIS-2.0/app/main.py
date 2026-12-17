@@ -284,10 +284,21 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
     )
     if app_question and get_web_research_enabled():
         try:
+            research_question = req.message
+            active = desktop.get("active_window", {}) if isinstance(desktop, dict) else {}
+            refers_to_current_app = any(
+                phrase in lowered
+                for phrase in ("this app", "current app", "active app", "this window", "what am i using")
+            )
+            if refers_to_current_app and active.get("available"):
+                research_question = (
+                    f"{active.get('title', '')} {active.get('process', '')} "
+                    "software application purpose and use"
+                )
             async def search_application_sources():
                 for search_url in get_searxng_urls():
                     matches = await search_web(
-                        req.message + " software application purpose and use",
+                        research_question + " software application purpose and use",
                         search_url,
                     )
                     if matches:
@@ -311,9 +322,13 @@ async def learn(req: LearnRequest, authorization: str | None = Header(default=No
     _last_user_activity = time.monotonic()
     if not get_web_research_enabled():
         raise HTTPException(503, "Web research is disabled in JARVIS configuration")
-    results = await search_web(req.topic, get_searxng_url())
+    results = []
+    for search_url in get_searxng_urls():
+        results = await search_web(req.topic, search_url)
+        if results:
+            break
     if not results:
-        raise HTTPException(502, "No research results. Check SearXNG.")
+        raise HTTPException(502, "No research results. Check primary and fallback SearXNG services.")
     note = await learn_from_research(req.topic, results)
     if req.save:
         source_urls = "\n".join(x.get("url", "") for x in results[:8] if x.get("url"))
