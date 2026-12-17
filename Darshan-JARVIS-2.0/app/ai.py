@@ -39,7 +39,7 @@ def _resource_guard():
             "or use a smaller AI model."
         )
 
-async def _ollama_chat(messages, temperature=0.2):
+async def _ollama_chat(messages, temperature=0.2, max_tokens=None):
     model = _ollama_model()
     _resource_guard()
     timeout = httpx.Timeout(connect=5.0, read=60.0, write=10.0, pool=10.0)
@@ -60,7 +60,7 @@ async def _ollama_chat(messages, temperature=0.2):
                             # Keep context/generation bounded so a local model
                             # cannot consume the machine's memory indefinitely.
                             "num_ctx": int(os.getenv("OLLAMA_NUM_CTX", "1024")),
-                            "num_predict": int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
+                            "num_predict": int(max_tokens or os.getenv("OLLAMA_NUM_PREDICT", "256")),
                         },
                     },
                 )
@@ -76,9 +76,9 @@ async def _ollama_chat(messages, temperature=0.2):
                 detail = exc.response.text[:500]
                 raise RuntimeError(f"Ollama request failed ({exc.response.status_code}): {detail}") from exc
 
-async def chat(messages, temperature=0.2):
+async def chat(messages, temperature=0.2, max_tokens=None):
     if AI_PROVIDER == "ollama":
-        return await _ollama_chat(messages, temperature)
+        return await _ollama_chat(messages, temperature, max_tokens=max_tokens)
 
     if AI_PROVIDER == "openai":
         if not OPENAI_API_KEY:
@@ -88,8 +88,12 @@ async def chat(messages, temperature=0.2):
             r = await client.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
-                json={"model": OPENAI_MODEL, "messages": messages,
-                      "temperature": temperature},
+                json={
+                    "model": OPENAI_MODEL,
+                    "messages": messages,
+                    "temperature": temperature,
+                    **({"max_completion_tokens": max_tokens} if max_tokens else {}),
+                },
             )
             r.raise_for_status()
             return r.json()["choices"][0]["message"]["content"]
@@ -149,3 +153,40 @@ async def embed(text):
             return None
         data = r.json()
         return data.get("embeddings", [None])[0]
+
+
+async def generate_code(task, path):
+    """Generate a complete source-file draft; caller must store it as an approval proposal."""
+    if not task.strip() or not path.strip():
+        raise ValueError("A code task and destination path are required.")
+    system = """You are the code-generation engine inside DARSHAN JARVIS 2.0.
+Generate one complete source file for the user's requested path and task.
+Return ONLY the file contents: no Markdown fences, no explanation, no preamble.
+Prefer clear, maintainable code with type hints, input validation, useful errors,
+and comments for non-obvious logic. Avoid destructive behavior, credential
+handling, persistence, network exfiltration, privilege escalation, and hidden
+background activity unless the user explicitly requested a safe, reviewed feature.
+Do not claim that code was run or tested. Do not invent dependencies; use the
+project's existing stack when known. If the requested task is underspecified,
+make conservative assumptions and document them in code comments."""
+    raw = await chat(
+        [
+            {"role": "system", "content": system},
+            {"role": "user", "content": f"Destination path: {path}\\nTask:\\n{task}"},
+        ],
+        temperature=0.1,
+        max_tokens=int(os.getenv("JARVIS_CODE_MAX_TOKENS", "2048")),
+    )
+    content = raw.strip()
+    if content.startswith("```"):
+        lines = content.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        content = "\\n".join(lines).strip()
+    if not content:
+        raise RuntimeError("The model returned an empty code draft.")
+    if len(content) > 190000:
+        raise RuntimeError("Generated draft exceeds the proposal size limit.")
+    return content
