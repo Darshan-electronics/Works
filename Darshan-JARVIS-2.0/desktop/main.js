@@ -26,10 +26,11 @@ function waitForServer(retries = 60) {
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1500,
-    height: 900,
-    minWidth: 1000,
-    minHeight: 650,
+    width: 620,
+    height: 820,
+    minWidth: 480,
+    minHeight: 620,
+    alwaysOnTop: true,
     title: "DARSHAN JARVIS 2.0",
     backgroundColor: "#020202",
     autoHideMenuBar: true,
