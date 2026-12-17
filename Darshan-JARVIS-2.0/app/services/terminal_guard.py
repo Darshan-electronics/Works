@@ -4,7 +4,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from ..config import WORKSPACE
+from ..config import ROOT
 
 # Commands are run without a shell, inside the JARVIS workspace only.
 # Destructive commands, privilege escalation, arbitrary scripts and shell
@@ -44,7 +44,7 @@ SAFE_PREFIXES = (
 
 
 def _inside_workspace(value: str) -> Path:
-    root = Path(WORKSPACE).resolve()
+    root = Path(ROOT).resolve()
     target = (root / value).resolve()
     if target != root and root not in target.parents:
         raise ValueError("Working directory must stay inside the JARVIS workspace.")
