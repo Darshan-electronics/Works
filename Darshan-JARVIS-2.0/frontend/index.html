@@ -102,7 +102,7 @@ Ollama / Qwen 3.5 9B</pre></div>
   <div id="dockReply" class="dock-reply">Sir, JARVIS is ready. Type a request below — no mode or model selection is needed.</div>
   <div class="dock-row">
     <span class="dock-brand">JARVIS</span>
-    <input id="dockMsg" type="text" autocomplete="off" placeholder="Type directly to JARVIS, Sir..." aria-label="Message JARVIS">
+    <input id="dockMsg" type="text" autocomplete="off" placeholder="Type a request — e.g. open app Firefox, research Verilog, write code..." aria-label="Message JARVIS">
     <button class="btn" onclick="sendDock()">SEND</button>
     <button class="btn" onclick="toggleApps()">APPS</button>
   </div>
@@ -306,18 +306,30 @@ async function sendDock(){
   const message=$("dockMsg").value.trim();
   if(!message) return;
   $("dockMsg").value="";
-  const terminalMatch=message.match(/^(?:terminal|run terminal)\s*:\s*(.+)$/i);
+  const terminalMatch=message.match(/^(?:terminal|run terminal|test)\s*:\s*(.+)$/i);
   if(terminalMatch){
     $("terminalCommand").value=terminalMatch[1].trim();
     await runTerminal();
     return;
   }
-  const appMatch=message.match(/^(install|remove|uninstall)\s+flatpak\s+([A-Za-z0-9_][A-Za-z0-9_.-]{1,199})$/i);
-  if(appMatch){
-    $("flatpakId").value=appMatch[2];
-    await manageFlatpak(appMatch[1].toLowerCase()==="install"?"install":"uninstall");
+  const openMatch=message.match(/^(?:open|launch|start)\s+app\s+(.+)$/i);
+  if(openMatch){await launchAppByName(openMatch[1].trim());return;}
+  const flatpakMatch=message.match(/^(install|remove|uninstall)\s+(?:app\s+)?flatpak\s+([A-Za-z0-9_][A-Za-z0-9_.-]{1,199})$/i);
+  if(flatpakMatch){
+    $("flatpakId").value=flatpakMatch[2];
+    await manageFlatpak(flatpakMatch[1].toLowerCase()==="install"?"install":"uninstall");
     return;
   }
+  const dnfMatch=message.match(/^(install|remove|uninstall)\s+(?:app\s+)?(?:dnf\s+)?([A-Za-z0-9][A-Za-z0-9_.+:-]{0,199})$/i);
+  if(dnfMatch){await manageDnf(dnfMatch[1].toLowerCase()==="install"?"install":"remove",dnfMatch[2]);return;}
+  const packageSearch=message.match(/^(?:search|find)\s+(?:dnf\s+)?packages?\s+(.+)$/i);
+  if(packageSearch){await searchPackages(packageSearch[1].trim());return;}
+  const downloadMatch=message.match(/^download\s+(https:\/\/\S+)$/i);
+  if(downloadMatch){await downloadFile(downloadMatch[1]);return;}
+  const researchMatch=message.match(/^(?:research|learn)\s*:\s*(.+)$/i);
+  if(researchMatch){await researchTopic(researchMatch[1].trim());return;}
+  const codeMatch=message.match(/^(?:write|create|generate)\s+code\s+(.+?)\s*:\s*(.+)$/i);
+  if(codeMatch){await generateCodeTask(codeMatch[1].trim(),codeMatch[2].trim());return;}
   await chat(message);
 }
 $("dockMsg").addEventListener("keydown",event=>{
@@ -326,6 +338,74 @@ $("dockMsg").addEventListener("keydown",event=>{
     sendDock();
   }
 });
+
+async function launchAppByName(query){
+  $("dockReply").textContent="Sir, finding the installed application...";
+  try{
+    const d=await api("/desktop/apps/search?q="+encodeURIComponent(query),{headers:headers()});
+    const matches=d.matches||[];
+    if(!matches.length){$("dockReply").textContent="Sir, I could not find an installed desktop launcher matching: "+query;return;}
+    let chosen=matches[0];
+    if(matches.length>1){
+      const options=matches.map((app,i)=>(i+1)+". "+app.name+" ["+app.id+"]").join("\n");
+      const answer=prompt("Sir, several applications match. Enter the number to open:\n\n"+options,"1");
+      if(answer===null)return;
+      const index=Number(answer)-1;
+      if(!Number.isInteger(index)||index<0||index>=matches.length){$("dockReply").textContent="Invalid application selection.";return;}
+      chosen=matches[index];
+    }
+    if(!confirm("Sir, open this application?\n\n"+chosen.name+"\n"+chosen.id))return;
+    const result=await api("/desktop/apps/launch",{method:"POST",headers:headers(),body:JSON.stringify({desktop_id:chosen.id,confirmed:true})});
+    $("dockReply").textContent=result.launched
+      ? "Sir, launched "+chosen.name+"."
+      : "Sir, the launcher returned an error: "+(result.stderr||result.stdout||"unknown error");
+    await loadDesktopApps();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function searchPackages(query){
+  $("dockReply").textContent="Sir, searching the Rocky Linux DNF repositories...";
+  try{
+    const d=await api("/packages/dnf/search",{method:"POST",headers:headers(),body:JSON.stringify({query})});
+    $("dockReply").textContent=(d.stdout||d.stderr||"No package matches.")+"\n\nTo install, type: install app dnf package-name";
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function manageDnf(action,packageName){
+  const verb=action==="install"?"install":"remove";
+  if(!confirm("Sir, confirm that I should "+verb+" this RPM package through the system authentication prompt?\n\n"+packageName))return;
+  $("dockReply").textContent="Sir, requesting PolicyKit authorization for DNF...";
+  try{
+    const d=await api("/packages/dnf/"+(action==="install"?"install":"remove"),{
+      method:"POST",headers:headers(),body:JSON.stringify({package:packageName,confirmed:true})
+    });
+    $("dockReply").textContent=JSON.stringify(d,null,2);
+    await loadDesktopApps();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function downloadFile(url){
+  if(!confirm("Sir, download this exact HTTPS URL into ~/Downloads/JARVIS? The file will not be opened or executed.\n\n"+url))return;
+  $("dockReply").textContent="Sir, downloading the approved file...";
+  try{
+    const d=await api("/downloads",{method:"POST",headers:headers(),body:JSON.stringify({url,confirmed:true})});
+    $("dockReply").textContent="Sir, download complete.\nFile: "+d.filename+"\nSaved: "+d.path+"\nSize: "+d.bytes+" bytes\nSHA-256: "+d.sha256+"\n"+d.note;
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function researchTopic(topic){
+  $("dockReply").textContent="Sir, searching online and preparing a sourced note...";
+  try{
+    const d=await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic,save:true})});
+    const sources=(d.sources||[]).slice(0,5).map(item=>item.title+" — "+item.url).join("\n");
+    $("dockReply").textContent="Sir, "+(d.note?.summary||"Research complete.")+"\n\nSources:\n"+sources+"\n\nSaved to JARVIS knowledge.";
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
+async function generateCodeTask(path,task){
+  if(!confirm("Sir, generate a code draft for "+path+"? It will be saved for review and will not be applied automatically."))return;
+  $("dockReply").textContent="Sir, generating the code draft...";
+  try{
+    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path,task})});
+    $("dockReply").textContent="Sir, a code proposal is ready.\nPath: "+d.path+"\nProposal ID: "+d.id+"\n\nPreview:\n"+(d.preview||"") +"\n\nOpen SELF-MODIFICATION to review and approve it.";
+    await refreshProposals();
+  }catch(e){$("dockReply").textContent="Sir, "+e.message}
+}
 async function loadDesktopApps(){
   try{
     const d=await api("/desktop/apps",{headers:headers()});
@@ -336,7 +416,11 @@ async function loadDesktopApps(){
       ? running.map(app=>"<li><b>"+escapeHtml(app.name)+"</b>"+(app.description?" — "+escapeHtml(app.description):"")+"</li>").join("")
       : "<li>No recognised desktop apps are currently running.</li>";
     const processHtml=processes.slice(0,35).map(name=>"<li>"+escapeHtml(name)+"</li>").join("");
-    panel.innerHTML="<b>Running desktop apps: "+running.length+"</b><ul>"+runningHtml+"</ul><b>Observed process names</b><ul>"+processHtml+"</ul><div class='mini'>Installed launchers detected: "+Number(d.installed_app_count||0)+". Inventory is read-only; app window contents are not captured.</div>";
+    const active=d.active_window||{};
+    const activeHtml=active.available
+      ? "<b>Active window (X11)</b><p>"+escapeHtml(active.title||"Unknown title")+" — "+escapeHtml(active.process||"unknown process")+"</p>"
+      : "<b>Active window</b><p>"+escapeHtml(active.reason||"Unavailable in this desktop session.")+"</p>";
+    panel.innerHTML=activeHtml+"<b>Running desktop apps: "+running.length+"</b><ul>"+runningHtml+"</ul><b>Observed process names</b><ul>"+processHtml+"</ul><div class='mini'>Installed launchers detected: "+Number(d.installed_app_count||0)+". Metadata only; no screen contents are captured.</div>";
     $("tokenStatus").textContent="CONNECTED • "+running.length+" APPS RUNNING";
   }catch(e){
     $("dockAppsPanel").textContent="Desktop inventory unavailable: "+e.message;
