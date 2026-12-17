@@ -64,6 +64,37 @@ The regular browser dashboard also has the fixed chat bar at http://127.0.0.1:87
 
 The app-aware chat context is metadata-based. It cannot read every window's contents or inspect browser tabs. Downloads support HTTPS URLs only, block local/private destinations and are not run automatically. Arbitrary installers, paid software entitlements and license restrictions are not bypassed.
 
+## Unified agent workflow
+
+The Agent Workspace tab and persistent chat bar combine these steps:
+
+1. Inspect the active desktop app (best-effort X11 window title/process; Wayland may not expose the focused window).
+2. Inspect a project folder inside the configured JARVIS workspace. The scanner excludes hidden folders, dependency trees, build outputs, model/data directories and likely secret files, and only returns a bounded file tree plus selected text snippets.
+3. Search saved knowledge and, when enabled, the configured SearXNG services for documentation.
+4. Generate code proposals using the project's README/manifests/relevant source snippets and saved notes. Proposals remain pending until approved in Self-Modification.
+5. Run selected project tests only after a confirmation prompt. Supported commands are pytest, npm test, npm run test and node --test. When they fail, JARVIS returns a diagnosis based on the captured output and project context.
+6. Save technical notes in the local SQLite/FTS knowledge base and search them later.
+
+Project paths are relative to the configured JARVIS workspace (default: `Darshan-JARVIS-2.0/workspace`). Put projects you want JARVIS to inspect inside that directory, for example `workspace/jarvis_projects/MyProject`.
+
+## Unified agent commands
+
+- `inspect current app` — identify and explain the active app if desktop metadata allows it, research documentation and save a sourced note.
+- `inspect app KiCad` — research a named application even when Wayland does not reveal the active window.
+- `ask project jarvis_projects/MyProject: explain the firmware architecture` — inspect the selected project and answer using its files and documentation.
+- `write code in jarvis_projects/MyProject to src/main.py: add a typed UART driver with tests` — generate a proposal at the selected project path.
+- `test project jarvis_projects/MyProject with python -m pytest` — run tests after confirmation and diagnose failures.
+- `save knowledge STM32 CAN timing: CAN1 runs at 500 kbps with ...` — add a searchable engineering note.
+- `find knowledge: STM32 CAN timing` — search saved notes.
+
+## Scope and limitations
+
+- JARVIS reads desktop application/process metadata and a bounded set of project text files. It does not continuously record the screen, read arbitrary window contents, inspect browser tabs, or access arbitrary paths outside the JARVIS workspace.
+- Current-app detection is best-effort on X11 with xdotool. Standard Wayland sessions may not disclose the focused window; in that case name the application explicitly.
+- Test commands execute project test code after confirmation. Keep third-party tests and dependencies trusted.
+- Code generation creates review proposals only. It does not claim tests passed until a confirmed test run returns a passing result.
+- Documentation research depends on the configured SearXNG search endpoint(s). Search results are references, not proof that every result is official or current.
+
 ## Configure research interests
 
 Optional settings can be added to the project's .env file:
