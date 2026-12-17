@@ -6,7 +6,7 @@ from fastapi import FastAPI, Header, HTTPException, WebSocket, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from .config import ROOT, get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
+from .config import ROOT, WORKSPACE, get_access_token, get_web_research_enabled, get_searxng_url, get_searxng_urls
 from .ai import answer, learn_from_research
 from .knowledge import init_knowledge, remember, search_knowledge
 from .memory import add_memory, search_memories, audit
@@ -342,7 +342,7 @@ async def agent_project_test(req: ProjectTestRequest, authorization: str | None 
     try:
         project_root = safe_project_path(req.project_path)
         project = inspect_project(req.project_path, question="test configuration and project files")
-        cwd = str(project_root.relative_to(ROOT))
+        cwd = str(project_root.relative_to(Path(WORKSPACE).resolve()))
         result = run_project_tests(req.command, cwd=cwd)
     except FileNotFoundError as exc:
         raise HTTPException(503, f"Test runner is not installed: {exc.filename}") from exc
