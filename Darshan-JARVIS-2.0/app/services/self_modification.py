@@ -23,7 +23,7 @@ def _safe_path(relative_path: str) -> Path:
     p = (ALLOWED_ROOT / relative_path).resolve()
     if ALLOWED_ROOT != p and ALLOWED_ROOT not in p.parents:
         raise ValueError("Path is outside the JARVIS workspace")
-    if p.suffix not in {".py", ".json", ".toml", ".yaml", ".yml", ".md", ".sh", ".kt", ".kts", ".js", ".css", ".html"}:
+    if p.suffix not in {".py", ".json", ".toml", ".yaml", ".yml", ".md", ".sh", ".kt", ".kts", ".js", ".ts", ".tsx", ".jsx", ".css", ".scss", ".html", ".c", ".h", ".cc", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl", ".tcl", ".ino", ".cmake", ".ini", ".cfg", ".txt", ".xml"}:
         raise ValueError("File type is not approved for self-modification")
     return p
 
