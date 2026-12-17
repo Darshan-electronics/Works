@@ -179,6 +179,7 @@ class ApprovedPublishTests(unittest.TestCase):
             (proposals / "approved.json").write_text(json.dumps({
                 "status": "APPLIED",
                 "path": "engineering_projects/demo/main.py",
+                "new_sha256": digest,
             }), encoding="utf-8")
             plan = {
                 "project_path": "engineering_projects/demo",
@@ -250,6 +251,35 @@ class EngineeringBuildCommandTests(unittest.TestCase):
             with self.subTest(command=command):
                 with self.assertRaises(ValueError):
                     validate_build_command(command)
+
+
+    def test_publish_collection_rejects_files_changed_after_approval(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            project = workspace / "engineering_projects" / "demo"
+            project.mkdir(parents=True)
+            source = project / "main.py"
+            source.write_text("print('changed')", encoding="utf-8")
+            proposals = root / "proposals"
+            proposals.mkdir()
+            (proposals / "approved.json").write_text(json.dumps({
+                "status": "APPLIED",
+                "path": "engineering_projects/demo/main.py",
+                "new_sha256": hashlib.sha256(b"print('original')").hexdigest(),
+            }), encoding="utf-8")
+            plan = {
+                "project_path": "engineering_projects/demo",
+                "files": [{"path": "main.py"}],
+                "validation_runs": [{
+                    "status": "PASS",
+                    "file_hashes": {"main.py": hashlib.sha256(b"print('changed')").hexdigest()},
+                }],
+            }
+            with patch("app.services.github_publisher.WORKSPACE", workspace):
+                with patch("app.services.github_publisher.PROPOSAL_DIR", proposals):
+                    with self.assertRaises(ValueError):
+                        _collect_approved_files(plan)
 
 
 if __name__ == "__main__":
