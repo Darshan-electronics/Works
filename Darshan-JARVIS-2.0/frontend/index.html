@@ -521,10 +521,14 @@ async function researchTopic(topic){
   }catch(e){$("dockReply").textContent="Sir, "+e.message}
 }
 async function generateCodeTask(path,task,projectPath="."){
-  if(!confirm("Sir, generate a context-aware code draft for "+path+"? It will be saved for review and not applied automatically."))return;
+  const cleanProject=String(projectPath||".").replace(/\\/+$/,"");
+  const cleanPath=String(path||"").replace(/^\\/+/, "");
+  const targetPath=cleanProject && cleanProject!=="." && !cleanPath.startsWith(cleanProject+"/")
+    ? cleanProject+"/"+cleanPath : cleanPath;
+  if(!confirm("Sir, generate a context-aware code draft for "+targetPath+"? It will be saved for review and not applied automatically."))return;
   $("dockReply").textContent="Sir, reading project files, saved knowledge and documentation...";
   try{
-    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path,task,project_path:projectPath,research:true})});
+    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path:targetPath,task,project_path:projectPath,research:true})});
     const sourceText=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
     $("dockReply").textContent="Sir, a context-aware code proposal is ready.\nProject: "+(d.project||projectPath)+"\nPath: "+d.path+"\nProposal ID: "+d.id+"\n\nPreview:\n"+(d.preview||"")+"\n\nDocumentation:\n"+sourceText+"\n\nOpen SELF-MODIFICATION to review and approve it.";
     await refreshProposals();
