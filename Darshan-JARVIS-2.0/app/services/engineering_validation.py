@@ -3,6 +3,8 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+import re
+import hashlib
 from pathlib import Path
 
 from .engineering_pipeline import project_root
@@ -125,9 +127,16 @@ def validate_engineering_project(plan: dict, profile: str, names: list[str] | No
                     results.append(_run([cli, "pcb", "drc", "--severity-all", "--exit-code-violations", "-o", report, str(path)], root, timeout=180))
 
     passed = sum(1 for item in results if item.get("ok"))
+    file_hashes = {}
+    for path in files:
+        try:
+            file_hashes[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
     return {
         "project_id": plan["id"],
         "project": plan["name"],
+        "file_hashes": file_hashes,
         "profile": profile,
         "status": "PASS" if results and passed == len(results) else "FAIL",
         "passed": passed,
