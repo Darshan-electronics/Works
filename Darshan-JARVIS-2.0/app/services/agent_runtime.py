@@ -660,7 +660,7 @@ async def handle_request(
                 + ", ".join(privileged_paths[:8])
             )
             plan_id = _save_pending(
-                "apply_project_patch", {"patches": patches}, reason,
+                "apply_project_patch", {"patches": proposal["patches"]}, reason,
                 proposal["preview"], "HIGH",
             )
             return {
