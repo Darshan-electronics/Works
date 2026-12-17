@@ -24,7 +24,7 @@ from .services.quantum_engine import available_backends, bell_state, analyze_alg
 from .services.desktop_inspector import desktop_snapshot, resolve_desktop_app, launch_desktop_app
 from .services.terminal_guard import run_safe_command, run_project_tests
 from .services.project_context import inspect_project, safe_project_path
-from .services.engineering_pipeline import create_plan, get_plan, list_plans, planned_file_path, save_project_memory, search_project_memory
+from .services.engineering_pipeline import create_plan, get_plan, list_plans, planned_file_path, save_project_memory, search_project_memory, save_plan, project_root
 from .services.engineering_validation import validate_engineering_project
 from .services.github_publisher import publish_project_pull_request
 from .services.flatpak_manager import install_flatpak, uninstall_flatpak
@@ -102,6 +102,11 @@ class EngineeringMemoryRequest(BaseModel):
     content: str = Field(min_length=2, max_length=20000)
     source: str = Field(default="user", max_length=100)
     url: str = Field(default="", max_length=2000)
+
+
+class EngineeringTestRequest(BaseModel):
+    command: str = Field(min_length=3, max_length=1500)
+    confirmed: bool = False
 
 def auth(authorization: str | None):
     token = get_access_token()
@@ -549,6 +554,13 @@ def engineering_validate(project_id: str, req: EngineeringValidateRequest, autho
         raise HTTPException(400, str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
+    plan.setdefault("validation_runs", []).append({
+        "profile": req.profile,
+        "status": result["status"],
+        "file_hashes": result.get("file_hashes", {}),
+        "created_at": time.time(),
+    })
+    save_plan(plan)
     save_project_memory(
         project_id,
         f"{req.profile} validation: {result['status']}",
@@ -559,7 +571,43 @@ def engineering_validate(project_id: str, req: EngineeringValidateRequest, autho
     return result
 
 
-@app.post("/engineering/projects/{project_id}/notes")
+
+
+@app.post("/engineering/projects/{project_id}/test")
+async def engineering_test(project_id: str, req: EngineeringTestRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Running project tests requires explicit confirmation.")
+    try:
+        plan = get_plan(project_id)
+        root = project_root(plan)
+        relative = str(root.relative_to(Path(WORKSPACE).resolve()))
+        result = run_project_tests(req.command, cwd=relative)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+    if not result.get("passed"):
+        try:
+            diagnosis = await answer(
+                "Diagnose this engineering project's test failure. Identify the first actionable failure, "
+                "likely cause, evidence in the output, and the smallest safe fix. Do not claim to edit files "
+                "or rerun tests.\n\n" + req.command,
+                {"engineering_plan": plan, "test_result": result},
+            )
+        except Exception as exc:
+            diagnosis = f"AI diagnosis unavailable: {type(exc).__name__}: {exc}"
+        result["diagnosis"] = diagnosis
+    save_project_memory(
+        project_id,
+        f"Test run: {'PASS' if result.get('passed') else 'FAIL'}",
+        json.dumps(result, ensure_ascii=False)[:18000],
+        source="jarvis_test_run",
+    )
+    audit("engineering_test", "HIGH", "passed" if result.get("passed") else "failed", f"{project_id}: {req.command[:300]}")
+    return result
+\n\n@app.post("/engineering/projects/{project_id}/notes")
 def engineering_note_save(project_id: str, req: EngineeringMemoryRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
     try:
@@ -595,8 +643,8 @@ def engineering_publish(project_id: str, req: EngineeringPublishRequest, authori
         raise HTTPException(400, str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(502, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"GitHub publishing failed: {type(exc).__name__}: {exc}") from exc
     audit("engineering_github_publish", "HIGH", "pull_request_created", result["pull_request_url"])
     return result
 \n\n@app.get("/research/status")
