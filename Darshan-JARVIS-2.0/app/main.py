@@ -186,10 +186,16 @@ async def chat(req: ChatRequest, authorization: str | None = Header(default=None
     )
     if app_question and get_web_research_enabled():
         try:
-            app_research = await asyncio.wait_for(
-                search_web(req.message + " software application purpose and use", get_searxng_url()),
-                timeout=8,
-            )
+            async def search_application_sources():
+                for search_url in get_searxng_urls():
+                    matches = await search_web(
+                        req.message + " software application purpose and use",
+                        search_url,
+                    )
+                    if matches:
+                        return matches
+                return []
+            app_research = await asyncio.wait_for(search_application_sources(), timeout=8)
             if app_research:
                 context["app_research"] = app_research[:6]
         except Exception:
