@@ -672,7 +672,7 @@ async def handle_request(
                 "preview": proposal["preview"],
                 "message": "Administrator/security files require your approval before they are changed.",
                 "result": report,
-                "changed_file_count": len(patches),
+                "changed_file_count": len(proposal["patches"]),
             }
 
         try:

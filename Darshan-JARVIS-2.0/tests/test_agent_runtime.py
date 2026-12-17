@@ -163,6 +163,8 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(result["risk"], "HIGH")
         self.assertIn("administrator", result["reason"].lower())
         apply.assert_not_called()
+        cancelled = agent.execute_approved_plan(result["plan_id"], False)
+        self.assertEqual(cancelled["status"], "cancelled")
 
     def test_self_audit_runs_without_routine_approval(self):
         import asyncio
