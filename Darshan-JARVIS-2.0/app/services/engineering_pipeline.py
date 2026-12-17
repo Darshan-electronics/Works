@@ -101,7 +101,7 @@ def validate_plan(raw: dict) -> dict:
     }
 
 
-async def create_plan(request: str, research: list[dict] | None = None) -> dict:
+async def create_plan(request: str, research: list[dict] | None = None, knowledge: list[dict] | None = None) -> dict:
     if not request or len(request.strip()) < 10:
         raise ValueError("Describe the project in at least 10 characters.")
     research = research or []
@@ -122,6 +122,7 @@ purpose specific enough that another engineer can implement it."""
         {"role": "user", "content": json.dumps({
             "request": request,
             "documentation_search_results": research[:6],
+            "relevant_saved_engineering_knowledge": (knowledge or [])[:6],
         }, ensure_ascii=False)},
     ], temperature=0.15, max_tokens=1700)
     try:
