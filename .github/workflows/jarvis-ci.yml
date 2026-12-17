@@ -95,6 +95,9 @@ jobs:
           grep -Fq 'showFloatingWidget' desktop/preload.js
           grep -Fq 'function showFloatingJarvis' frontend/index.html
           grep -Fq 'id="vcScreenToggle"' frontend/index.html
+          grep -Fq '("/widget", "GET")' app/main.py
+          grep -Fq 'async function refreshSessionToken' frontend/index.html
+          grep -Fq 'r.status===401&&d.detail==="Invalid JARVIS token"' frontend/index.html
           grep -Fq 'function collectPromptImages' frontend/index.html
           grep -Fq 'images:await collectPromptImages()' frontend/index.html
           grep -Fq '"46.0.0-beta.5"' desktop/package.json

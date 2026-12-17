@@ -94,6 +94,7 @@ _PUBLIC_HTTP = {
     ("/", "GET"),
     ("/health", "GET"),
     ("/ui/session", "GET"),
+    ("/widget", "GET"),
     ("/research/status", "GET"),
     ("/phone/twiml/start", "POST"),
     ("/phone/twiml/turn", "POST"),

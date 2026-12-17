@@ -1089,6 +1089,17 @@ const VAD_PRE_ROLL_FRAMES=7;
 
 function headers(){return {"Authorization":"Bearer "+token,"Content-Type":"application/json"}}
 
+async function refreshSessionToken(){
+  const response=await fetch("/ui/session",{cache:"no-store",credentials:"same-origin"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||typeof data.token!=="string"||!data.token){
+    throw Error(data.detail||"Could not refresh the local JARVIS session.");
+  }
+  token=data.token;
+  sessionStorage.setItem("jarvis_token",token);
+  return token;
+}
+
 let screenAwarenessState={
   enabled:true,available:false,capturing:false,message:"Checking desktop screen permission.",
   sourceName:"",capturedAt:null
@@ -1186,10 +1197,7 @@ async function collectPromptImages(existing=[]){
 
 async function connect(){
   try{
-    const r=await fetch("/ui/session",{cache:"no-store"});
-    if(!r.ok)throw Error("Session bootstrap failed: HTTP "+r.status);
-    const d=await r.json();if(!d.token)throw Error("Session returned no token");
-    token=d.token;sessionStorage.setItem("jarvis_token",token);
+    await refreshSessionToken();
     await health();await refreshVoiceCockpit();
     await refreshScreenAwareness();
     if(window.jarvisDesktop&&typeof window.jarvisDesktop.onScreenStatusChanged==="function"){
@@ -1453,7 +1461,23 @@ async function finishVoiceCapture(){
   finally{voiceProcessing=false;updateHandsFreeControl();if(handsFreeEnabled)scheduleHandsFreeRestart(700);}
 }
 
-async function api(url,opt={}){let r=await fetch(url,opt);let d=await r.json().catch(()=>({detail:r.statusText}));if(!r.ok)throw Error(d.detail||JSON.stringify(d));return d}
+async function api(url,opt={}){
+  let r=await fetch(url,opt);
+  let d=await r.json().catch(()=>({detail:r.statusText}));
+  if(r.status===401&&d.detail==="Invalid JARVIS token"&&url!=="/ui/session"){
+    // Recover once when the backend restarts or its EnvironmentFile token changes.
+    // The bootstrap endpoint itself remains loopback-only on the server.
+    await refreshSessionToken();
+    const retryOptions={
+      ...opt,
+      headers:{...(opt.headers||{}),...headers()}
+    };
+    r=await fetch(url,retryOptions);
+    d=await r.json().catch(()=>({detail:r.statusText}));
+  }
+  if(!r.ok)throw Error(d.detail||JSON.stringify(d));
+  return d;
+}
 async function health(){
   try{
     const d=await api("/health");
