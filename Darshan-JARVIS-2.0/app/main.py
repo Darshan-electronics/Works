@@ -382,7 +382,9 @@ def knowledge_save(req: KnowledgeSaveRequest, authorization: str | None = Header
     remember(req.title, req.content, source=req.source, url=req.url)
     audit("knowledge_save", "LOW", "saved", req.title[:300])
     return {"saved": True, "title": req.title, "source": req.source}
-\n\n@app.get("/research/status")
+
+
+@app.get("/research/status")
 async def research_status():
     enabled = get_web_research_enabled()
     urls = get_searxng_urls()
