@@ -287,7 +287,7 @@ class SpiceSafetyTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             netlist = root / "unsafe.cir"
-            netlist.write_text(".control\\nshell touch /tmp/not-allowed\\n.endc\\n", encoding="utf-8")
+            netlist.write_text(".control\nshell touch /tmp/not-allowed\n.endc\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 _check_spice_netlist(netlist, root)
 
@@ -295,16 +295,16 @@ class SpiceSafetyTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             netlist = root / "unsafe.cir"
-            netlist.write_text('.include "/etc/passwd"\\n', encoding="utf-8")
+            netlist.write_text('.include "/etc/passwd"\n', encoding="utf-8")
             with self.assertRaises(ValueError):
                 _check_spice_netlist(netlist, root)
 
     def test_accepts_project_local_model_include(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "model.lib").write_text("* local model\\n", encoding="utf-8")
+            (root / "model.lib").write_text("* local model\n", encoding="utf-8")
             netlist = root / "safe.cir"
-            netlist.write_text('.include "model.lib"\\n', encoding="utf-8")
+            netlist.write_text('.include "model.lib"\n', encoding="utf-8")
             _check_spice_netlist(netlist, root)
 
 
