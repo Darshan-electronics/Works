@@ -18,6 +18,29 @@ EVENT_DIR = PROJECT_ROOT / "data"
 EVENT_PATH = EVENT_DIR / "permission_guardian.jsonl"
 _LOCK = threading.Lock()
 
+ADMIN_PATH_PARTS = {
+    "admin", "administrator", "security", "credentials", "secrets",
+    ".ssh", "systemd", "polkit", "sudoers", "certificates", "keys",
+    "private", "auth", "identity",
+}
+ADMIN_FILE_NAMES = {
+    ".env", ".env.local", ".env.production", ".env.development",
+    "credentials.json", "secrets.json", "token.json", "id_rsa",
+    "id_ed25519", "sudoers", "authorized_keys",
+}
+ADMIN_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".keystore")
+
+
+def requires_admin_approval_path(relative_path: str) -> bool:
+    """Identify administrator, credential, security or OS-control files."""
+    from pathlib import PurePosixPath
+    if not isinstance(relative_path, str) or not relative_path.strip():
+        return True
+    normalized = relative_path.replace("\\", "/").strip()
+    parts = {part.lower() for part in PurePosixPath(normalized).parts}
+    name = PurePosixPath(normalized).name.lower()
+    return bool(parts & ADMIN_PATH_PARTS) or name in ADMIN_FILE_NAMES or name.endswith(ADMIN_SUFFIXES)
+
 
 def _append(event: dict[str, Any]) -> None:
     EVENT_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -113,5 +136,8 @@ def status() -> dict[str, Any]:
         "events_logged": len(events),
         "pending_approval_events": pending_count,
         "audit_log": str(EVENT_PATH),
-        "policy": "State-changing tools require per-action approval; no blanket approval or silent execution.",
+        "policy": (
+            "Routine local assistant actions and safe workspace files run without approval. "
+            "Administrator, credential, security, operating-system, financial, phone and remote-account writes remain gated."
+        ),
     }

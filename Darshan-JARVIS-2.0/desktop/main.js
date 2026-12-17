@@ -1,6 +1,7 @@
-const { app, BrowserWindow, shell, session, Notification, ipcMain, desktopCapturer } = require("electron");
+const { app, BrowserWindow, shell, session, Notification, ipcMain, desktopCapturer, Tray, Menu, nativeImage, safeStorage, screen } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
+const fs = require("fs");
 const http = require("http");
 
 const APP_URL = "http://127.0.0.1:8787";
@@ -11,8 +12,26 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 let mainWindow = null;
+let floatingWidget = null;
+let tray = null;
+let screenAwarenessEnabled = true;
+let widgetHidden = false;
+let screenCaptureTimer = null;
+let screenCaptureBusy = false;
+let screenCaptureBlocked = false;
+let latestScreenFrame = null;
+let screenRestoreToken = "";
+let encryptedScreenRestoreToken = "";
+let screenSettingsPath = "";
+let screenStatus = {
+  enabled: true, available: false, capturing: false,
+  message: "Preparing screen awareness…", sourceName: "",
+  capturedAt: null, persistentRestore: false, automaticRefresh: true
+};
 const screenSourceCache = new Map();
 const MAX_SCREEN_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_CONTEXT_IMAGE_BYTES = 3 * 1024 * 1024;
+const SCREEN_CAPTURE_INTERVAL_MS = 5000;
 
 function isTrustedSender(sender) {
   const trustedWindow = BrowserWindow.getAllWindows().some(candidate =>
@@ -96,6 +115,344 @@ if (!gotSingleInstanceLock) {
     }
   }
 
+
+  function safeStorageBackend() {
+    try {
+      return typeof safeStorage.getSelectedStorageBackend === "function"
+        ? safeStorage.getSelectedStorageBackend()
+        : "unknown";
+    } catch (_) {
+      return "unknown";
+    }
+  }
+
+  function isWaylandSession() {
+    return process.platform === "linux" &&
+      (process.env.XDG_SESSION_TYPE === "wayland" || Boolean(process.env.WAYLAND_DISPLAY));
+  }
+
+  function hasSecureScreenStorage() {
+    try {
+      return safeStorage.isEncryptionAvailable() &&
+        safeStorageBackend() !== "basic_text" &&
+        safeStorageBackend() !== "unknown";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hasPersistedScreenGrant() {
+    return Boolean(screenRestoreToken && encryptedScreenRestoreToken && hasSecureScreenStorage());
+  }
+
+  function saveScreenSettings() {
+    if (!screenSettingsPath) return;
+    const payload = {
+      screenAwarenessEnabled,
+      widgetHidden,
+      encryptedRestoreToken: encryptedScreenRestoreToken
+    };
+    if (screenRestoreToken && hasSecureScreenStorage()) {
+      try {
+        encryptedScreenRestoreToken = safeStorage.encryptString(screenRestoreToken).toString("base64");
+        payload.encryptedRestoreToken = encryptedScreenRestoreToken;
+      } catch (error) {
+        console.warn("Could not encrypt the screen restore token:", error.message);
+      }
+    }
+    try {
+      fs.mkdirSync(path.dirname(screenSettingsPath), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(screenSettingsPath, JSON.stringify(payload, null, 2), { mode: 0o600 });
+      try { fs.chmodSync(screenSettingsPath, 0o600); } catch (_) {}
+    } catch (error) {
+      console.warn("Could not save JARVIS screen settings:", error.message);
+    }
+  }
+
+  function loadScreenSettings() {
+    screenSettingsPath = path.join(app.getPath("userData"), "screen-awareness.json");
+    try {
+      const saved = JSON.parse(fs.readFileSync(screenSettingsPath, "utf8"));
+      if (typeof saved.screenAwarenessEnabled === "boolean") {
+        screenAwarenessEnabled = saved.screenAwarenessEnabled;
+      }
+      if (typeof saved.widgetHidden === "boolean") widgetHidden = saved.widgetHidden;
+      const encrypted = typeof saved.encryptedRestoreToken === "string"
+        ? saved.encryptedRestoreToken : "";
+      encryptedScreenRestoreToken = encrypted;
+      if (encrypted && hasSecureScreenStorage()) {
+        try {
+          screenRestoreToken = safeStorage.decryptString(Buffer.from(encrypted, "base64"));
+        } catch (error) {
+          console.warn("Saved screen permission could not be restored:", error.message);
+          screenRestoreToken = "";
+        }
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") console.warn("Could not read JARVIS screen settings:", error.message);
+    }
+    screenStatus.enabled = screenAwarenessEnabled;
+    screenStatus.persistentRestore = hasPersistedScreenGrant();
+    screenStatus.message = screenAwarenessEnabled
+      ? "Screen awareness is enabled. Waiting for the desktop screen permission."
+      : "Screen awareness is off.";
+  }
+
+  function publishScreenStatus(message) {
+    if (message) screenStatus.message = message;
+    screenStatus.enabled = screenAwarenessEnabled;
+    screenStatus.persistentRestore = Boolean(screenRestoreToken);
+    for (const target of [floatingWidget, mainWindow]) {
+      if (target && !target.isDestroyed()) {
+        target.webContents.send("jarvis:screen-status-changed", screenStatus);
+      }
+    }
+  }
+
+  async function getScreenSources(options) {
+    if (!isWaylandSession()) return desktopCapturer.getSources(options);
+    const requestOptions = { ...options, persistMode: "persistent" };
+    if (screenRestoreToken) requestOptions.restoreToken = screenRestoreToken;
+    try {
+      return await desktopCapturer.getSources(requestOptions);
+    } catch (error) {
+      if (!screenRestoreToken) throw error;
+      console.warn("Saved JARVIS screen grant expired; reopening the OS chooser:", error.message);
+      screenRestoreToken = "";
+      encryptedScreenRestoreToken = "";
+      saveScreenSettings();
+      delete requestOptions.restoreToken;
+      publishScreenStatus("Your saved screen permission is no longer valid. Choose the screen once more.");
+      return desktopCapturer.getSources(requestOptions);
+    }
+  }
+
+  function rememberScreenRestoreToken(source) {
+    if (!isWaylandSession() || !source || typeof source.restoreToken !== "string" || !source.restoreToken) {
+      return;
+    }
+    if (source.restoreToken !== screenRestoreToken) {
+      screenRestoreToken = source.restoreToken;
+      saveScreenSettings();
+    }
+  }
+
+  async function captureScreenSnapshot() {
+    if (!screenAwarenessEnabled || screenCaptureBusy || screenCaptureBlocked) return;
+    screenCaptureBusy = true;
+    screenStatus.capturing = true;
+    publishScreenStatus("Looking at your primary screen…");
+    try {
+      const options = {
+        types: ["screen"],
+        thumbnailSize: { width: 1440, height: 900 },
+        fetchWindowIcons: false
+      };
+      const sources = await getScreenSources(options);
+      if (!screenAwarenessEnabled) return;
+      if (!sources.length) throw new Error("The desktop did not provide a screen source.");
+      const primaryId = String(screen.getPrimaryDisplay().id);
+      const source = sources.find(item => String(item.display_id || "") === primaryId) || sources[0];
+      if (!source.thumbnail || source.thumbnail.isEmpty()) {
+        throw new Error("The desktop screen capture returned an empty image.");
+      }
+
+      rememberScreenRestoreToken(source);
+
+      let image = source.thumbnail.resize({ width: 1280, height: 800, quality: "good" });
+      let jpeg = image.toJPEG(68);
+      if (jpeg.length > MAX_CONTEXT_IMAGE_BYTES) {
+        image = image.resize({ width: 1024, height: 640, quality: "good" });
+        jpeg = image.toJPEG(58);
+      }
+      if (!jpeg.length || jpeg.length > MAX_CONTEXT_IMAGE_BYTES) {
+        throw new Error("The screen image is too large to attach safely.");
+      }
+
+      latestScreenFrame = {
+        mime_type: "image/jpeg",
+        data_base64: jpeg.toString("base64"),
+        size_bytes: jpeg.length,
+        source_name: String(source.name || "Primary screen").slice(0, 120),
+        captured_at: Date.now()
+      };
+      let message = "Screen view is on. The latest frame stays local until you send JARVIS a request.";
+      let automaticRefresh = true;
+      if (isWaylandSession() && !screenRestoreToken) {
+        automaticRefresh = false;
+        screenCaptureBlocked = true;
+        if (screenCaptureTimer) clearInterval(screenCaptureTimer);
+        screenCaptureTimer = null;
+        message = "The desktop portal did not issue a persistent screen grant. JARVIS captured one frame and paused automatic refresh to prevent repeated OS permission dialogs. Update xdg-desktop-portal to ScreenCast v4+ for automatic restore.";
+      } else if (isWaylandSession() && screenRestoreToken && !hasSecureScreenStorage()) {
+        message = "Screen view is active for this login, but the desktop keyring is unavailable. The OS may ask again after a reboot.";
+      }
+      screenStatus = {
+        ...screenStatus,
+        enabled: true,
+        available: true,
+        capturing: false,
+        automaticRefresh,
+        sourceName: latestScreenFrame.source_name,
+        capturedAt: latestScreenFrame.captured_at,
+        message
+      };
+      publishScreenStatus();
+    } catch (error) {
+      screenCaptureBlocked = true;
+      latestScreenFrame = null;
+      screenStatus = {
+        ...screenStatus,
+        enabled: screenAwarenessEnabled,
+        available: false,
+        capturing: false,
+        automaticRefresh: false,
+        message: process.platform === "linux" &&
+          (process.env.XDG_SESSION_TYPE === "wayland" || Boolean(process.env.WAYLAND_DISPLAY))
+          ? "Screen permission is unavailable. Use the desktop screen chooser, then switch Screen View off and on to retry. " + error.message
+          : "Screen capture is unavailable. Check desktop capture permission. " + error.message
+      };
+      publishScreenStatus();
+      console.warn("JARVIS screen awareness:", error.message);
+    } finally {
+      screenCaptureBusy = false;
+      screenStatus.capturing = false;
+    }
+  }
+
+  function startScreenAwareness() {
+    if (screenCaptureTimer) clearInterval(screenCaptureTimer);
+    if (!screenAwarenessEnabled) {
+      latestScreenFrame = null;
+      screenStatus = { ...screenStatus, enabled: false, available: false, capturing: false, automaticRefresh: false,
+        message: "Screen awareness is off. JARVIS is not capturing your display." };
+      publishScreenStatus();
+      return;
+    }
+    screenCaptureBlocked = false;
+    screenStatus.enabled = true;
+    screenStatus.automaticRefresh = true;
+    screenStatus.message = screenRestoreToken
+      ? "Restoring your saved desktop screen permission…"
+      : "Screen view is on. The operating system may ask you to choose your screen once.";
+    publishScreenStatus();
+    void captureScreenSnapshot();
+    screenCaptureTimer = setInterval(() => {
+      if (!screenCaptureBlocked) void captureScreenSnapshot();
+    }, SCREEN_CAPTURE_INTERVAL_MS);
+  }
+
+  function setScreenAwareness(enabled) {
+    screenAwarenessEnabled = Boolean(enabled);
+    screenCaptureBlocked = false;
+    if (!screenAwarenessEnabled) {
+      if (screenCaptureTimer) clearInterval(screenCaptureTimer);
+      screenCaptureTimer = null;
+      latestScreenFrame = null;
+    }
+    saveScreenSettings();
+    startScreenAwareness();
+    return screenStatus;
+  }
+
+  function widgetPosition(width, height) {
+    const area = screen.getPrimaryDisplay().workArea;
+    return {
+      x: Math.max(area.x + 8, area.x + area.width - width - 22),
+      y: Math.max(area.y + 8, area.y + area.height - height - 22)
+    };
+  }
+
+  function showFloatingWidget() {
+    widgetHidden = false;
+    saveScreenSettings();
+    if (!floatingWidget || floatingWidget.isDestroyed()) return createFloatingWidget();
+    const pos = widgetPosition(326, 66);
+    floatingWidget.setPosition(pos.x, pos.y);
+    floatingWidget.show();
+    floatingWidget.focus();
+    publishScreenStatus();
+  }
+
+  function hideFloatingWidget() {
+    widgetHidden = true;
+    saveScreenSettings();
+    if (floatingWidget && !floatingWidget.isDestroyed()) floatingWidget.hide();
+  }
+
+  function createFloatingWidget() {
+    if (floatingWidget && !floatingWidget.isDestroyed()) return floatingWidget;
+    const pos = widgetPosition(326, 66);
+    floatingWidget = new BrowserWindow({
+      width: 326,
+      height: 66,
+      x: pos.x,
+      y: pos.y,
+      minWidth: 326,
+      maxWidth: 326,
+      minHeight: 66,
+      maxHeight: 66,
+      title: "JARVIS Floating Control",
+      frame: false,
+      transparent: true,
+      backgroundColor: "#00000000",
+      resizable: false,
+      movable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        preload: path.join(__dirname, "preload.js")
+      }
+    });
+    try {
+      floatingWidget.setAlwaysOnTop(true, "floating");
+      floatingWidget.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    } catch (error) {
+      console.warn("Floating widget placement is managed by the desktop compositor:", error.message);
+    }
+    floatingWidget.on("closed", () => { floatingWidget = null; });
+    floatingWidget.loadURL(APP_URL + "/widget");
+    floatingWidget.once("ready-to-show", () => {
+      if (!widgetHidden && floatingWidget && !floatingWidget.isDestroyed()) floatingWidget.showInactive();
+      publishScreenStatus();
+    });
+    return floatingWidget;
+  }
+
+  function createTray() {
+    if (tray) return;
+    const iconBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAxklEQVR4nGNgGGDAiE/y/66C/1SzyG0CVruwCsIsvrV3C7XsZ1Bz9sHqEAwH/N9V8J+aFmNzCLIjmOhpOQMDJFSRoxbuAHpYjs0RLJQYZD/lPpx9MEeRLDOYGBjo63sYgIUCE2GltAWjDiAqESInNlLVEEqcAx4CA+4AoqIAVzBSrRwYSDDqgAF3wGg5MOAOGC0HRh3AxMAAaavD2u30ArDmOUWNUnITHjKARwE9QwG5c4KSBujhCPSe0eDrG2JzCDUArt4xABF5XZSknA4uAAAAAElFTkSuQmCC", "base64");
+    tray = new Tray(nativeImage.createFromBuffer(iconBytes));
+    tray.setToolTip("DARSHAN JARVIS");
+    refreshTrayMenu();
+    tray.on("click", () => {
+      if (widgetHidden) showFloatingWidget();
+      else focusMainWindow();
+    });
+  }
+
+  function refreshTrayMenu() {
+    if (!tray || tray.isDestroyed()) return;
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: "Open JARVIS", click: focusMainWindow },
+      { label: widgetHidden ? "Show floating control" : "Hide floating control",
+        click: () => widgetHidden ? showFloatingWidget() : hideFloatingWidget() },
+      { type: "separator" },
+      { label: screenAwarenessEnabled ? "Turn screen view off" : "Turn screen view on",
+        click: () => setScreenAwareness(!screenAwarenessEnabled) },
+      { type: "separator" },
+      { label: "Quit JARVIS", click: () => app.quit() }
+    ]));
+  }
+
   function createWindow() {
     mainWindow = new BrowserWindow({
       width: 1500,
@@ -143,7 +500,7 @@ if (!gotSingleInstanceLock) {
       .catch(error => console.warn("Could not clear dashboard cache:", error.message))
       .finally(() => {
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.loadURL(APP_URL + "/?ui=hybrid-voice-v3-2026-12-16");
+          mainWindow.loadURL(APP_URL + "/?ui=jarvis-screen-awareness-2026-12-17");
         }
       });
   }
@@ -154,7 +511,7 @@ if (!gotSingleInstanceLock) {
         throw new Error("Screen capture is only available to the local JARVIS window.");
       }
       screenSourceCache.clear();
-      const sources = await desktopCapturer.getSources({
+      const sources = await getScreenSources({
         types: ["screen", "window"],
         thumbnailSize: { width: 1440, height: 900 },
         fetchWindowIcons: false
@@ -162,6 +519,7 @@ if (!gotSingleInstanceLock) {
       const available = [];
       for (const source of sources) {
         if (!source.thumbnail || source.thumbnail.isEmpty()) continue;
+        rememberScreenRestoreToken(source);
         screenSourceCache.set(source.id, source);
         available.push({
           id: source.id,
@@ -170,6 +528,48 @@ if (!gotSingleInstanceLock) {
         });
       }
       return available;
+    });
+
+    ipcMain.handle("jarvis:screen-awareness-status", event => {
+      if (!isTrustedSender(event.sender)) throw new Error("Untrusted screen-status request.");
+      refreshTrayMenu();
+      return {
+        ...screenStatus,
+        enabled: screenAwarenessEnabled,
+        widgetHidden,
+        desktopSession: process.env.XDG_SESSION_TYPE || "unknown",
+        persistentRestoreSupported: isWaylandSession() &&
+          typeof desktopCapturer.getRestoreToken === "function",
+        safeRestoreStorage: hasSecureScreenStorage()
+      };
+    });
+
+    ipcMain.handle("jarvis:set-screen-awareness", async (event, enabled) => {
+      if (!isTrustedSender(event.sender)) throw new Error("Untrusted screen-control request.");
+      if (typeof enabled !== "boolean") throw new Error("Screen-awareness state must be true or false.");
+      const result = setScreenAwareness(enabled);
+      refreshTrayMenu();
+      return result;
+    });
+
+    ipcMain.handle("jarvis:get-screen-context", event => {
+      if (!isTrustedSender(event.sender)) throw new Error("Untrusted screen-context request.");
+      if (!screenAwarenessEnabled || !latestScreenFrame) return null;
+      const maxAge = SCREEN_CAPTURE_INTERVAL_MS * 3;
+      if (Date.now() - latestScreenFrame.captured_at > maxAge) return null;
+      return { ...latestScreenFrame };
+    });
+
+    ipcMain.on("jarvis:hide-widget", event => {
+      if (isTrustedSender(event.sender)) hideFloatingWidget();
+    });
+
+    ipcMain.on("jarvis:show-widget", event => {
+      if (isTrustedSender(event.sender)) showFloatingWidget();
+    });
+
+    ipcMain.on("jarvis:open-main", event => {
+      if (isTrustedSender(event.sender)) focusMainWindow();
     });
 
     ipcMain.handle("jarvis:capture-screen-source", async (event, sourceId) => {
@@ -273,8 +673,13 @@ if (!gotSingleInstanceLock) {
     });
 
     try {
+      loadScreenSettings();
+      createTray();
       await waitForServer();
       createWindow();
+      createFloatingWidget();
+      startScreenAwareness();
+      refreshTrayMenu();
     } catch (error) {
       const { dialog } = require("electron");
       dialog.showErrorBox("DARSHAN JARVIS", error.message);
@@ -282,7 +687,14 @@ if (!gotSingleInstanceLock) {
     }
   });
 
+  app.on("before-quit", () => {
+    if (screenCaptureTimer) clearInterval(screenCaptureTimer);
+    screenCaptureTimer = null;
+  });
+
+  // Keep the resident helper and floating control alive when the main window closes.
+  // Quit explicitly from the tray menu.
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    if (process.platform === "darwin") app.quit();
   });
 }

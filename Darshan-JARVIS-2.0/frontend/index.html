@@ -561,6 +561,19 @@ main{padding:18px 24px 28px!important}
 .voice-controls #voicePauseToggle{min-width:0!important;padding:8px 18px!important;font-size:10px!important}
 .voice-caption{margin-top:7px!important}
 @media(max-width:850px){.vc-orb-stage{min-height:350px!important}.vc-session{min-height:350px!important}main{padding:16px 12px 24px!important}}
+
+/* Ambient screen awareness strip */
+.vc-screen-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 9px;padding:9px 12px;border:1px solid #4b321d;border-radius:9px;background:linear-gradient(110deg,#17120d,#0e0b08)}
+.vc-screen-meta{display:flex;align-items:center;gap:10px;min-width:0}
+.vc-screen-meta strong{display:block;font-size:10px;letter-spacing:.1em;color:#f8d3a7}
+.vc-screen-meta small{display:block;margin-top:3px;font-size:9px;color:#a98d6e;line-height:1.35}
+.vc-screen-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#8a6b4b}
+.vc-screen-dot.on{background:#6fd29b;box-shadow:0 0 10px #6fd29b99}
+.vc-screen-dot.off{background:#75685a}
+.vc-screen-dot.wait{background:#ffb45e;box-shadow:0 0 10px #ffb45e99}
+.vc-screen-toggle{flex:none;border:1px solid #825020;border-radius:6px;padding:7px 10px;background:#28180d;color:#ffca91;font:700 9px Inter,system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
+.vc-screen-toggle:hover{background:#43250e;border-color:#f6a04a}
+@media(max-width:560px){.vc-screen-strip{align-items:flex-start;flex-direction:column}.vc-screen-toggle{align-self:flex-end}}
 </style>
 </head>
 <body class="mission-control-ui">
@@ -647,6 +660,10 @@ main{padding:18px 24px 28px!important}
     <div><div class="vc-eyebrow">DARSHAN JARVIS 2.0 · PERSONAL AI</div><h1>Your voice. <em>Your command centre.</em></h1><p>Talk naturally, share what is on your screen, launch engineering tools, or ask JARVIS to research and build with you.</p></div>
     <div class="vc-mode-chip"><i></i> PRIVATE WORKSTATION · LOCAL FIRST</div>
   </div>
+  <div class="vc-screen-strip" role="status" aria-live="polite">
+    <div class="vc-screen-meta"><span id="vcScreenDot" class="vc-screen-dot"></span><div><strong id="vcScreenLabel">SCREEN VIEW STARTING</strong><small id="vcScreenPrivacy">The latest screen frame is kept locally until you ask JARVIS a question.</small></div></div>
+    <button id="vcScreenToggle" class="vc-screen-toggle" type="button" onclick="toggleScreenAwareness()">SCREEN VIEW OFF</button>
+  </div>
   <div class="vc-health-strip">
     <div class="vc-health-card"><span>AI ENGINE</span><b id="vcAiStatus">CHECKING</b><small id="vcAiDetail">Local inference</small></div>
     <div class="vc-health-card"><span>WEB RESEARCH</span><b id="vcResearchStatus">CHECKING</b><small id="vcResearchDetail">Public sources</small></div>
@@ -680,14 +697,14 @@ main{padding:18px 24px 28px!important}
   </div>
   <div class="vc-shortcut-row">
     <button class="vc-shortcut" onclick="show('command',document.querySelector('.nav-link[onclick*=\'command\']'))"><span>⌁</span><b>Text Chat</b><small>Type and attach images</small><i>↗</i></button>
-    <button class="vc-shortcut" onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))"><span>▧</span><b>Vision & Screen</b><small>Paste or capture a screen</small><i>↗</i></button>
+    <button class="vc-shortcut" onclick="toggleScreenAwareness()"><span>▧</span><b>Screen View</b><small>Toggle desktop awareness</small><i>◉</i></button>
     <button class="vc-shortcut" onclick="show('engineering',document.querySelector('.nav-link[onclick*=\'engineering\']'))"><span>⌘</span><b>Engineering Lab</b><small>Code, EDA and waveforms</small><i>↗</i></button>
     <button class="vc-shortcut" onclick="show('missionControl',document.querySelector('.nav-link[onclick*=\'missionControl\']'))"><span>◫</span><b>Mission Control</b><small>System overview and modules</small><i>↗</i></button>
   </div>
   <div class="vc-bottom-grid">
     <div class="vc-quick-console"><div class="vc-bottom-heading"><div><div class="vc-eyebrow">MULTIMODAL COMMAND</div><h2>Need to type instead?</h2></div><span>TEXT · VOICE · VISION</span></div>
       <textarea id="vcQuickPrompt" rows="3" placeholder="Ask JARVIS to explain, debug, research, plan, or inspect a problem…"></textarea>
-      <div class="vc-quick-actions"><button class="vc-send" onclick="voiceQuickAsk()">SEND TO JARVIS <span>↗</span></button><button onclick="show('visionMode',document.querySelector('.nav-link[onclick*=\'visionMode\']'))">▧ SHARE SCREEN / IMAGE</button><button onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))">◈ APPROVALS</button></div>
+      <div class="vc-quick-actions"><button class="vc-send" onclick="voiceQuickAsk()">SEND TO JARVIS <span>↗</span></button><button onclick="toggleScreenAwareness()">▧ SCREEN VIEW ON / OFF</button><button onclick="show('permissions',document.querySelector('.nav-link[onclick*=\'permissions\']'))">◈ APPROVALS</button></div>
       <div id="voiceQuickApproval" class="voice-approval" aria-live="polite"></div><pre id="voiceQuickOutput">Your assistant is ready for your next instruction.</pre>
     </div>
     <div class="vc-focus-card"><div class="vc-bottom-heading"><div><div class="vc-eyebrow">ENGINEERING INTELLIGENCE</div><h2>One assistant. Every workflow.</h2></div><span class="vc-focus-mark">J</span></div>
@@ -701,8 +718,8 @@ main{padding:18px 24px 28px!important}
 
 <section id="visionMode" class="section">
 <div class="voice-heading">
-  <div><div class="eyebrow">IMAGE UNDERSTANDING · SCREEN CONTEXT</div><h1>Show JARVIS what you see</h1><p>Paste an image, drag a screenshot here, or capture a selected screen/window for one question.</p></div>
-  <div class="voice-mode-pill"><span class="mini-dot live"></span> USER-INITIATED CAPTURE</div>
+  <div><div class="eyebrow">IMAGE UNDERSTANDING · SCREEN CONTEXT</div><h1>Show JARVIS what you see</h1><p>Screen View can provide the latest desktop snapshot automatically. Paste or capture a different window when you want extra context.</p></div>
+  <div class="voice-mode-pill"><span class="mini-dot live"></span> DESKTOP CONTEXT</div>
 </div>
 <div class="vision-layout">
   <section class="vision-card">
@@ -985,7 +1002,7 @@ Ollama / Qwen 3.5 9B</pre></div>
   <div class="card c4">
     <div class="muted">GUARDIAN POLICY</div>
     <div class="metric">USER CONTROLS EXECUTION</div>
-    <p class="mini">No blanket permission. No silent shell commands. No approval is inferred from a general instruction. Every state-changing action needs its own review.</p>
+    <p class="mini">Routine local actions and safe workspace files run automatically. Administrator, security, credential, OS-level and consequential external actions remain approval-gated.</p>
   </div>
   <div class="card c12">
     <div class="muted">ACTIONS WAITING FOR YOUR APPROVAL</div>
@@ -1000,7 +1017,7 @@ Ollama / Qwen 3.5 9B</pre></div>
 <section id="selfmod" class="section"><div class="cards">
 <div class="card c8">
   <div class="muted">JARVIS SELF-IMPROVEMENT</div>
-  <h2>Audit first. Propose fixes. You approve every patch.</h2>
+  <h2>Audit first. Safe local fixes auto-run; GitHub writes stay reviewed.</h2>
   <p class="mini">The audit runs fixed project checks without changing files. A GitHub patch proposal shows the complete diff. Nothing is pushed until you approve that exact proposal.</p>
   <div class="row"><button class="btn" onclick="runSelfAudit()">RUN SELF-AUDIT</button><button class="btn" onclick="refreshSelfImprovement()">REFRESH STATUS / APPROVALS</button></div>
   <div id="selfAuditOutput" class="panel mini" style="white-space:pre-wrap;margin-top:12px">Self-audit has not been run in this session.</div>
@@ -1010,7 +1027,7 @@ Ollama / Qwen 3.5 9B</pre></div>
   <div class="metric">FEATURE BRANCH ONLY</div>
   <div id="githubSelfStatus" class="mini">Checking GitHub authorisation...</div>
   <p class="mini">Repository: Darshan-electronics/Works<br>Branch: jarvis/reliability-foundation<br>Main/master: blocked</p>
-  <p class="mini">Every patch needs a separate approval. GitHub token is read from GitHub CLI authentication or the local .env file; never paste it into chat.</p>
+  <p class="mini">GitHub writes always require review of the exact diff. GitHub authentication is read locally; never paste a token into chat.</p>
 </div>
 <div class="card c12">
   <div class="muted">PREPARE A GITHUB PATCH</div>
@@ -1067,6 +1084,92 @@ const VAD_PRE_ROLL_FRAMES=7;
 
 function headers(){return {"Authorization":"Bearer "+token,"Content-Type":"application/json"}}
 
+let screenAwarenessState={
+  enabled:true,available:false,capturing:false,message:"Checking desktop screen permission.",
+  sourceName:"",capturedAt:null
+};
+let screenStatusUnsubscribe=null;
+let screenVisionProvider="ollama";
+let screenVisionProviderChecked=false;
+
+function updateScreenAwarenessUI(){
+  const enabled=!!screenAwarenessState.enabled;
+  const available=!!screenAwarenessState.available;
+  const dot=$("vcScreenDot"),label=$("vcScreenLabel"),button=$("vcScreenToggle"),privacy=$("vcScreenPrivacy");
+  if(dot)dot.className="vc-screen-dot "+(enabled&&available?"on":enabled?"wait":"off");
+  if(label)label.textContent=!enabled?"SCREEN VIEW OFF":available?"SCREEN VIEW ON · "+(screenAwarenessState.sourceName||"PRIMARY DISPLAY"):"SCREEN PERMISSION NEEDED";
+  if(button)button.textContent=!enabled?"TURN SCREEN VIEW ON":(available?"SCREEN VIEW OFF":"RETRY SCREEN VIEW");
+  if(privacy){
+    if(!enabled){
+      privacy.textContent="Screen awareness is off. No screen frames are captured or attached.";
+    }else if(!available || screenAwarenessState.automaticRefresh===false){
+      privacy.textContent=screenAwarenessState.message||"Waiting for desktop screen permission.";
+    }else{
+      privacy.textContent=screenVisionProvider==="ollama"
+        ?"Latest frame stays in memory and is attached only when you ask. Image processing: local Ollama."
+        :"Latest frame is attached only when you ask and is sent to your configured "+screenVisionProvider+" AI provider.";
+    }
+  }
+}
+
+async function refreshScreenAwareness(statusOverride=null){
+  if(!window.jarvisDesktop||typeof window.jarvisDesktop.getScreenAwarenessStatus!=="function"){
+    screenAwarenessState={enabled:false,available:false,message:"Open the JARVIS desktop app to use automatic screen awareness."};
+    updateScreenAwarenessUI();return;
+  }
+  try{
+    const status=statusOverride||await window.jarvisDesktop.getScreenAwarenessStatus();
+    screenAwarenessState=status||screenAwarenessState;
+    if(!screenVisionProviderChecked){
+      try{
+        const vision=await api("/vision/status",{headers:headers()});
+        screenVisionProvider=vision.provider||"ollama";
+        screenVisionProviderChecked=true;
+      }catch(_){
+        // The first refresh can run before the authenticated session token exists.
+        screenVisionProvider="unknown";
+        screenVisionProviderChecked=false;
+      }
+    }
+    updateScreenAwarenessUI();
+  }catch(error){
+    screenAwarenessState={...screenAwarenessState,available:false,message:error.message};
+    updateScreenAwarenessUI();
+  }
+}
+
+async function toggleScreenAwareness(){
+  if(!window.jarvisDesktop||typeof window.jarvisDesktop.setScreenAwareness!=="function"){
+    $("voiceHint").textContent="Screen awareness is available only in the DARSHAN JARVIS desktop app.";
+    return;
+  }
+  try{
+    const enabled=!!screenAwarenessState.enabled;
+    if(enabled&&!screenAwarenessState.available){
+      await window.jarvisDesktop.setScreenAwareness(false);
+      screenAwarenessState=await window.jarvisDesktop.setScreenAwareness(true);
+    }else{
+      screenAwarenessState=await window.jarvisDesktop.setScreenAwareness(!enabled);
+    }
+    updateScreenAwarenessUI();
+  }catch(error){
+    $("voiceHint").textContent="Screen view could not be changed: "+error.message;
+  }
+}
+
+async function collectPromptImages(existing=[]){
+  const images=Array.isArray(existing)?existing.slice(0,4):[];
+  if(!screenAwarenessState.enabled||!window.jarvisDesktop||
+     typeof window.jarvisDesktop.getScreenContext!=="function")return images;
+  try{
+    const frame=await window.jarvisDesktop.getScreenContext();
+    if(frame&&frame.mime_type&&frame.data_base64){
+      return [{mime_type:frame.mime_type,data_base64:frame.data_base64},...images].slice(0,4);
+    }
+  }catch(error){console.warn("Could not attach current screen context:",error.message);}
+  return images;
+}
+
 async function connect(){
   try{
     const r=await fetch("/ui/session",{cache:"no-store"});
@@ -1074,6 +1177,11 @@ async function connect(){
     const d=await r.json();if(!d.token)throw Error("Session returned no token");
     token=d.token;sessionStorage.setItem("jarvis_token",token);
     await health();await refreshVoiceCockpit();
+    await refreshScreenAwareness();
+    if(window.jarvisDesktop&&typeof window.jarvisDesktop.onScreenStatusChanged==="function"){
+      if(screenStatusUnsubscribe)screenStatusUnsubscribe();
+      screenStatusUnsubscribe=window.jarvisDesktop.onScreenStatusChanged(status=>refreshScreenAwareness(status));
+    }
     if(handsFreeEnabled)scheduleHandsFreeRestart(350);
   }catch(e){
     $("server").textContent="CONNECTION ERROR";$("voiceStatus").textContent="JARVIS CONNECTION ERROR";
@@ -1373,10 +1481,10 @@ async function chat(){
       headers:headers(),
       body:JSON.stringify({
         message:$("msg").value,
-        images:currentVisionImages.map(image=>({
+        images:await collectPromptImages(currentVisionImages.map(image=>({
           mime_type:image.mime_type,
           data_base64:image.data_base64
-        }))
+        })))
       })
     })).answer;
     $("chatout").textContent=a;
@@ -1390,7 +1498,7 @@ function handleDesktopAction(result){
     if(window.jarvisDesktop&&typeof window.jarvisDesktop.openGoogleSearch==="function"){
       window.jarvisDesktop.openGoogleSearch(action.query||"");
     }else{
-      $("permissionGuardianStatus").textContent="Google search is approved, but the desktop bridge is unavailable. Restart the JARVIS desktop app.";
+      $("permissionGuardianStatus").textContent="Google Search is ready, but the desktop bridge is unavailable. Restart the JARVIS desktop app.";
     }
   }
 }
@@ -1404,7 +1512,7 @@ async function submitAgentRequest(request,outId,approvalId,autoSpeak=false){
     const plan=await api("/agent/command",{
       method:"POST",
       headers:headers(),
-      body:JSON.stringify({request})
+      body:JSON.stringify({request,images:await collectPromptImages()})
     });
     if(plan.status==="approval_required"){
       output.textContent="ACTION REQUIRES YOUR APPROVAL\n\n"+plan.message+"\nReason: "+plan.reason+"\nRisk: "+plan.risk+"\n\nPreview:\n"+(plan.preview||"No additional details.");
@@ -1449,6 +1557,7 @@ async function submitAgentRequest(request,outId,approvalId,autoSpeak=false){
       return;
     }
     output.textContent=plan.message||JSON.stringify(plan,null,2);
+    handleDesktopAction(plan);
     if(autoSpeak) await speak(plan.message||"Completed.");
   }catch(error){
     output.textContent="JARVIS ERROR: "+error.message;
@@ -1461,7 +1570,13 @@ async function agentCommand(){
   if(!request){$("chatout").textContent="Enter a command or question first.";return;}
   await submitAgentRequest(request,"chatout","agentApproval",false);
 }
-async function chatText(a,b){$(b).textContent="PROCESSING...";try{$(b).textContent=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$(a).value})})).answer}catch(e){$(b).textContent=e.message}}
+async function chatText(a,b){
+  $(b).textContent="PROCESSING...";
+  try{
+    const images=await collectPromptImages();
+    $(b).textContent=(await api("/chat",{method:"POST",headers:headers(),body:JSON.stringify({message:$(a).value,images})})).answer;
+  }catch(e){$(b).textContent=e.message}
+}
 async function learn(){$("learnout").textContent="RESEARCHING...";try{$("learnout").textContent=JSON.stringify(await api("/learn",{method:"POST",headers:headers(),body:JSON.stringify({topic:$("topic").value,save:true})}),null,2)}catch(e){$("learnout").textContent=e.message}}
 async function createProject(){$("projectout").textContent="GENERATING ARTIFACTS...";try{$("projectout").textContent=JSON.stringify(await api("/artifacts/project",{method:"POST",headers:headers(),body:JSON.stringify({request:$("project").value})}),null,2)}catch(e){$("projectout").textContent=e.message}}
 async function validateProject(){$("validateout").textContent="VALIDATING...";try{$("validateout").textContent=JSON.stringify(await api("/artifacts/validate",{method:"POST",headers:headers(),body:JSON.stringify({request:$("folder").value})}),null,2)}catch(e){$("validateout").textContent=e.message}}
@@ -1615,10 +1730,10 @@ async function workbenchProposeFile(){
   const path=$("wbEditorPath").value.trim();
   const content=$("wbEditorContent").value;
   if(!path||!content){
-    $("wbWorkbenchFeedback").textContent="Enter a new file path and its content before requesting approval.";
+    $("wbWorkbenchFeedback").textContent="Enter a new file path and its content first.";
     return;
   }
-  $("wbWorkbenchFeedback").textContent="Preparing a new-file proposal...";
+  $("wbWorkbenchFeedback").textContent="Creating a new workspace file…";
   try{
     const result=await api("/workbench/file-proposals",{
       method:"POST",
@@ -1629,11 +1744,16 @@ async function workbenchProposeFile(){
         reason:"Create a new engineering source file from the Workbench editor."
       })
     });
-    $("wbWorkbenchFeedback").textContent=result.message+" "+result.preview+" Open Permission Guardian to approve or reject.";
-    $("wbEditorStatus").textContent="Awaiting your approval in Permission Guardian.";
+    $("wbWorkbenchFeedback").textContent=result.message+(result.preview?" "+result.preview:"");
+    if(result.status==="approval_required"){
+      $("wbEditorStatus").textContent="Administrator/security approval is required in Permission Guardian.";
+    }else{
+      $("wbEditorStatus").textContent="File created automatically. Existing files were not overwritten.";
+    }
     await refreshPermissionGuardian();
+    await workbenchRefreshFiles();
   }catch(error){
-    $("wbWorkbenchFeedback").textContent="FILE PROPOSAL FAILED: "+error.message;
+    $("wbWorkbenchFeedback").textContent="FILE CREATION FAILED: "+error.message;
   }
 }
 
@@ -1963,7 +2083,7 @@ async function missionAskJarvis(){
     const result=await api("/chat",{
       method:"POST",
       headers:headers(),
-      body:JSON.stringify({message:prompt})
+      body:JSON.stringify({message:prompt,images:await collectPromptImages()})
     });
     output.textContent=result.answer||"No response returned.";
     if(voiceEnabled&&voiceServices.speech_output_ready)await speak(result.answer);
@@ -2011,8 +2131,14 @@ function initVoiceCockpit(){
     });
   }
   updateHandsFreeControl();
+  refreshScreenAwareness();
+  if(window.jarvisDesktop&&typeof window.jarvisDesktop.onScreenStatusChanged==="function"){
+    if(screenStatusUnsubscribe)screenStatusUnsubscribe();
+    screenStatusUnsubscribe=window.jarvisDesktop.onScreenStatusChanged(status=>refreshScreenAwareness(status));
+  }
   window.addEventListener("beforeunload",()=>{
     if(handsFreeRestartTimer)clearTimeout(handsFreeRestartTimer);
+    if(screenStatusUnsubscribe)screenStatusUnsubscribe();
     cleanupMicrophone();stopSpeaking();
   });
 }
@@ -2564,23 +2690,21 @@ async function pickVisionScreen(){
 
 async function askVision(){
   const prompt=$("visionPrompt").value.trim();
-  if(!prompt&&!currentVisionImages.length){
-    $("visionAnswer").textContent="Add an image or enter a question first.";
+  const images=await collectPromptImages(currentVisionImages.map(image=>({
+    mime_type:image.mime_type,
+    data_base64:image.data_base64
+  })));
+  if(!prompt&&!images.length){
+    $("visionAnswer").textContent="Screen View is off. Add an image or enter a question first.";
     return;
   }
-  $("visionAnswer").textContent="JARVIS is inspecting the supplied image...";
+  $("visionAnswer").textContent="JARVIS is inspecting your screen...";
   try{
-    const question=prompt||"Describe this image and explain the important details.";
+    const question=prompt||"Describe what is visible on my screen and explain the important details.";
     const result=await api("/chat",{
       method:"POST",
       headers:headers(),
-      body:JSON.stringify({
-        message:question,
-        images:currentVisionImages.map(image=>({
-          mime_type:image.mime_type,
-          data_base64:image.data_base64
-        }))
-      })
+      body:JSON.stringify({message:question,images})
     });
     $("visionAnswer").textContent=result.answer||"The model returned no text response.";
     if(voiceEnabled&&voiceServices.speech_output_ready)await speak(result.answer);

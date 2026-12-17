@@ -46,6 +46,17 @@ jobs:
           Path("/tmp/jarvis-dashboard.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/jarvis-dashboard.js
+      - name: Verify floating widget JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("frontend/widget.html").read_text(encoding="utf-8")
+          if "<script>" not in html or "</script>" not in html:
+              raise SystemExit("Floating widget script tag not found")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-widget.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-widget.js
       - name: Verify Hybrid Voice V3 is the default UI
         run: |
           grep -Fq 'HYBRID VOICE · V3' frontend/index.html
@@ -53,7 +64,7 @@ jobs:
           grep -Fq '<section id="missionControl" class="section">' frontend/index.html
           grep -Fq 'vc-health-strip' frontend/index.html
           grep -Fq 'voiceQuickAsk' frontend/index.html
-          grep -Fq 'hybrid-voice-v3-2026-12-16' desktop/main.js
+          grep -Fq 'jarvis-screen-awareness-2026-12-17' desktop/main.js
           grep -Fq 'Cache-Control' app/main.py
       - name: Verify offline hands-free voice and Piper integration
         run: |
@@ -68,6 +79,21 @@ jobs:
           grep -Fq 'piper_tts' app/services/voice_service.py
           grep -Fq 'piper-tts>=1.9.0' requirements.txt
           grep -Fq 'piper_tts.download_voices' scripts/setup_voice.sh
+      - name: Verify persistent screen awareness and admin-only approvals
+        run: |
+          test -f frontend/widget.html
+          grep -Fq 'persistMode: "persistent"' desktop/main.js
+          grep -Fq 'getScreenSources' desktop/main.js
+          grep -Fq 'safeStorage.encryptString' desktop/main.js
+          grep -Fq 'jarvis:get-screen-context' desktop/main.js
+          grep -Fq 'getScreenContext' desktop/preload.js
+          grep -Fq 'id="vcScreenToggle"' frontend/index.html
+          grep -Fq 'function collectPromptImages' frontend/index.html
+          grep -Fq 'images:await collectPromptImages()' frontend/index.html
+          grep -Fq '"46.0.0-beta.5"' desktop/package.json
+          grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
+          grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
+          grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py
       - name: Verify Project Engineer repair safeguards
         run: |
           test -f app/services/project_engineer.py

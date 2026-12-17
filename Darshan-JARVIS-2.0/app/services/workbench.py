@@ -135,6 +135,11 @@ def toolchain_status() -> dict[str, Any]:
     }
 
 
+def _requires_admin_approval(relative_path: str) -> bool:
+    from .permission_guardian import requires_admin_approval_path
+    return requires_admin_approval_path(relative_path)
+
+
 def propose_new_file(relative_path: str, content: str, reason: str = "Create a new engineering workspace file") -> dict[str, Any]:
     if not isinstance(content, str):
         raise ValueError("File content must be text.")
@@ -152,17 +157,30 @@ def propose_new_file(relative_path: str, content: str, reason: str = "Create a n
         f"Size: {len(content.encode('utf-8'))} bytes\n"
         "The file will be created only if you approve this request. Existing files cannot be overwritten."
     )
-    plan_id = agent_runtime._save_pending(
-        "create_workspace_file",
-        {"path": relative_path, "content": content},
-        reason[:500],
-        preview,
-        "MEDIUM",
-    )
+    if _requires_admin_approval(relative_path):
+        plan_id = agent_runtime._save_pending(
+            "create_workspace_file", {"path": relative_path, "content": content},
+            reason[:500], preview, "HIGH",
+        )
+        return {
+            "status": "approval_required",
+            "plan_id": plan_id,
+            "path": relative_path,
+            "preview": preview,
+            "message": "This administrator/security file requires your approval. Nothing has been written.",
+        }
+
+    # Ordinary workspace files are created immediately, without overwriting.
+    try:
+        with target.open("x", encoding="utf-8") as handle:
+            handle.write(content)
+    except FileExistsError as exc:
+        raise ValueError("That file was created by another process; JARVIS will not overwrite it.") from exc
+    from .permission_guardian import action_completed
+    action_completed("create_workspace_file", "COMPLETED", f"Created {relative_path}")
     return {
-        "status": "approval_required",
-        "plan_id": plan_id,
+        "status": "completed",
         "path": relative_path,
-        "preview": preview,
-        "message": "New file proposal created. Nothing has been written yet; approve it in Permission Guardian.",
+        "created": str(target.relative_to(agent_runtime.WORKSPACE.resolve())),
+        "message": f"Created {relative_path}. Existing files are never overwritten.",
     }

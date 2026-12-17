@@ -14,8 +14,38 @@ fi
 VOSK_MODEL="vosk-model-small-en-in-0.4"
 VOSK_MODEL_DIR="$ROOT/models/$VOSK_MODEL"
 VOSK_MODEL_URL="https://alphacephei.com/vosk/models/$VOSK_MODEL.zip"
-PIPER_VOICE="${JARVIS_PIPER_VOICE:-en_US-lessac-medium}"
+PIPER_VOICE="${JARVIS_PIPER_VOICE:-en_GB-alan-medium}"
 PIPER_DATA_DIR="${JARVIS_PIPER_DATA_DIR:-$ROOT/models/piper}"
+
+# Respect local JARVIS .env settings without executing the file as shell code.
+if [[ -f "$ROOT/.env" ]]; then
+  if [[ -z "${JARVIS_PIPER_VOICE:-}" ]]; then
+    CONFIGURED_VOICE="$("$PYTHON" - "$ROOT/.env" <<'PY'
+from pathlib import Path
+import sys
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    line = line.strip()
+    if line.startswith("JARVIS_PIPER_VOICE="):
+        print(line.split("=", 1)[1].strip().strip("\\"'"))
+        break
+PY
+)"
+    [[ -n "$CONFIGURED_VOICE" ]] && PIPER_VOICE="$CONFIGURED_VOICE"
+  fi
+  if [[ -z "${JARVIS_PIPER_DATA_DIR:-}" ]]; then
+    CONFIGURED_DATA_DIR="$("$PYTHON" - "$ROOT/.env" <<'PY'
+from pathlib import Path
+import sys
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    line = line.strip()
+    if line.startswith("JARVIS_PIPER_DATA_DIR="):
+        print(line.split("=", 1)[1].strip().strip("\\"'"))
+        break
+PY
+)"
+    [[ -n "$CONFIGURED_DATA_DIR" ]] && PIPER_DATA_DIR="$CONFIGURED_DATA_DIR"
+  fi
+fi
 
 echo "=== DARSHAN JARVIS OFFLINE VOICE SETUP ==="
 echo "[1/5] Installing Linux audio fallback and archive tools..."

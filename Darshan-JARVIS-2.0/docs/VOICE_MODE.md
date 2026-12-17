@@ -12,6 +12,9 @@ bash scripts/setup_voice.sh
 systemctl --user restart jarvis.service
 ```
 
-The setup installs `vosk` and `piper-tts`, downloads `vosk-model-small-en-in-0.4` and the Piper `en_US-lessac-medium` voice into `models/piper`, then verifies local WAV generation. Override `JARVIS_PIPER_VOICE` or `JARVIS_PIPER_DATA_DIR` in the private local `.env` file for another downloaded voice. Piper is invoked using a fixed argument vector and `shell=False`; speech text is passed after `--` and is never evaluated by a shell.
+The setup installs `vosk` and `piper-tts`, downloads `vosk-model-small-en-in-0.4` and the Piper `en_GB-alan-medium` voice into `models/piper`, then verifies local WAV generation. Override `JARVIS_PIPER_VOICE` or `JARVIS_PIPER_DATA_DIR` in the private local `.env` file for another downloaded voice. Piper is loaded through its local Python API and cached in memory. Speech is synthesized offline with a slightly deliberate British delivery profile; eSpeak NG remains a fallback.
 
 Microphone access must be granted to the local desktop app. If permission is denied or no input device exists, the cockpit reports the issue and offers RESUME MIC for retry. Voice activity detection is energy/silence based; noisy rooms or distant microphones may require microphone placement or gain adjustments.
+
+
+The default Piper preset is a British English male voice. It is a voice-style choice, not a recreation of the film actor's voice. Change `JARVIS_PIPER_VOICE` in the private local `.env` file to use a different locally downloaded Piper model.

@@ -63,14 +63,20 @@ class WorkbenchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not registered"):
             workbench.run_diagnostic("rm -rf")
 
-    def test_new_file_save_creates_approval_without_writing(self):
+    def test_safe_new_file_is_created_without_routine_approval(self):
         (self.root / "src").mkdir()
         result = workbench.propose_new_file("src/top.sv", "module top; endmodule\n")
+        self.assertEqual(result["status"], "completed")
+        self.assertTrue((self.root / "src/top.sv").is_file())
+        self.assertEqual((self.root / "src/top.sv").read_text(encoding="utf-8"), "module top; endmodule\n")
+        self.assertEqual(agent_runtime.pending_permissions(), [])
+
+    def test_admin_workspace_file_still_requires_approval(self):
+        (self.root / "admin").mkdir()
+        result = workbench.propose_new_file("admin/policy.py", "ALLOW_ADMIN = False\n")
         self.assertEqual(result["status"], "approval_required")
-        self.assertFalse((self.root / "src/top.sv").exists())
-        pending = agent_runtime.pending_permissions()
-        self.assertEqual(len(pending), 1)
-        self.assertEqual(pending[0]["tool"], "create_workspace_file")
+        self.assertFalse((self.root / "admin/policy.py").exists())
+        self.assertEqual(agent_runtime.pending_permissions()[0]["tool"], "create_workspace_file")
 
     def test_new_file_proposal_rejects_overwrite_and_unsafe_extensions(self):
         (self.root / "existing.py").write_text("old", encoding="utf-8")

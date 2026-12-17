@@ -74,7 +74,7 @@ TOOL_CATALOG = [
         "name": "open_google_search",
         "description": "Open the user's default browser directly to a Google Search results page for a query. Do not scrape or automate a logged-in Google account.",
         "arguments": {"query": "string"},
-        "risk": "MEDIUM",
+        "risk": "LOW",
     },
     {
         "name": "system_status",
@@ -104,17 +104,17 @@ TOOL_CATALOG = [
         "name": "run_project_tests",
         "description": "Run the JARVIS Python unit-test suite in its project folder.",
         "arguments": {},
-        "risk": "MEDIUM",
+        "risk": "LOW",
     },
     {
         "name": "self_audit",
         "description": "Run the JARVIS self-audit: Python tests, compilation, dashboard JavaScript, shell syntax and Git whitespace checks. This is diagnostic only and does not modify source or push to GitHub.",
         "arguments": {},
-        "risk": "MEDIUM",
+        "risk": "LOW",
     },
     {
         "name": "project_engineer",
-        "description": "Inspect the entire JARVIS project source tree, trace errors across related files and tests, and prepare a bounded multi-file repair proposal. Applying any repair requires your explicit approval; approved repairs run post-change checks and roll back if they fail.",
+        "description": "Inspect the JARVIS project and repair safe, non-privileged source files automatically on the approved feature branch. Administrator, security and credential paths require approval. Every repair has hash/clean-file checks and is rolled back if post-change tests fail.",
         "arguments": {"request": "the user's exact error or requested code change"},
         "risk": "HIGH",
     },
@@ -122,13 +122,13 @@ TOOL_CATALOG = [
         "name": "open_application",
         "description": "Open an installed desktop application: " + ", ".join(sorted(APPLICATIONS)),
         "arguments": {"application": "one registered application ID"},
-        "risk": "MEDIUM",
+        "risk": "LOW",
     },
     {
         "name": "create_workspace_file",
         "description": "Create a new UTF-8 text file in the JARVIS workspace without overwriting an existing file.",
         "arguments": {"path": "relative file path", "content": "text content"},
-        "risk": "MEDIUM",
+        "risk": "LOW",
     },
 ]
 
@@ -325,7 +325,10 @@ def _parse_json_object(raw: str) -> dict[str, Any]:
     return value
 
 
-async def _model_plan(user_request: str) -> dict[str, Any]:
+async def _model_plan(
+    user_request: str,
+    images: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
     from ..ai import chat
 
     system = (
@@ -354,7 +357,11 @@ async def _model_plan(user_request: str) -> dict[str, Any]:
     raw = await chat(
         [
             {"role": "system", "content": system},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            {
+                "role": "user",
+                "content": json.dumps(payload, ensure_ascii=False),
+                **({"images": images} if images else {}),
+            },
         ],
         temperature=0.0,
     )
@@ -510,7 +517,7 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
         (("google ", "google search", "search google for", "search the web", "search online", "look up online", "find the latest", "latest news", "what is trending", "what's trending", "trend research", "research "),
          {"tool": "web_research", "arguments": {"query": user_request.strip()}, "reason": "You asked JARVIS to search public web sources for current information."}),
         (("fix yourself", "fix your own bugs", "fix the code", "fix this code", "debug this", "debug the code", "debug the project", "there is an error", "there's an error", "there is some error", "i have an error", "find the error", "fix the error", "repair the code", "repair the project", "change the master code", "change master code", "modify the master code", "update the master code", "change the codebase", "modify the codebase", "improve the codebase"),
-         {"tool": "project_engineer", "arguments": {"request": user_request.strip()}, "reason": "You asked JARVIS to inspect its project code, trace the requested defect/change across files, and prepare a reviewable repair. No file is changed until you approve the exact diff."}),
+         {"tool": "project_engineer", "arguments": {"request": user_request.strip()}, "reason": "You asked JARVIS to inspect its project code and repair safe source files automatically after validation. Administrator/security paths remain approval-gated."}),
         (("audit yourself", "self audit", "self-audit", "review your own code", "places you can improve", "improve yourself"),
          {"tool": "self_audit", "arguments": {}, "reason": "You explicitly asked JARVIS to run its read-only project checks. This reports defects but does not edit files."}),
         (("run tests", "run the tests", "test this project", "execute tests"),
@@ -551,24 +558,27 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
         return {
             "tool": "project_engineer",
             "arguments": {"request": user_request.strip()},
-            "reason": "You asked JARVIS to inspect the project, trace the reported defect/change across relevant files and tests, and prepare an approval-gated repair.",
+            "reason": "You asked JARVIS to inspect the project and repair safe source files automatically after validation. Administrator/security paths remain approval-gated.",
         }
     return None
 
 
-async def handle_request(user_request: str) -> dict[str, Any]:
+async def handle_request(
+    user_request: str,
+    images: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
     if not isinstance(user_request, str) or not user_request.strip():
         raise ValueError("Enter a command or question.")
     if len(user_request) > 4000:
         raise ValueError("Request exceeds the 4,000-character limit.")
 
-    plan = _quick_plan(user_request.strip()) or await _model_plan(user_request.strip())
+    plan = _quick_plan(user_request.strip()) or await _model_plan(user_request.strip(), images=images)
     tool, arguments, reason = _validate_plan(plan)
 
     if tool == "ask_ai":
         from ..ai import answer
         from .permission_guardian import action_completed
-        response = await answer(arguments["question"], {})
+        response = await answer(arguments["question"], {}, images=images)
         action_completed(tool, "COMPLETED", "Assistant answered a text query.")
         return {"status": "completed", "tool": tool, "message": response}
 
@@ -615,7 +625,7 @@ async def handle_request(user_request: str) -> dict[str, Any]:
         }
 
     if tool == "project_engineer":
-        from .project_engineer import ProjectEngineerError, prepare_repair
+        from .project_engineer import ProjectEngineerError, prepare_repair, apply_proposal
         from .permission_guardian import action_completed
         try:
             proposal = await prepare_repair(arguments["request"])
@@ -635,30 +645,73 @@ async def handle_request(user_request: str) -> dict[str, Any]:
                 "message": proposal.get("message", "Project inspection completed. No files were changed."),
                 "result": report,
             }
-        patches = proposal["patches"]
-        reason = (
-            "You requested a project-wide code repair. JARVIS scanned the project, "
-            "analysed related source files and tests, and prepared this exact multi-file diff. "
-            "Review every changed file before approval."
-        )
-        plan_id = _save_pending(
-            "apply_project_patch",
-            {"patches": patches},
-            reason,
-            proposal["preview"],
-            "HIGH",
+
+        # Safe project source repairs are auto-applied inside the approved feature branch.
+        # project_engineer validates protected paths, hashes, clean target files and limits,
+        # then rolls all changed files back if post-change checks fail.
+        from .permission_guardian import requires_admin_approval_path
+        privileged_paths = [
+            patch["path"] for patch in proposal["patches"]
+            if requires_admin_approval_path(patch["path"])
+        ]
+        if privileged_paths:
+            reason = (
+                "This repair touches administrator, security or credential-related source paths: "
+                + ", ".join(privileged_paths[:8])
+            )
+            plan_id = _save_pending(
+                "apply_project_patch", {"patches": patches}, reason,
+                proposal["preview"], "HIGH",
+            )
+            return {
+                "status": "approval_required",
+                "plan_id": plan_id,
+                "tool": tool,
+                "risk": "HIGH",
+                "reason": reason,
+                "preview": proposal["preview"],
+                "message": "Administrator/security files require your approval before they are changed.",
+                "result": report,
+                "changed_file_count": len(patches),
+            }
+
+        try:
+            applied = apply_proposal({"patches": proposal["patches"]})
+        except ProjectEngineerError as exc:
+            action_completed(tool, "REPAIR_BLOCKED_OR_ROLLED_BACK", str(exc)[:300])
+            return {
+                "status": "completed",
+                "tool": tool,
+                "message": "I prepared a safe repair, but did not leave changes behind: " + str(exc),
+                "result": report,
+            }
+        action_completed(
+            tool,
+            "REPAIR_APPLIED",
+            f"Applied {len(applied.get('changed_files', []))} protected-scope source repair(s) after post-change checks.",
         )
         return {
-            "status": "approval_required",
-            "plan_id": plan_id,
+            "status": "completed",
             "tool": tool,
-            "risk": "HIGH",
-            "reason": reason,
-            "preview": proposal["preview"],
-            "message": proposal.get("message", "A project repair is ready for your review."),
-            "result": report,
-            "changed_file_count": len(patches),
+            "message": applied.get("message", "The safe JARVIS source repair passed its checks."),
+            "result": {**report, "repair": applied},
         }
+
+    if tool == "create_workspace_file":
+        from .permission_guardian import requires_admin_approval_path
+        if requires_admin_approval_path(arguments["path"]):
+            reason = reason or "Administrator/security file creation requires explicit approval."
+            preview = f"Create administrator/security file: {arguments['path']}"
+            plan_id = _save_pending(tool, arguments, reason, preview, "HIGH")
+            return {
+                "status": "approval_required",
+                "plan_id": plan_id,
+                "tool": tool,
+                "risk": "HIGH",
+                "reason": reason,
+                "preview": preview,
+                "message": "Administrator/security file creation requires your approval.",
+            }
 
     definition = next(item for item in TOOL_CATALOG if item["name"] == tool)
     if definition["risk"] == "MEDIUM":

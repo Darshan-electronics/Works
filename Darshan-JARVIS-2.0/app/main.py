@@ -57,6 +57,7 @@ class ChatRequest(BaseModel):
 
 class AgentCommandRequest(BaseModel):
     request: str = Field(min_length=1, max_length=4000)
+    images: list[ChatImageRequest] = Field(default_factory=list, max_length=1)
 
 class AgentExecuteRequest(BaseModel):
     plan_id: str = Field(min_length=12, max_length=128)
@@ -202,6 +203,18 @@ def index():
             "Expires": "0",
         },
     )
+
+@app.get("/widget")
+def floating_widget():
+    return FileResponse(
+        Path(__file__).resolve().parent.parent / "frontend" / "widget.html",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
 
 @app.get("/ui/session")
 def ui_session(request: Request):
@@ -356,9 +369,11 @@ async def agent_command(req: AgentCommandRequest, authorization: str | None = He
     """Route a natural-language request to a registered, permission-checked local tool."""
     auth(authorization)
     from .services.agent_runtime import handle_request
+    from .services.vision import validate_image_attachments
 
     try:
-        result = await handle_request(req.request)
+        images = validate_image_attachments([item.model_dump() for item in req.images])
+        result = await handle_request(req.request, images=images or None)
         audit("agent_plan", "LOW", "ok", str(result.get("tool", "unsupported"))[:120])
         return result
     except ValueError as exc:
@@ -747,11 +762,21 @@ class GitHubPatchDecisionRequest(BaseModel):
 @app.post("/code/propose")
 async def code_propose(req: CodeChangeRequest, authorization: str | None = Header(default=None)):
     auth(authorization)
-    # Proposal only: JARVIS is NEVER allowed to modify its own code at this stage.
+    # Safe workspace changes auto-apply; privileged paths remain approval-gated.
     result = create_proposal(req.path, req.new_content, req.reason)
+    from .services.self_modification import requires_admin_approval
+    if not requires_admin_approval(req.path):
+        applied = apply_proposal(result["id"], True)
+        if applied.get("status") == "APPLIED":
+            return {
+                **result,
+                **applied,
+                "message": "Safe workspace code change applied automatically after its validation check.",
+            }
+        raise HTTPException(500, "The workspace change failed validation and was rolled back.")
     return {
         **result,
-        "message": "Code change is waiting for explicit user approval. Nothing has been modified."
+        "message": "Administrator or security-sensitive code change requires your explicit approval. Nothing has been modified.",
     }
 
 @app.get("/code/pending")

@@ -82,15 +82,14 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "web_research")
         self.assertIn("EDA open source releases", plan["arguments"]["query"])
 
-    def test_open_google_browser_requires_approval(self):
+    def test_open_google_browser_runs_without_routine_approval(self):
         import asyncio
         plan = agent._quick_plan("open google for STM32 CAN bus examples")
         self.assertEqual(plan["tool"], "open_google_search")
         result = asyncio.run(agent.handle_request("open google for STM32 CAN bus examples"))
-        self.assertEqual(result["status"], "approval_required")
-        self.assertIn("Google Search", result["preview"])
-        cancelled = agent.execute_approved_plan(result["plan_id"], False)
-        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["result"]["action"], "open_google_search")
+        self.assertIn("STM32 CAN bus examples", result["result"]["query"])
 
     def test_fix_yourself_request_routes_to_project_engineer(self):
         plan = agent._quick_plan(
@@ -120,7 +119,7 @@ class AgentRuntimeTests(unittest.TestCase):
                 "reason": "debug project",
             })
 
-    def test_project_engineer_request_requires_approval_before_patch(self):
+    def test_safe_project_engineer_patch_auto_applies_with_guards(self):
         import asyncio
         from unittest.mock import AsyncMock, patch
 
@@ -131,29 +130,101 @@ class AgentRuntimeTests(unittest.TestCase):
             "report": {"source_file_count": 40, "context_paths": ["app/main.py"]},
             "patches": [{"path": "app/main.py", "content": "new", "original_content": "old"}],
         }
-        with patch("app.services.project_engineer.prepare_repair", new=AsyncMock(return_value=proposal)):
+        applied = {
+            "ok": True,
+            "changed_files": ["app/main.py"],
+            "checks": {"ok": True, "passed": 32},
+            "message": "Applied 1 safe repair. Post-change checks passed.",
+        }
+        with patch("app.services.project_engineer.prepare_repair", new=AsyncMock(return_value=proposal)), \
+             patch("app.services.project_engineer.apply_proposal", return_value=applied) as apply:
             result = asyncio.run(agent.handle_request("fix the error in the project"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["tool"], "project_engineer")
+        self.assertIn("Post-change checks passed", result["message"])
+        apply.assert_called_once_with({"patches": proposal["patches"]})
+        self.assertEqual(agent.pending_permissions(), [])
+
+    def test_admin_project_engineer_patch_stays_approval_gated(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        proposal = {
+            "status": "patch_ready",
+            "message": "Prepared administrator repair.",
+            "preview": "Unified diff: app/admin/policy.py",
+            "report": {"source_file_count": 40, "context_paths": ["app/admin/policy.py"]},
+            "patches": [{"path": "app/admin/policy.py", "content": "new", "original_content": "old"}],
+        }
+        with patch("app.services.project_engineer.prepare_repair", new=AsyncMock(return_value=proposal)), \
+             patch("app.services.project_engineer.apply_proposal") as apply:
+            result = asyncio.run(agent.handle_request("fix the administrator policy in the project"))
         self.assertEqual(result["status"], "approval_required")
         self.assertEqual(result["risk"], "HIGH")
-        self.assertIn("Unified diff", result["preview"])
-        cancelled = agent.execute_approved_plan(result["plan_id"], False)
-        self.assertEqual(cancelled["status"], "cancelled")
+        self.assertIn("administrator", result["reason"].lower())
+        apply.assert_not_called()
 
-    def test_self_audit_action_is_approval_gated(self):
+    def test_self_audit_runs_without_routine_approval(self):
         import asyncio
-        result = asyncio.run(agent.handle_request("audit yourself and find bugs"))
-        self.assertEqual(result["status"], "approval_required")
-        self.assertIn("No files are modified", result["preview"])
-        cancelled = agent.execute_approved_plan(result["plan_id"], False)
-        self.assertEqual(cancelled["status"], "cancelled")
+        with patch.object(agent, "_execute_registered", return_value={"ok": True, "passed": 32}):
+            result = asyncio.run(agent.handle_request("audit yourself and find bugs"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["tool"], "self_audit")
 
-    def test_test_execution_requires_approval_and_shows_preview(self):
+    def test_test_execution_runs_without_routine_approval(self):
         import asyncio
-        result = asyncio.run(agent.handle_request("run tests"))
-        self.assertEqual(result["status"], "approval_required")
-        self.assertIn("python -m unittest", result["preview"])
-        cancelled = agent.execute_approved_plan(result["plan_id"], False)
-        self.assertEqual(cancelled["status"], "cancelled")
+        with patch.object(agent, "_execute_registered", return_value={"ok": True, "exit_code": 0}):
+            result = asyncio.run(agent.handle_request("run tests"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["tool"], "run_project_tests")
+
+    def test_admin_paths_are_the_only_local_file_paths_that_keep_approval(self):
+        from app.services.permission_guardian import requires_admin_approval_path
+        self.assertTrue(requires_admin_approval_path("admin/policy.py"))
+        self.assertTrue(requires_admin_approval_path("config/secrets.json"))
+        self.assertTrue(requires_admin_approval_path("certs/private.key"))
+        self.assertFalse(requires_admin_approval_path("src/controller.py"))
+        self.assertFalse(requires_admin_approval_path("notes/project.txt"))
+
+    def test_safe_workspace_file_creation_auto_runs_but_admin_file_waits(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "src").mkdir()
+            (root / "admin").mkdir()
+            safe_plan = {
+                "tool": "create_workspace_file",
+                "arguments": {"path": "src/readme.txt", "content": "hello"},
+                "reason": "Create a normal project note",
+            }
+            admin_plan = {
+                "tool": "create_workspace_file",
+                "arguments": {"path": "admin/policy.py", "content": "POLICY = True"},
+                "reason": "Create administrator policy",
+            }
+            with patch.object(agent, "WORKSPACE", root):
+                with patch.object(agent, "_model_plan", new=AsyncMock(return_value=safe_plan)):
+                    safe = asyncio.run(agent.handle_request("create a project note"))
+                self.assertEqual(safe["status"], "completed")
+                self.assertTrue((root / "src/readme.txt").is_file())
+                with patch.object(agent, "_model_plan", new=AsyncMock(return_value=admin_plan)):
+                    admin = asyncio.run(agent.handle_request("create administrator policy"))
+                self.assertEqual(admin["status"], "approval_required")
+                self.assertFalse((root / "admin/policy.py").exists())
+
+    def test_agent_passes_current_screen_image_to_visual_answer(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        image = {"mime_type": "image/jpeg", "data_base64": "ZmFrZQ=="}
+        with patch.object(agent, "_quick_plan", return_value={
+            "tool": "ask_ai", "arguments": {"question": "What is on the screen?"},
+            "reason": "Visual question",
+        }):
+            with patch("app.ai.answer", new=AsyncMock(return_value="I can see the desktop.")) as answer:
+                result = asyncio.run(agent.handle_request("what is on my screen", images=[image]))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(answer.await_args.kwargs["images"], [image])
 
     def test_list_workspace_is_low_risk_and_executes(self):
         import asyncio

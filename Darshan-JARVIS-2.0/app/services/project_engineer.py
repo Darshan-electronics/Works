@@ -515,7 +515,7 @@ async def prepare_repair(request: str) -> dict[str, Any]:
         f"Summary: {summary or 'Repair proposed.'}\n"
         f"Findings: " + "\n- ".join(model_findings[:8])
         + "\n\nUNIFIED DIFF:\n" + diff
-        + "\n\nApproval applies only this exact patch. Post-change tests run automatically; failed checks roll back the changed files."
+        + "\n\nSafe non-privileged patches auto-apply after protected-scope checks. Administrator/security paths remain approval-gated. Post-change checks run automatically and failed checks roll back the changed files."
     )
     return {
         "status": "patch_ready",
@@ -525,7 +525,7 @@ async def prepare_repair(request: str) -> dict[str, Any]:
         "message": (
             f"Inspected {inventory['source_file_count']} source files. "
             f"Prepared a {len(patches)}-file repair after analysing {len(inventory['context_paths'])} relevant files. "
-            "Review the diff in Permission Guardian and approve or reject it."
+            "Safe non-privileged repairs are applied automatically after protected-scope checks; administrator/security paths are queued for approval."
         ),
     }
 
@@ -574,7 +574,7 @@ def _post_change_checks() -> dict[str, Any]:
 
 
 def apply_proposal(arguments: dict[str, Any]) -> dict[str, Any]:
-    """Apply the exact approved patch and roll back if the project's audit fails."""
+    """Apply an exact validated patch and roll back if the project's audit fails."""
     patches = arguments.get("patches")
     if not isinstance(patches, list) or not patches or len(patches) > MAX_PATCH_FILES:
         raise ProjectEngineerError("The approved project patch is empty or malformed.")

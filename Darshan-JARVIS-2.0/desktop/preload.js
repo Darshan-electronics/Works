@@ -19,5 +19,30 @@ contextBridge.exposeInMainWorld("jarvisDesktop", {
       return Promise.reject(new Error("Invalid screen source selection."));
     }
     return ipcRenderer.invoke("jarvis:capture-screen-source", sourceId);
+  },
+  getScreenAwarenessStatus() {
+    return ipcRenderer.invoke("jarvis:screen-awareness-status");
+  },
+  setScreenAwareness(enabled) {
+    if (typeof enabled !== "boolean") return Promise.reject(new Error("Screen-awareness state must be boolean."));
+    return ipcRenderer.invoke("jarvis:set-screen-awareness", enabled);
+  },
+  getScreenContext() {
+    return ipcRenderer.invoke("jarvis:get-screen-context");
+  },
+  hideFloatingWidget() {
+    ipcRenderer.send("jarvis:hide-widget");
+  },
+  showFloatingWidget() {
+    ipcRenderer.send("jarvis:show-widget");
+  },
+  openMainWindow() {
+    ipcRenderer.send("jarvis:open-main");
+  },
+  onScreenStatusChanged(callback) {
+    if (typeof callback !== "function") return () => {};
+    const handler = (_event, status) => callback(status);
+    ipcRenderer.on("jarvis:screen-status-changed", handler);
+    return () => ipcRenderer.removeListener("jarvis:screen-status-changed", handler);
   }
 });

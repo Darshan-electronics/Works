@@ -1,26 +1,28 @@
 """Offline Vosk recognition and Piper-first neural speech synthesis."""
 from __future__ import annotations
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
-import sys
-import tempfile
 import threading
+import wave
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = PROJECT_ROOT / "models" / "vosk-model-small-en-in-0.4"
 MODEL_PATH = Path(os.getenv("VOSK_MODEL_PATH", str(DEFAULT_MODEL))).expanduser()
 PIPER_DATA_DIR = Path(os.getenv("JARVIS_PIPER_DATA_DIR", str(PROJECT_ROOT / "models" / "piper"))).expanduser()
-PIPER_VOICE = os.getenv("JARVIS_PIPER_VOICE", "en_US-lessac-medium").strip()
+PIPER_VOICE = os.getenv("JARVIS_PIPER_VOICE", "en_GB-alan-medium").strip()
 SAMPLE_RATE = 16000
 MAX_PCM_BYTES = 4 * 1024 * 1024
 PIPER_TIMEOUT_SECONDS = 75
 _model = None
+_piper_voice = None
 _model_lock = threading.Lock()
+_piper_voice_lock = threading.Lock()
 _transcribe_lock = threading.Lock()
 _synthesis_lock = threading.Lock()
 
@@ -150,26 +152,59 @@ def transcribe_pcm(pcm: bytes) -> dict:
     return {"text": text, "recognized": bool(text), "engine": "Vosk offline", "language": "en-IN"}
 
 
-def _synthesize_piper(text: str) -> bytes:
-    if not _piper_is_ready():
-        raise VoiceUnavailableError(f"Piper voice {PIPER_VOICE} is not installed in {PIPER_DATA_DIR}. Run scripts/setup_voice.sh.")
-    with tempfile.TemporaryDirectory(prefix="jarvis-piper-") as temporary:
-        output_path = Path(temporary) / "reply.wav"
-        command = [sys.executable, "-m", "piper_tts", "-m", PIPER_VOICE, "--data-dir", str(PIPER_DATA_DIR), "-f", str(output_path), "--", text]
-        try:
-            completed = subprocess.run(
-                command, capture_output=True, timeout=PIPER_TIMEOUT_SECONDS,
-                check=False, shell=False, cwd=str(PROJECT_ROOT),
+def _load_piper_voice():
+    global _piper_voice
+    if _piper_voice is not None:
+        return _piper_voice
+    with _piper_voice_lock:
+        if _piper_voice is not None:
+            return _piper_voice
+        if not _piper_is_ready():
+            raise VoiceUnavailableError(
+                f"Piper voice {PIPER_VOICE} is not installed in {PIPER_DATA_DIR}. "
+                "Run scripts/setup_voice.sh."
             )
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("Piper speech synthesis timed out.") from exc
-        if completed.returncode != 0 or not output_path.is_file():
-            detail = completed.stderr.decode("utf-8", errors="replace")[-500:]
-            raise RuntimeError("Piper synthesis failed: " + (detail or "No WAV audio was produced."))
-        audio = output_path.read_bytes()
-        if not audio.startswith(b"RIFF") or len(audio) < 44:
-            raise RuntimeError("Piper returned an invalid WAV audio file.")
-        return audio
+        try:
+            from piper_tts import PiperVoice
+        except Exception as exc:
+            raise VoiceUnavailableError(
+                f"Piper could not be imported: {type(exc).__name__}: {str(exc)[:250]}"
+            ) from exc
+        model_path, _config_path = _piper_voice_files()
+        try:
+            _piper_voice = PiperVoice.load(str(model_path))
+        except Exception as exc:
+            raise VoiceUnavailableError(
+                f"Could not load Piper voice {model_path.name}: {type(exc).__name__}: {str(exc)[:250]}"
+            ) from exc
+        return _piper_voice
+
+
+def _synthesize_piper(text: str) -> bytes:
+    voice = _load_piper_voice()
+    try:
+        from piper_tts import SynthesisConfig
+    except Exception as exc:
+        raise VoiceUnavailableError("Piper SynthesisConfig is unavailable. Update piper-tts.") from exc
+
+    # Deliberate British delivery: slightly slower pacing and restrained variation.
+    config = SynthesisConfig(
+        volume=1.0,
+        length_scale=1.07,
+        noise_scale=0.55,
+        noise_w_scale=0.70,
+        normalize_audio=True,
+    )
+    output = io.BytesIO()
+    try:
+        with wave.open(output, "wb") as wav_file:
+            voice.synthesize_wav(text, wav_file, syn_config=config)
+    except Exception as exc:
+        raise RuntimeError(f"Piper synthesis failed: {type(exc).__name__}: {str(exc)[:250]}") from exc
+    audio = output.getvalue()
+    if not audio.startswith(b"RIFF") or len(audio) < 44:
+        raise RuntimeError("Piper returned an invalid WAV audio file.")
+    return audio
 
 
 def _synthesize_espeak(text: str, executable: str) -> bytes:
