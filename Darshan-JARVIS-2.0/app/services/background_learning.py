@@ -46,7 +46,7 @@ async def background_learning_loop(is_idle: Callable[[], bool]) -> None:
             results = await search_web(topic, get_searxng_url())
             if not results:
                 audit("background_learning", "LOW", "no_results", topic)
-                await asyncio.sleep(3600)
+                await asyncio.sleep(interval_hours * 3600)
                 continue
             note = await learn_from_research(topic, results)
             urls = "\n".join(item.get("url", "") for item in results[:8] if item.get("url"))
