@@ -111,6 +111,7 @@ Ollama / Qwen 3.5 9B</pre></div>
 <div class="card c12"><div class="muted">ENGINEERING PROJECT FACTORY</div><h2>Describe what you want JARVIS to build</h2><p class="mini">JARVIS prepares an engineering plan, researches documentation, proposes a multi-file structure, generates code drafts, validates them with installed toolchains and can publish a pull request. Every generated file remains a proposal until you approve it.</p><textarea id="factoryRequest" rows="4" placeholder="Example: Build an STM32F103 CAN node with 500 kbps communication, ADC temperature input, potentiometer input, PA5 status LED, HAL-based firmware and a host-side test plan. State assumptions and identify required hardware."></textarea><div class="row"><button class="btn" onclick="createEngineeringPlan()">CREATE ENGINEERING PLAN</button><button class="btn" onclick="loadEngineeringProjects()">REFRESH PROJECTS</button></div><pre id="factoryPlanOutput">No engineering plan created in this session.</pre></div>
 <div class="card c6"><div class="muted">GENERATE MULTI-FILE CODE</div><h2>Generate proposals</h2><input id="factoryProjectId" placeholder="Engineering project ID"><input id="factoryFiles" placeholder="File paths, comma separated (blank = first five)"><p class="mini">JARVIS generates up to five files per batch. Each file is a separate proposal in SELF-MODIFICATION.</p><button class="btn" onclick="generateEngineeringFiles()">GENERATE FILE PROPOSALS</button><pre id="factoryGenerateOutput"></pre></div>
 <div class="card c6"><div class="muted">COMPILE • LINT • DRC</div><h2>Validate project</h2><input id="factoryValidationFiles" placeholder="Optional file paths, comma separated"><select id="factoryProfile" block options={[{label:"Python compile",value:"python"},{label:"JavaScript syntax",value:"javascript"},{label:"TypeScript check",value:"typescript"},{label:"C / C++ syntax",value:"c"},{label:"Verilog / SystemVerilog compile",value:"hdl"},{label:"Verilog simulation (testbench top)",value:"hdl_sim"},{label:"Verilator lint",value:"verilator"},{label:"Yosys synthesis checks",value:"yosys"},{label:"ngspice batch simulation",value:"ngspice"},{label:"KiCad PCB DRC",value:"kicad"},{label:"KiCad schematic ERC",value:"kicad_erc"}]}/><input id="factoryTopModule" placeholder="HDL top module (required for HDL/Yosys)"><button class="btn" onclick="validateEngineeringProject()">RUN VALIDATION</button><pre id="factoryValidationOutput"></pre></div>
+<div class="card c6"><div class="muted">BUILD PROJECT</div><h2>Compile the project</h2><input id="factoryBuildCommand" value="make" placeholder="make / cmake --build build / idf.py build / platformio run"><p class="mini">Build commands execute inside the selected project folder after confirmation. JARVIS does not install dependencies automatically.</p><button class="btn" onclick="buildEngineeringProject()">REVIEW & BUILD</button><pre id="factoryBuildOutput"></pre></div>
 <div class="card c6"><div class="muted">RUN PROJECT TEST SUITE</div><h2>Test and diagnose</h2><input id="factoryTestCommand" value="python -m pytest -q" placeholder="python -m pytest -q / npm test / node --test"><button class="btn" onclick="runEngineeringTests()">RUN PROJECT TESTS</button><pre id="factoryTestOutput"></pre></div>
 <div class="card c6"><div class="muted">PROJECT-SPECIFIC MEMORY</div><h2>Save engineering decisions</h2><input id="factoryNoteTitle" placeholder="Note title"><textarea id="factoryNoteContent" rows="3" placeholder="Pin mappings, interface decisions, bugs, test observations..."></textarea><div class="row"><button class="btn" onclick="saveEngineeringNote()">SAVE PROJECT NOTE</button><button class="btn" onclick="searchEngineeringNotes()">SEARCH NOTES</button></div><input id="factoryNoteQuery" placeholder="Search this project's memory"><pre id="factoryNotesOutput"></pre></div>
 <div class="card c6"><div class="muted">PUBLISH APPROVED WORK</div><h2>Create a GitHub pull request</h2><input id="factoryRepo" value="Darshan-electronics/Works" placeholder="owner/repository"><input id="factoryBaseBranch" value="main" placeholder="Base branch"><p class="mini">Requires GITHUB_TOKEN in JARVIS .env. All planned files must have approved/applied proposals and successful validation hashes matching current contents. This creates a branch and PR only; it never merges.</p><button class="btn" onclick="publishEngineeringProject()">PUBLISH TO GITHUB</button><pre id="factoryPublishOutput"></pre></div>
@@ -446,6 +447,21 @@ async function validateEngineeringProject(){
   }catch(e){$("factoryValidationOutput").textContent="Sir, "+e.message}
 }
 
+
+async function buildEngineeringProject(){
+  const id=$("factoryProjectId").value.trim();
+  const command=$("factoryBuildCommand").value.trim();
+  if(!id||!command)return;
+  if(!confirm("Sir, execute this build command inside the selected project?\n\n"+command+"\n\nBuild scripts may execute project-defined code."))return;
+  $("factoryBuildOutput").textContent="Building project...";
+  try{
+    const d=await api("/engineering/projects/"+encodeURIComponent(id)+"/build",{
+      method:"POST",headers:headers(),body:JSON.stringify({command,confirmed:true})
+    });
+    $("factoryBuildOutput").textContent=JSON.stringify(d,null,2);
+    $("dockReply").textContent="Sir, build status: "+d.status+".";
+  }catch(e){$("factoryBuildOutput").textContent="Sir, "+e.message}
+}
 async function runEngineeringTests(){
   const id=$("factoryProjectId").value.trim();
   const command=$("factoryTestCommand").value.trim();
