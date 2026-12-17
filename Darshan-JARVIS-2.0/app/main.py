@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import time
 from pathlib import Path
@@ -23,6 +24,9 @@ from .services.quantum_engine import available_backends, bell_state, analyze_alg
 from .services.desktop_inspector import desktop_snapshot, resolve_desktop_app, launch_desktop_app
 from .services.terminal_guard import run_safe_command, run_project_tests
 from .services.project_context import inspect_project, safe_project_path
+from .services.engineering_pipeline import create_plan, get_plan, list_plans, planned_file_path, save_project_memory, search_project_memory
+from .services.engineering_validation import validate_engineering_project
+from .services.github_publisher import publish_project_pull_request
 from .services.flatpak_manager import install_flatpak, uninstall_flatpak
 from .services.background_learning import background_learning_loop
 from .services.dnf_manager import search_dnf, install_dnf, remove_dnf
@@ -52,6 +56,7 @@ class AgentAssistRequest(BaseModel):
     question: str = Field(min_length=3, max_length=8000)
     project_path: str = Field(default=".", max_length=1000)
     app_name: str = Field(default="", max_length=200)
+    project_id: str = Field(default="", max_length=32)
     research: bool = True
     save_knowledge: bool = False
 
@@ -66,6 +71,36 @@ class KnowledgeSaveRequest(BaseModel):
     title: str = Field(min_length=2, max_length=300)
     content: str = Field(min_length=2, max_length=20000)
     source: str = Field(default="user_note", max_length=100)
+    url: str = Field(default="", max_length=2000)
+
+
+class EngineeringPlanRequest(BaseModel):
+    request: str = Field(min_length=10, max_length=8000)
+    research: bool = True
+
+
+class EngineeringGenerateRequest(BaseModel):
+    files: list[str] | None = None
+    confirmed: bool = False
+
+
+class EngineeringValidateRequest(BaseModel):
+    profile: str = Field(min_length=2, max_length=30)
+    files: list[str] | None = None
+    top_module: str = Field(default="", max_length=100)
+    confirmed: bool = False
+
+
+class EngineeringPublishRequest(BaseModel):
+    repository: str = Field(min_length=3, max_length=200)
+    base_branch: str = Field(default="main", min_length=1, max_length=100)
+    confirmed: bool = False
+
+
+class EngineeringMemoryRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=300)
+    content: str = Field(min_length=2, max_length=20000)
+    source: str = Field(default="user", max_length=100)
     url: str = Field(default="", max_length=2000)
 
 def auth(authorization: str | None):
@@ -280,6 +315,7 @@ async def agent_assist(req: AgentAssistRequest, authorization: str | None = Head
         "project": project,
         "memories": search_memories(req.question),
         "knowledge": search_knowledge(req.question, 8),
+        "project_memory": search_project_memory(req.project_id, req.question, 8) if req.project_id else [],
     }
 
     sources = []
@@ -384,7 +420,186 @@ def knowledge_save(req: KnowledgeSaveRequest, authorization: str | None = Header
     return {"saved": True, "title": req.title, "source": req.source}
 
 
-@app.get("/research/status")
+
+
+@app.get("/engineering/projects")
+def engineering_projects(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    return {"projects": list_plans()}
+
+
+@app.post("/engineering/plan")
+async def engineering_plan(req: EngineeringPlanRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
+    auth(authorization)
+    _last_user_activity = time.monotonic()
+    research = []
+    if req.research and get_web_research_enabled():
+        for search_url in get_searxng_urls():
+            try:
+                research = await search_web(req.request + " official documentation design reference", search_url)
+            except Exception:
+                research = []
+            if research:
+                break
+    try:
+        plan = await create_plan(req.request, research=research, knowledge=search_knowledge(req.request, 8))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise HTTPException(502, str(exc)) from exc
+    audit("engineering_plan", "MEDIUM", "created", f"{plan['id']}: {plan['name']}")
+    return {"plan": plan}
+
+
+@app.get("/engineering/projects/{project_id}")
+def engineering_project(project_id: str, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    try:
+        plan = get_plan(project_id)
+        notes = search_project_memory(project_id, plan["name"], 20)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"plan": plan, "notes": notes}
+
+
+@app.post("/engineering/projects/{project_id}/generate")
+async def engineering_generate(project_id: str, req: EngineeringGenerateRequest, authorization: str | None = Header(default=None)):
+    global _last_user_activity
+    auth(authorization)
+    _last_user_activity = time.monotonic()
+    if not req.confirmed:
+        raise HTTPException(409, "Generating multi-file code proposals requires explicit confirmation.")
+    try:
+        plan = get_plan(project_id)
+        selected = req.files or [item["path"] for item in plan.get("files", [])[:5]]
+        if not selected or len(selected) > 5:
+            raise ValueError("Generate between 1 and 5 files per batch.")
+        known = {item["path"]: item for item in plan.get("files", [])}
+        if any(name not in known for name in selected):
+            raise ValueError("Every selected file must be present in the saved project plan.")
+        snapshot = inspect_project(plan["project_path"], question=plan["request"])
+        project_notes = search_project_memory(project_id, plan["request"], 8)
+        proposals = []
+        from .ai import generate_code
+        for name in selected:
+            item = known[name]
+            target = planned_file_path(plan, name)
+            context = {
+                "engineering_plan": plan,
+                "project_snapshot": snapshot,
+                "project_memory": project_notes,
+                "global_knowledge": search_knowledge(item["purpose"] + " " + plan["request"], 6),
+                "documentation_sources": plan.get("research_sources", [])[:6],
+                "file_purpose": item["purpose"],
+                "implementation_constraints": [
+                    "Implement only this file's responsibility.",
+                    "Keep interfaces consistent with the saved project plan.",
+                    "Use explicit assumptions and comments for hardware-dependent decisions.",
+                    "Do not claim compilation, simulation or hardware verification has happened.",
+                ],
+            }
+            generated = await generate_code(
+                f"Implement this planned file: {item['purpose']}. "
+                f"Project objective: {plan['objective']}. "
+                f"Architecture: {json.dumps(plan.get('architecture', []), ensure_ascii=False)}. "
+                f"Requirements: {json.dumps(plan.get('requirements', []), ensure_ascii=False)}",
+                target,
+                context=context,
+            )
+            proposal = create_proposal(
+                target,
+                generated,
+                reason=f"Engineering project {plan['name']}: {item['purpose']}",
+            )
+            proposals.append(proposal)
+        save_project_memory(
+            project_id,
+            "Generated code proposal batch",
+            "Created review proposals for: " + ", ".join(selected),
+            source="jarvis_codegen",
+        )
+        audit("engineering_generate", "HIGH", "proposals_created", f"{project_id}: {len(proposals)} files")
+        return {
+            "project_id": project_id,
+            "project": plan["name"],
+            "proposals": proposals,
+            "count": len(proposals),
+            "message": "These files are proposals only. Review each in Self-Modification before applying.",
+        }
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@app.post("/engineering/projects/{project_id}/validate")
+def engineering_validate(project_id: str, req: EngineeringValidateRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Running compiler, lint or DRC validation requires explicit confirmation.")
+    try:
+        plan = get_plan(project_id)
+        result = validate_engineering_project(plan, req.profile, req.files, req.top_module)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    save_project_memory(
+        project_id,
+        f"{req.profile} validation: {result['status']}",
+        json.dumps(result, ensure_ascii=False)[:18000],
+        source="jarvis_validation",
+    )
+    audit("engineering_validation", "HIGH", result["status"].lower(), f"{project_id}: {req.profile}")
+    return result
+
+
+@app.post("/engineering/projects/{project_id}/notes")
+def engineering_note_save(project_id: str, req: EngineeringMemoryRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    try:
+        result = save_project_memory(project_id, req.title, req.content, req.source, req.url)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    audit("engineering_memory", "LOW", "saved", f"{project_id}: {req.title[:200]}")
+    return {"saved": True, **result}
+
+
+@app.get("/engineering/projects/{project_id}/notes")
+def engineering_note_search(project_id: str, q: str = "", authorization: str | None = Header(default=None)):
+    auth(authorization)
+    try:
+        return {"notes": search_project_memory(project_id, q, 30)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/engineering/projects/{project_id}/publish")
+def engineering_publish(project_id: str, req: EngineeringPublishRequest, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    if not req.confirmed:
+        raise HTTPException(409, "Publishing to GitHub requires confirmation of the target repository and pull request.")
+    try:
+        plan = get_plan(project_id)
+        result = publish_project_pull_request(plan, req.repository, req.base_branch)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    audit("engineering_github_publish", "HIGH", "pull_request_created", result["pull_request_url"])
+    return result
+\n\n@app.get("/research/status")
 async def research_status():
     enabled = get_web_research_enabled()
     urls = get_searxng_urls()
