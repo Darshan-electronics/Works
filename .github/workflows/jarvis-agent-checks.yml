@@ -20,14 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install lightweight test dependencies
-        run: python -m pip install httpx python-dotenv
       - name: Compile Python modules
         working-directory: Darshan-JARVIS-2.0
         run: python -m compileall -q app
-      - name: Run agent safety tests
-        working-directory: Darshan-JARVIS-2.0
-        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Check Electron JavaScript
         run: node --check Darshan-JARVIS-2.0/desktop/main.js
       - name: Check desktop autostart script
@@ -41,3 +36,8 @@ jobs:
           Path("/tmp/jarvis-dashboard-check.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/jarvis-dashboard-check.js
+      - name: Install lightweight test dependencies
+        run: python -m pip install httpx python-dotenv
+      - name: Run agent safety tests
+        working-directory: Darshan-JARVIS-2.0
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
