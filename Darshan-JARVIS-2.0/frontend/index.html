@@ -315,7 +315,21 @@ async function sendDock(){
   const message=$("dockMsg").value.trim();
   if(!message) return;
   $("dockMsg").value="";
-  const terminalMatch=message.match(/^(?:terminal|run terminal|test)\s*:\s*(.+)$/i);
+  const inspectCurrent=message.match(/^(?:inspect|explain)\s+(?:the\s+)?current\s+app(?:lication)?$/i);
+  if(inspectCurrent){await inspectCurrentApp();return;}
+  const inspectApp=message.match(/^(?:inspect|explain)\s+app(?:lication)?\s+(.+)$/i);
+  if(inspectApp){await inspectCurrentApp(inspectApp[1].trim());return;}
+  const projectQuestion=message.match(/^(?:ask|inspect|help with)\s+project\s+(.+?)\s*:\s*(.+)$/i);
+  if(projectQuestion){await assistProject(projectQuestion[1].trim(),projectQuestion[2].trim());return;}
+  const projectTest=message.match(/^test\s+project\s+(.+?)\s+with\s+(.+)$/i);
+  if(projectTest){await testProject(projectTest[1].trim(),projectTest[2].trim());return;}
+  const saveNote=message.match(/^save\s+knowledge\s+(.+?)\s*:\s*(.+)$/i);
+  if(saveNote){await saveKnowledge(saveNote[1].trim(),saveNote[2].trim());return;}
+  const findNote=message.match(/^(?:find|search)\s+knowledge\s*:\s*(.+)$/i);
+  if(findNote){await searchKnowledge(findNote[1].trim());return;}
+  const codeInProject=message.match(/^(?:write|create|generate)\s+code\s+in\s+(.+?)\s+to\s+(.+?)\s*:\s*(.+)$/i);
+  if(codeInProject){await generateCodeTask(codeInProject[2].trim(),codeInProject[3].trim(),codeInProject[1].trim());return;}
+  const terminalMatch=message.match(/^(?:terminal|run terminal)\s*:\s*(.+)$/i);
   if(terminalMatch){
     $("terminalCommand").value=terminalMatch[1].trim();
     await runTerminal();
@@ -348,6 +362,106 @@ $("dockMsg").addEventListener("keydown",event=>{
   }
 });
 
+
+async function inspectCurrentApp(appName=""){
+  const projectPath=$("agentProjectPath")?.value||".";
+  const question=appName
+    ? "Explain "+appName+": what it is, what it is used for, its important features, and how I should start using it. Include official documentation and safety notes."
+    : "Identify my current active application if desktop metadata allows it. Explain what it is used for, its important features, how to use it, and where to find its official documentation.";
+  $("dockReply").textContent="Sir, identifying the app and researching its official documentation...";
+  if($("agentOutput")) $("agentOutput").textContent="Inspecting desktop and project context...";
+  try{
+    const d=await api("/agent/assist",{method:"POST",headers:headers(),body:JSON.stringify({
+      question,project_path:projectPath,app_name:appName,research:true,save_knowledge:true
+    })});
+    const links=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    const output=d.answer+"\n\nDetected app: "+(d.app_name||"Not identified")+
+      "\nProject: "+(d.project||"")+
+      "\nProject files inspected: "+(d.project_file_count||0)+
+      "\nKnowledge saved: "+(d.knowledge_saved?"yes":"no")+
+      "\n\nDocumentation sources:\n"+(links||"No search results returned.");
+    $("dockReply").textContent=output;
+    if($("agentOutput")) $("agentOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentOutput")) $("agentOutput").textContent=e.message;
+  }
+}
+async function assistProject(projectPath=".",question=null){
+  projectPath=projectPath||$("agentProjectPath").value||".";
+  question=question||$("agentQuestion").value.trim();
+  if(!question){$("dockReply").textContent="Sir, enter a project question first.";return;}
+  $("dockReply").textContent="Sir, reading the project structure, relevant source files and saved notes...";
+  if($("agentOutput")) $("agentOutput").textContent="Inspecting project and researching documentation...";
+  try{
+    const d=await api("/agent/assist",{method:"POST",headers:headers(),body:JSON.stringify({
+      question,project_path:projectPath,research:true,save_knowledge:false
+    })});
+    const links=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    const output=d.answer+"\n\nProject: "+(d.project||projectPath)+
+      "\nFiles indexed: "+(d.project_file_count||0)+
+      "\n\nSources:\n"+(links||"No sources found.");
+    $("dockReply").textContent=output;
+    if($("agentOutput")) $("agentOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentOutput")) $("agentOutput").textContent=e.message;
+  }
+}
+async function testProject(projectPath=".",command=null){
+  projectPath=projectPath||$("agentTestPath").value||".";
+  command=command||$("agentTestCommand").value.trim();
+  if(!command)return;
+  if(!confirm("Sir, run this project test command? It may execute the project's test code.\n\nFolder: "+projectPath+"\nCommand: "+command))return;
+  $("dockReply").textContent="Sir, running the project's test suite...";
+  if($("agentTestOutput")) $("agentTestOutput").textContent="Running tests...";
+  try{
+    const d=await api("/agent/project/test",{method:"POST",headers:headers(),body:JSON.stringify({
+      project_path:projectPath,command,confirmed:true
+    })});
+    const output=JSON.stringify(d.test_result,null,2)+(d.diagnosis?"\n\nJARVIS DIAGNOSIS\n"+d.diagnosis:"");
+    $("dockReply").textContent=d.test_result.passed
+      ? "Sir, project tests passed.\n"+output
+      : "Sir, tests did not pass. I analysed the output below.\n"+output;
+    if($("agentTestOutput")) $("agentTestOutput").textContent=$("dockReply").textContent;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("agentTestOutput")) $("agentTestOutput").textContent=e.message;
+  }
+}
+async function searchKnowledge(query=null){
+  query=query||$("knowledgeQuery").value.trim();
+  if(!query)return;
+  $("dockReply").textContent="Sir, searching your saved engineering knowledge...";
+  try{
+    const d=await api("/knowledge?q="+encodeURIComponent(query),{headers:headers()});
+    const results=d.results||[];
+    const output=results.length?results.map((item,i)=>
+      (i+1)+". "+item.title+" ["+item.source+"]\n"+item.content+"\n"+(item.url||"")
+    ).join("\n\n"):"No matching saved notes were found.";
+    $("dockReply").textContent=output;
+    if($("knowledgeOutput")) $("knowledgeOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("knowledgeOutput")) $("knowledgeOutput").textContent=e.message;
+  }
+}
+async function saveKnowledge(title=null,content=null){
+  title=title||$("knowledgeTitle").value.trim();
+  content=content||$("knowledgeContent").value.trim();
+  if(!title||!content){$("dockReply").textContent="Sir, enter both a note title and note content.";return;}
+  try{
+    const d=await api("/knowledge/save",{method:"POST",headers:headers(),body:JSON.stringify({
+      title,content,source:"user_engineering_note"
+    })});
+    const output="Sir, saved to your searchable JARVIS knowledge base: "+d.title;
+    $("dockReply").textContent=output;
+    if($("knowledgeSaveOutput")) $("knowledgeSaveOutput").textContent=output;
+  }catch(e){
+    $("dockReply").textContent="Sir, "+e.message;
+    if($("knowledgeSaveOutput")) $("knowledgeSaveOutput").textContent=e.message;
+  }
+}
 async function launchAppByName(query){
   $("dockReply").textContent="Sir, finding the installed application...";
   try{
@@ -406,15 +520,17 @@ async function researchTopic(topic){
     $("dockReply").textContent="Sir, "+(d.note?.summary||"Research complete.")+"\n\nSources:\n"+sources+"\n\nSaved to JARVIS knowledge.";
   }catch(e){$("dockReply").textContent="Sir, "+e.message}
 }
-async function generateCodeTask(path,task){
-  if(!confirm("Sir, generate a code draft for "+path+"? It will be saved for review and will not be applied automatically."))return;
-  $("dockReply").textContent="Sir, generating the code draft...";
+async function generateCodeTask(path,task,projectPath="."){
+  if(!confirm("Sir, generate a context-aware code draft for "+path+"? It will be saved for review and not applied automatically."))return;
+  $("dockReply").textContent="Sir, reading project files, saved knowledge and documentation...";
   try{
-    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path,task})});
-    $("dockReply").textContent="Sir, a code proposal is ready.\nPath: "+d.path+"\nProposal ID: "+d.id+"\n\nPreview:\n"+(d.preview||"") +"\n\nOpen SELF-MODIFICATION to review and approve it.";
+    const d=await api("/code/generate-proposal",{method:"POST",headers:headers(),body:JSON.stringify({path,task,project_path:projectPath,research:true})});
+    const sourceText=(d.sources||[]).map(x=>x.title+" — "+x.url).join("\n");
+    $("dockReply").textContent="Sir, a context-aware code proposal is ready.\nProject: "+(d.project||projectPath)+"\nPath: "+d.path+"\nProposal ID: "+d.id+"\n\nPreview:\n"+(d.preview||"")+"\n\nDocumentation:\n"+sourceText+"\n\nOpen SELF-MODIFICATION to review and approve it.";
     await refreshProposals();
   }catch(e){$("dockReply").textContent="Sir, "+e.message}
 }
+
 async function loadDesktopApps(){
   try{
     const d=await api("/desktop/apps",{headers:headers()});
