@@ -18,7 +18,7 @@ PROJECT_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_SUFFIXES = {
     ".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh",
     ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl",
-    ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch",
+    ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch", ".cir", ".sp", ".spice",
 }
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 SAFE_PART = re.compile(r"^[A-Za-z0-9_.-]+$")
