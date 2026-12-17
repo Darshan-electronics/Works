@@ -18,7 +18,7 @@ PROJECT_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_SUFFIXES = {
     ".py", ".js", ".ts", ".json", ".md", ".yaml", ".yml", ".toml", ".sh",
     ".c", ".h", ".cpp", ".hpp", ".sv", ".v", ".vh", ".vhd", ".vhdl",
-    ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino",
+    ".tcl", ".cmake", ".ini", ".cfg", ".txt", ".xml", ".ino", ".kicad_pcb", ".kicad_sch",
 }
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 SAFE_PART = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -30,8 +30,9 @@ def slugify(value: str) -> str:
 
 def validate_relative_file(value: str) -> str:
     raw = (value or "").strip().replace("\\", "/")
+    raw_parts = raw.split("/")
     path = Path(raw)
-    if not raw or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
+    if not raw or path.is_absolute() or any(part in {"", ".", ".."} for part in raw_parts):
         raise ValueError("Project file paths must be relative and cannot contain traversal segments.")
     if any(not SAFE_PART.fullmatch(part) for part in path.parts):
         raise ValueError("Project file paths may contain only letters, numbers, dots, underscores and hyphens.")
