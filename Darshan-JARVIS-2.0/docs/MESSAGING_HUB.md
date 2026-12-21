@@ -159,6 +159,16 @@ same header. This is the extension point for n8n or another permitted relay.
 
 ## Personal profile and contact context
 
+Run the local setup wizard after updating JARVIS:
+
+```bash
+cd ~/Works/Darshan-JARVIS-2.0
+.venv/bin/python scripts/configure_messaging_profile.py
+```
+
+The wizard stores your owner profile and optional contact relationship notes in
+the local SQLite database. It does not ask for passwords or API credentials.
+
 The owner profile is separate from general web/research knowledge. Add only
 facts JARVIS is allowed to use when speaking for you:
 
