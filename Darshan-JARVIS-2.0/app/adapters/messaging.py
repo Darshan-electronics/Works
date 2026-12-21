@@ -7,6 +7,7 @@ by status endpoints.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -17,7 +18,7 @@ import uuid
 from email.message import EmailMessage
 from email.utils import parseaddr
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote
 
 import httpx
 
@@ -340,7 +341,7 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
             raise RuntimeError("Matrix homeserver and access token are required.")
         txn = uuid.uuid4().hex
         return await _post_json(
-            f"{homeserver}/_matrix/client/v3/rooms/{httpx.URL('').copy_with(path=recipient_id).raw_path.decode(errors='ignore')}/send/m.room.message/{txn}",
+            f"{homeserver}/_matrix/client/v3/rooms/{quote(recipient_id, safe='!:@')}/send/m.room.message/{txn}",
             {"Authorization": f"Bearer {token}"},
             {"msgtype": "m.text", "body": text},
         )
@@ -354,8 +355,9 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
         msg = EmailMessage()
         msg["To"] = recipient_id
         msg["Subject"] = subject if subject.lower().startswith("re:") else ("Re: " + subject if subject else "Reply from JARVIS")
-        if metadata.get("from_address"):
-            msg["In-Reply-To"] = str(metadata["from_address"])
+        if metadata.get("message_id_header"):
+            msg["In-Reply-To"] = str(metadata["message_id_header"])
+            msg["References"] = str(metadata["message_id_header"])
         msg.set_content(text)
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode().rstrip("=")
         body = {"raw": raw}
@@ -471,7 +473,7 @@ async def poll_email(provider: str, limit: int = 15) -> list[dict[str, Any]]:
                         "contact_id": sender_email,
                         "contact_name": sender_name or sender_email,
                         "body": (f"Subject: {headers.get('subject', '')}\n\n" + body)[:12000],
-                        "metadata": {"thread_id": str(data.get("threadId", "")), "subject": headers.get("subject", ""), "from_address": headers.get("from", ""), "label_ids": data.get("labelIds", [])},
+                        "metadata": {"thread_id": str(data.get("threadId", "")), "subject": headers.get("subject", ""), "from_address": sender_email, "message_id_header": headers.get("message-id", ""), "label_ids": data.get("labelIds", [])},
                     })
         elif provider == "outlook":
             response = await client.get(
