@@ -165,7 +165,7 @@ jobs:
           grep -Fq 'verify_twilio_signature' app/adapters/messaging.py
           grep -Fq 'matrix_sync_loop' app/adapters/messaging.py
           grep -Fq 'email_poll_loop' app/adapters/messaging.py
-          grep -Fq 'messagingApprovals' frontend/widget.html
+          grep -Fq 'messageApprovals' frontend/widget.html
           grep -Fq 'APPROVE & SEND' frontend/widget.html
           grep -Fq 'MESSAGING_DATA_TO_CLOUD=false' .env.example
           grep -Fq 'META_APP_SECRET' .env.example
