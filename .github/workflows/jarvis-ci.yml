@@ -152,7 +152,10 @@ jobs:
           test -f app/adapters/messaging.py
           test -f tests/test_messaging_hub.py
           test -f tests/test_messaging_adapters.py
+          test -f scripts/configure_messaging_profile.py
           test -f docs/MESSAGING_HUB.md
+          grep -Fq 'test_slack_approved_reply_targets_original_channel' tests/test_messaging_hub.py
+          grep -Fq 'test_matrix_approved_reply_targets_original_room' tests/test_messaging_hub.py
           grep -Fq 'approval_required_for_every_send' app/services/messaging_hub.py
           grep -Fq 'status_value = "pending_approval"' app/services/messaging_hub.py
           grep -Fq 'async def approve_and_send' app/services/messaging_hub.py
