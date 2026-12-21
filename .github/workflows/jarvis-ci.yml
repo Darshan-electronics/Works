@@ -66,7 +66,7 @@ jobs:
           grep -Fq 'voiceQuickAsk' frontend/index.html
           grep -Fq 'jarvis-screen-awareness-2026-12-17' desktop/main.js
           grep -Fq 'Cache-Control' app/main.py
-      - name: Verify offline hands-free voice and Piper integration
+      - name: Verify modular offline voice and audio listening
         run: |
           grep -Fq 'id="voicePauseToggle"' frontend/index.html
           grep -Fq 'function toggleHandsFree()' frontend/index.html
@@ -76,9 +76,17 @@ jobs:
             echo "Duplicate voice controls must not return."
             exit 1
           fi
-          grep -Fq 'piper_tts' app/services/voice_service.py
+          grep -Fq 'from ..adapters import stt_vosk, tts_piper' app/services/voice_service.py
+          grep -Fq 'speech_input_ready' app/adapters/stt_vosk.py
+          grep -Fq 'speech_output_ready' app/adapters/tts_piper.py
+          grep -Fq 'piper_tts' app/adapters/tts_piper.py
           grep -Fq 'piper-tts>=1.9.0' requirements.txt
           grep -Fq 'piper_tts.download_voices' scripts/setup_voice.sh
+          grep -Fq '@app.post("/voice/listen")' app/main.py
+          grep -Fq 'transcribe_wav' app/main.py
+          grep -Fq 'id="attachAudio"' frontend/widget.html
+          grep -Fq 'function stopSpeechPlayback()' frontend/widget.html
+          grep -Fq 'stopSpeechPlayback();' frontend/widget.html
       - name: Verify persistent screen awareness and admin-only approvals
         run: |
           test -f frontend/widget.html
