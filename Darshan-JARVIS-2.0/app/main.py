@@ -522,8 +522,10 @@ async def messaging_sync(
         raise HTTPException(502, f"{provider} inbox sync failed: {type(exc).__name__}: {str(exc)[:500]}") from exc
 
 
-@app.get("/messaging/webhooks/meta")
-def messaging_meta_webhook_verify(request: Request):
+@app.get("/messaging/webhooks/{provider}")
+def messaging_provider_webhook_verify(provider: str, request: Request):
+    if provider not in {"whatsapp", "instagram", "messenger"}:
+        raise HTTPException(404, "Webhook verification is not available for this provider.")
     mode = request.query_params.get("hub.mode", "")
     token = request.query_params.get("hub.verify_token", "")
     challenge = request.query_params.get("hub.challenge", "")
