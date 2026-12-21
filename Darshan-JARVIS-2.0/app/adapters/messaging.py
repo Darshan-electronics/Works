@@ -45,7 +45,7 @@ def connector_status() -> list[dict[str, Any]]:
         ("matrix", "Matrix", bool(_env("MATRIX_HOMESERVER") and _env("MATRIX_ACCESS_TOKEN")), "Configured Matrix account access token"),
         ("gmail", "Gmail", bool(_env("GMAIL_ACCESS_TOKEN") or (_env("GMAIL_CLIENT_ID") and _env("GMAIL_CLIENT_SECRET") and _env("GMAIL_REFRESH_TOKEN"))), "Delegated OAuth with Gmail read/send scopes; mailbox sync polls unread mail"),
         ("outlook", "Outlook / Microsoft 365", bool(_env("MICROSOFT_ACCESS_TOKEN") or (_env("MICROSOFT_CLIENT_ID") and _env("MICROSOFT_CLIENT_SECRET") and _env("MICROSOFT_REFRESH_TOKEN"))), "Delegated Microsoft Graph Mail.Read and Mail.Send scopes"),
-        ("webhook", "Generic signed webhook / n8n", bool(_env("JARVIS_MESSAGING_WEBHOOK_SECRET")), "Any service that can post the documented normalized webhook format"),
+        ("webhook", "Generic signed webhook / n8n", bool(_env("JARVIS_MESSAGING_WEBHOOK_SECRET") and _env("JARVIS_MESSAGING_WEBHOOK_REPLY_URL")), "Any service that can post/receive the documented signed normalized webhook format"),
     ]
     return [
         {
@@ -334,6 +334,33 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
             if response.is_error:
                 raise RuntimeError(f"Twilio returned HTTP {response.status_code}: {json.dumps(payload)[:1000]}")
             return payload
+
+    if provider == "webhook":
+        url = _env("JARVIS_MESSAGING_WEBHOOK_REPLY_URL")
+        secret = _env("JARVIS_MESSAGING_WEBHOOK_SECRET")
+        if not url or not secret:
+            raise RuntimeError("Generic messaging reply URL and signing secret are not configured.")
+        body = {
+            "event": "approved_reply",
+            "conversation_id": recipient_id,
+            "text": text,
+            "reply_to": str(metadata.get("provider_message_id", "")),
+            "approved_by_owner": True,
+            "sent_at": int(time.time()),
+        }
+        encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        signature = hmac.new(secret.encode(), encoded, hashlib.sha256).hexdigest()
+        async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
+            response = await client.post(
+                url,
+                content=encoded,
+                headers={"Content-Type": "application/json", "X-JARVIS-Signature": "sha256=" + signature},
+            )
+            response.raise_for_status()
+            try:
+                return response.json()
+            except ValueError:
+                return {"status_code": response.status_code, "text": response.text[:500]}
 
     if provider == "matrix":
         homeserver, token = _env("MATRIX_HOMESERVER").rstrip("/"), _env("MATRIX_ACCESS_TOKEN")
