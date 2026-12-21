@@ -39,8 +39,20 @@ notify the owner, and send only after a separate approval action.
 
 A connected platform is not the same as access to every account or every kind of
 conversation. JARVIS does not scrape private app databases, automate ordinary
-Discord user accounts, or bypass provider permissions. Signal and Apple Messages
-are not included in this Linux connector set.
+Discord user accounts, or bypass provider permissions. Signal, Apple Messages /
+iMessage, LinkedIn DMs, Snapchat and personal Facebook profiles do not have a
+direct connector in this initial set. The signed generic webhook is the
+extension point only when a provider or an authorized bridge offers a legitimate
+inbound webhook and outbound API. It cannot bypass a service's access controls.
+
+The first release handles **text messages**. It does not yet download or interpret
+photo, video, voice-note, disappearing-message or other attachment contents.
+Those items may not produce a readable text draft, and should be reviewed in
+the original application.
+
+WhatsApp Business, Instagram Professional and Facebook Messenger use Meta's
+versioned Graph API. The current configured default is `v27.0`; verify the
+permissions and product-specific changelog in your Meta app before going live.
 
 ## Credentials
 
