@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, session, Notification, ipcMain, desktopCapturer, Tray, Menu, nativeImage, safeStorage, screen } = require("electron");
+const { app, BrowserWindow, shell, session, Notification, ipcMain, desktopCapturer, Tray, Menu, nativeImage, safeStorage, screen, globalShortcut } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -15,7 +15,13 @@ let mainWindow = null;
 let floatingWidget = null;
 let tray = null;
 let screenAwarenessEnabled = true;
-let widgetHidden = true;
+let widgetHidden = false;
+let widgetExpanded = false;
+let widgetFocusRequested = false;
+let registeredWidgetShortcut = "";
+const WIDGET_WIDTH = 450;
+const WIDGET_COMPACT_HEIGHT = 100;
+const WIDGET_EXPANDED_HEIGHT = 590;
 let screenCaptureTimer = null;
 let screenCaptureBusy = false;
 let screenCaptureBlocked = false;
@@ -178,8 +184,7 @@ if (!gotSingleInstanceLock) {
       // Screen awareness deliberately resets to ON on each JARVIS launch.
       // The Screen View switch is a session choice; the user can disable it
       // any time, and the next desktop sign-in defaults back to ON.
-      // The separate floating orb starts hidden on every app launch.
-      // It can be shown for this session from the tray or main dashboard.
+      // The compact assistant is shown on every app launch; Hide is session-only.
       const encrypted = typeof saved.encryptedRestoreToken === "string"
         ? saved.encryptedRestoreToken : "";
       encryptedScreenRestoreToken = encrypted;
@@ -366,16 +371,45 @@ if (!gotSingleInstanceLock) {
     };
   }
 
-  function showFloatingWidget() {
+  function widgetBounds() {
+    return {
+      width: WIDGET_WIDTH,
+      height: widgetExpanded ? WIDGET_EXPANDED_HEIGHT : WIDGET_COMPACT_HEIGHT
+    };
+  }
+
+  function placeFloatingWidget() {
+    if (!floatingWidget || floatingWidget.isDestroyed()) return;
+    const bounds = widgetBounds();
+    const pos = widgetPosition(bounds.width, bounds.height);
+    floatingWidget.setSize(bounds.width, bounds.height);
+    floatingWidget.setPosition(pos.x, pos.y);
+  }
+
+  function focusFloatingWidgetInput() {
+    if (!floatingWidget || floatingWidget.isDestroyed()) {
+      widgetFocusRequested = true;
+      showFloatingWidget(false);
+      return;
+    }
+    widgetFocusRequested = true;
+    floatingWidget.show();
+    floatingWidget.focus();
+    if (!floatingWidget.webContents.isLoading()) {
+      floatingWidget.webContents.send("jarvis:focus-widget-input");
+      widgetFocusRequested = false;
+    }
+  }
+
+  function showFloatingWidget(focus = false) {
     widgetHidden = false;
     if (!floatingWidget || floatingWidget.isDestroyed()) {
       createFloatingWidget();
     } else {
-      const pos = widgetPosition(326, 66);
-      floatingWidget.setPosition(pos.x, pos.y);
-      floatingWidget.show();
-      floatingWidget.focus();
+      placeFloatingWidget();
+      floatingWidget.showInactive();
     }
+    if (focus) focusFloatingWidgetInput();
     refreshTrayMenu();
     publishScreenStatus();
   }
@@ -386,19 +420,32 @@ if (!gotSingleInstanceLock) {
     refreshTrayMenu();
   }
 
+  function resizeFloatingWidget(expanded) {
+    widgetExpanded = Boolean(expanded);
+    if (!floatingWidget || floatingWidget.isDestroyed()) {
+      if (!widgetHidden) createFloatingWidget();
+    } else {
+      placeFloatingWidget();
+      floatingWidget.showInactive();
+    }
+    refreshTrayMenu();
+    return { expanded: widgetExpanded, ...widgetBounds(), hidden: widgetHidden };
+  }
+
   function createFloatingWidget() {
     if (floatingWidget && !floatingWidget.isDestroyed()) return floatingWidget;
-    const pos = widgetPosition(326, 66);
+    const bounds = widgetBounds();
+    const pos = widgetPosition(bounds.width, bounds.height);
     floatingWidget = new BrowserWindow({
-      width: 326,
-      height: 66,
+      width: bounds.width,
+      height: bounds.height,
       x: pos.x,
       y: pos.y,
-      minWidth: 326,
-      maxWidth: 326,
-      minHeight: 66,
-      maxHeight: 66,
-      title: "JARVIS Floating Control",
+      minWidth: WIDGET_WIDTH,
+      maxWidth: WIDGET_WIDTH,
+      minHeight: WIDGET_COMPACT_HEIGHT,
+      maxHeight: WIDGET_EXPANDED_HEIGHT,
+      title: "DARSHAN JARVIS",
       frame: false,
       transparent: true,
       backgroundColor: "#00000000",
@@ -425,12 +472,37 @@ if (!gotSingleInstanceLock) {
       console.warn("Floating widget placement is managed by the desktop compositor:", error.message);
     }
     floatingWidget.on("closed", () => { floatingWidget = null; });
+    floatingWidget.webContents.on("did-finish-load", () => {
+      if (widgetFocusRequested && floatingWidget && !floatingWidget.isDestroyed()) {
+        floatingWidget.show();
+        floatingWidget.focus();
+        floatingWidget.webContents.send("jarvis:focus-widget-input");
+        widgetFocusRequested = false;
+      }
+    });
     floatingWidget.loadURL(APP_URL + "/widget");
     floatingWidget.once("ready-to-show", () => {
-      if (!widgetHidden && floatingWidget && !floatingWidget.isDestroyed()) floatingWidget.showInactive();
+      if (!widgetHidden && floatingWidget && !floatingWidget.isDestroyed()) {
+        floatingWidget.showInactive();
+      }
       publishScreenStatus();
     });
     return floatingWidget;
+  }
+
+  function registerWidgetShortcut() {
+    const activate = () => {
+      if (widgetHidden) showFloatingWidget(true);
+      else focusFloatingWidgetInput();
+    };
+    if (globalShortcut.register("Alt+Space", activate)) {
+      registeredWidgetShortcut = "Alt+Space";
+    } else if (globalShortcut.register("Control+Alt+Space", activate)) {
+      registeredWidgetShortcut = "Control+Alt+Space";
+      console.warn("Alt+Space is reserved by the desktop environment; JARVIS uses Control+Alt+Space.");
+    } else {
+      console.warn("JARVIS could not register a global assistant shortcut. Use the tray icon to reopen it.");
+    }
   }
 
   function createTray() {
@@ -459,7 +531,7 @@ if (!gotSingleInstanceLock) {
     ]));
   }
 
-  function createWindow() {
+  function createWindow(showOnReady = true) {
     mainWindow = new BrowserWindow({
       width: 1500,
       height: 900,
@@ -478,8 +550,10 @@ if (!gotSingleInstanceLock) {
     });
 
     mainWindow.once("ready-to-show", () => {
-      mainWindow.show();
-      showGreetingNotification();
+      if (showOnReady) {
+        mainWindow.show();
+        showGreetingNotification();
+      }
     });
 
     mainWindow.on("closed", () => {
@@ -564,6 +638,12 @@ if (!gotSingleInstanceLock) {
       const maxAge = SCREEN_CAPTURE_INTERVAL_MS * 3;
       if (Date.now() - latestScreenFrame.captured_at > maxAge) return null;
       return { ...latestScreenFrame };
+    });
+
+    ipcMain.handle("jarvis:resize-widget", (event, expanded) => {
+      if (!isTrustedSender(event.sender)) throw new Error("Untrusted floating-widget resize request.");
+      if (typeof expanded !== "boolean") throw new Error("Widget expanded state must be true or false.");
+      return resizeFloatingWidget(expanded);
     });
 
     ipcMain.on("jarvis:hide-widget", event => {
@@ -682,15 +762,20 @@ if (!gotSingleInstanceLock) {
       loadScreenSettings();
       createTray();
       await waitForServer();
-      createWindow();
+      createWindow(false);
       if (!widgetHidden) createFloatingWidget();
       startScreenAwareness();
+      registerWidgetShortcut();
       refreshTrayMenu();
     } catch (error) {
       const { dialog } = require("electron");
       dialog.showErrorBox("DARSHAN JARVIS", error.message);
       app.quit();
     }
+  });
+
+  app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
   });
 
   app.on("before-quit", () => {
