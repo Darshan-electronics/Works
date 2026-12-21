@@ -255,6 +255,18 @@ async def _post_json(url: str, headers: dict[str, str], body: dict[str, Any]) ->
         return data
 
 
+async def _put_json(url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[str, Any]:
+    async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
+        response = await client.put(url, headers=headers, json=body)
+        try:
+            data = response.json()
+        except ValueError:
+            data = {"raw": response.text[:1000]}
+        if response.is_error:
+            raise RuntimeError(f"Messaging provider returned HTTP {response.status_code}: {json.dumps(data)[:1000]}")
+        return data
+
+
 async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
     """Send one approved text reply through a configured connector."""
     metadata = metadata or {}
@@ -367,7 +379,7 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
         if not homeserver or not token:
             raise RuntimeError("Matrix homeserver and access token are required.")
         txn = uuid.uuid4().hex
-        return await _post_json(
+        return await _put_json(
             f"{homeserver}/_matrix/client/v3/rooms/{quote(recipient_id, safe='!:@')}/send/m.room.message/{txn}",
             {"Authorization": f"Bearer {token}"},
             {"msgtype": "m.text", "body": text},
