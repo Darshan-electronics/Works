@@ -72,6 +72,26 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "terminal_diagnostic")
         self.assertEqual(plan["arguments"]["diagnostic"], "ollama_models")
 
+    def test_time_and_date_requests_route_to_ai_time_tools(self):
+        requests = (
+            "whats the time",
+            "What time is it right now?",
+            "Tell me the current time in Tokyo",
+            "What's today's date?",
+            "How many days until January 1, 2027?",
+            "How many days between 2026-12-01 and 2026-12-21?",
+            "What date will it be 14 days from now?",
+        )
+        for request in requests:
+            with self.subTest(request=request):
+                plan = agent._quick_plan(request)
+                self.assertIsNotNone(plan)
+                self.assertEqual(plan["tool"], "ask_ai")
+                self.assertEqual(plan["arguments"]["question"], request)
+                tool, arguments, _ = agent._validate_plan(plan)
+                self.assertEqual(tool, "ask_ai")
+                self.assertEqual(arguments["question"], request)
+
     def test_explicit_research_routes_to_public_web_search(self):
         plan = agent._quick_plan("research latest semiconductor packaging trends")
         self.assertEqual(plan["tool"], "web_research")

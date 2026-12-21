@@ -104,6 +104,9 @@ jobs:
           grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
           grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
           grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py
+          grep -Fq 'time_date_phrases' app/services/agent_runtime.py
+          grep -Fq 'discovered MCP time tools' app/services/agent_runtime.py
+          grep -Fq 'test_time_and_date_requests_route_to_ai_time_tools' tests/test_agent_runtime.py
       - name: Verify MCP time server integration
         run: |
           grep -Fq 'mcp>=2.4,<3' requirements.txt
