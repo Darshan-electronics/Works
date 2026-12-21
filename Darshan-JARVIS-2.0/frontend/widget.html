@@ -323,9 +323,11 @@ function renderMessagingDrafts(drafts){
       :("MESSAGE RECEIVED · "+(draft.incoming_message||"(No readable text content)"));
     const note=document.createElement("div");
     note.className="message-note";
-    note.textContent=draft.status==="needs_owner_input"
-      ?("Sir, I need your input before I can suggest a safe reply. "+(draft.rationale||""))
-      :("Suggested reply · confidence "+Math.round((draft.confidence||0)*100)+"% · "+(draft.rationale||"Please review before sending."));
+    note.textContent=draft.outgoing_request
+      ?("Your exact requested message. Nothing has been sent. "+(draft.rationale||""))
+      :draft.status==="needs_owner_input"
+        ?("Sir, I need your input before I can suggest a safe reply. "+(draft.rationale||""))
+        :("Suggested reply · confidence "+Math.round((draft.confidence||0)*100)+"% · "+(draft.rationale||"Please review before sending."));
     const missing=document.createElement("div");
     missing.className="message-note";
     if(draft.missing_info&&draft.missing_info.length)missing.textContent="Needs your attention: "+draft.missing_info.join(" · ");
