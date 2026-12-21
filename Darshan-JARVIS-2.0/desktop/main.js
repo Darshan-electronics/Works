@@ -531,7 +531,7 @@ if (!gotSingleInstanceLock) {
     ]));
   }
 
-  function createWindow(showOnReady = true) {
+  function createWindow() {
     mainWindow = new BrowserWindow({
       width: 1500,
       height: 900,
@@ -550,10 +550,8 @@ if (!gotSingleInstanceLock) {
     });
 
     mainWindow.once("ready-to-show", () => {
-      if (showOnReady) {
-        mainWindow.show();
-        showGreetingNotification();
-      }
+      mainWindow.show();
+      showGreetingNotification();
     });
 
     mainWindow.on("closed", () => {
@@ -762,7 +760,6 @@ if (!gotSingleInstanceLock) {
       loadScreenSettings();
       createTray();
       await waitForServer();
-      createWindow(false);
       if (!widgetHidden) createFloatingWidget();
       startScreenAwareness();
       registerWidgetShortcut();
