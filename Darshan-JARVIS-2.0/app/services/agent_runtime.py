@@ -773,9 +773,9 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
     # Exact message text is extracted locally so the model cannot rewrite it.
     # The tool creates a draft only; the owner must approve the saved message.
     message_match = re.match(
-        r"^(?:please\\s+)?(?:(?:open\\s+)?(?P<provider>whatsapp|telegram|slack|discord|line|gmail|outlook)\\s+and\\s+)?"
-        r"(?:message|text|send\\s+(?:a\\s+)?message\\s+to|tell)\\s+"
-        r"(?P<contact>.+?)\\s+(?:with\\s+)?(?P<quote>[\"'])(?P<message>.+?)(?P=quote)\\s*$",
+        r"^(?:please\s+)?(?:(?:open\s+)?(?P<provider>whatsapp|telegram|slack|discord|line|gmail|outlook)\s+and\s+)?"
+        r"(?:message|text|send\s+(?:a\s+)?message\s+to|tell)\s+"
+        r"(?P<contact>.+?)\s+(?:with\s+)?(?P<quote>[\"'])(?P<message>.+?)(?P=quote)\s*$",
         user_request.strip(),
         re.IGNORECASE,
     )
