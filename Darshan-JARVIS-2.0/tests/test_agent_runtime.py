@@ -7,6 +7,28 @@ from app.services import agent_runtime as agent
 
 
 class AgentRuntimeTests(unittest.TestCase):
+    def test_quick_plan_routes_whatsapp_message_to_saved_contact_approval_flow(self):
+        plan = agent._quick_plan("open whatsapp and message Mr Ram 'OK, I will call you.'")
+        self.assertEqual(plan["tool"], "prepare_message")
+        self.assertEqual(plan["arguments"]["provider"], "whatsapp")
+        self.assertEqual(plan["arguments"]["contact"], "Mr Ram")
+        self.assertEqual(plan["arguments"]["message"], "OK, I will call you.")
+
+    def test_quick_plan_extracts_message_text_without_rewriting_it(self):
+        exact_text = "I am in class. I will reply after 3 PM."
+        plan = agent._quick_plan(f'message Asha "{exact_text}"')
+        self.assertEqual(plan["tool"], "prepare_message")
+        self.assertEqual(plan["arguments"]["provider"], "auto")
+        self.assertEqual(plan["arguments"]["message"], exact_text)
+
+    def test_prepare_message_validator_rejects_unregistered_provider(self):
+        with self.assertRaisesRegex(ValueError, "supported messaging provider"):
+            agent._validate_plan({
+                "tool": "prepare_message",
+                "arguments": {"provider": "personal-account-scraper", "contact": "Ram", "message": "Hi"},
+                "reason": "",
+            })
+
     def test_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             with patch.object(agent, "WORKSPACE", Path(temp)):
