@@ -452,8 +452,10 @@ async def approve_and_send(draft_id: str) -> dict[str, Any]:
     init_messaging()
     with _db() as connection:
         row = connection.execute(
-            """SELECT d.*,m.provider,m.account_id,m.contact_remote_id,m.metadata_json
-            FROM messaging_drafts d JOIN messaging_messages m ON m.id=d.message_id WHERE d.id=?""",
+            """SELECT d.*,m.provider,m.account_id,m.contact_remote_id,m.metadata_json,
+              t.remote_conversation_id
+            FROM messaging_drafts d JOIN messaging_messages m ON m.id=d.message_id
+            JOIN messaging_threads t ON t.id=m.thread_id WHERE d.id=?""",
             (draft_id,),
         ).fetchone()
         if not row:
@@ -470,7 +472,13 @@ async def approve_and_send(draft_id: str) -> dict[str, Any]:
             raise ValueError("This draft has already been actioned.")
     metadata = json.loads(row["metadata_json"] or "{}")
     try:
-        result = await providers.send_text(row["provider"], row["contact_remote_id"], row["reply_text"], metadata)
+        provider = row["provider"]
+        recipient_id = row["contact_remote_id"]
+        if provider in {"telegram", "slack", "discord", "matrix", "webhook"}:
+            recipient_id = row["remote_conversation_id"]
+        elif provider == "line" and metadata.get("source_type") in {"group", "room"}:
+            recipient_id = row["remote_conversation_id"]
+        result = await providers.send_text(provider, recipient_id, row["reply_text"], metadata)
     except Exception as exc:
         with _db() as connection:
             connection.execute(
