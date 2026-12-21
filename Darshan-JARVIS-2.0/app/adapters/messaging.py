@@ -498,6 +498,57 @@ async def poll_email(provider: str, limit: int = 15) -> list[dict[str, Any]]:
     return messages
 
 
+
+async def matrix_sync_loop(on_message):
+    """Long-poll a Matrix account using the official Client-Server /sync endpoint."""
+    homeserver = _env("MATRIX_HOMESERVER").rstrip("/")
+    token = _env("MATRIX_ACCESS_TOKEN")
+    if not homeserver or not token:
+        return
+    since = _env("MATRIX_SYNC_TOKEN") or None
+    own_user = ""
+    headers = {"Authorization": f"Bearer {token}"}
+    while True:
+        try:
+            async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
+                if not own_user:
+                    who = await client.get(homeserver + "/_matrix/client/v3/account/whoami", headers=headers)
+                    who.raise_for_status()
+                    own_user = str(who.json().get("user_id", ""))
+                params: dict[str, Any] = {"timeout": 30000, "filter": json.dumps({"room": {"timeline": {"limit": 20}}})}
+                if since:
+                    params["since"] = since
+                response = await client.get(homeserver + "/_matrix/client/v3/sync", headers=headers, params=params)
+                response.raise_for_status()
+                payload = response.json()
+            next_batch = payload.get("next_batch")
+            if next_batch:
+                since = str(next_batch)
+            joined = (payload.get("rooms") or {}).get("join") or {}
+            for room_id, room_data in joined.items():
+                timeline = (room_data.get("timeline") or {}).get("events") or []
+                for event in timeline:
+                    content = event.get("content") or {}
+                    sender = str(event.get("sender", ""))
+                    if event.get("type") != "m.room.message" or sender == own_user:
+                        continue
+                    if content.get("msgtype") not in {"m.text", "m.notice"}:
+                        continue
+                    body = str(content.get("body", "")).strip()
+                    if not body:
+                        continue
+                    await on_message({
+                        "provider_message_id": str(event.get("event_id", "")),
+                        "conversation_id": str(room_id),
+                        "contact_id": sender,
+                        "contact_name": sender,
+                        "body": body[:12000],
+                        "metadata": {"room_id": room_id, "sender": sender},
+                    })
+        except Exception:
+            await asyncio.sleep(5)
+
+
 async def discord_gateway_loop(on_message):
     """Optional official Discord bot Gateway listener; self-bot/user-token login is unsupported."""
     token = _env("DISCORD_BOT_TOKEN")
