@@ -72,6 +72,21 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(plan["tool"], "terminal_diagnostic")
         self.assertEqual(plan["arguments"]["diagnostic"], "ollama_models")
 
+    def test_agent_planner_disables_tools_while_generating_registered_plan(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        from app import ai
+
+        async def check():
+            planned = '{"tool":"ask_ai","arguments":{"question":"explain VLSI"},"reason":"normal question"}'
+            with patch.object(ai, "chat", new=AsyncMock(return_value=planned)) as model:
+                result = await agent._model_plan("explain VLSI")
+
+            self.assertEqual(result["tool"], "ask_ai")
+            self.assertIs(model.await_args.kwargs["enable_tools"], False)
+
+        asyncio.run(check())
+
     def test_time_and_date_requests_route_to_ai_time_tools(self):
         requests = (
             "whats the time",

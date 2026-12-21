@@ -101,6 +101,12 @@ jobs:
           grep -Fq 'function collectPromptImages' frontend/index.html
           grep -Fq 'images:await collectPromptImages()' frontend/index.html
           grep -Fq '"46.0.0-beta.5"' desktop/package.json
+          grep -Fq 'let widgetHidden = true;' desktop/main.js
+          grep -Fq 'if (!widgetHidden) createFloatingWidget();' desktop/main.js
+          grep -Fq 'createWindow();' desktop/main.js
+          grep -Fq 'enable_tools: bool = True' app/ai.py
+          grep -Fq 'enable_tools=False' app/services/agent_runtime.py
+          grep -Fq 'test_agent_planner_disables_tools_while_generating_registered_plan' tests/test_agent_runtime.py
           grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
           grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
           grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py

@@ -366,6 +366,7 @@ async def _model_plan(
             },
         ],
         temperature=0.0,
+        enable_tools=False,
     )
     return _parse_json_object(raw)
 

@@ -45,8 +45,12 @@ _OLLAMA_TOOLS = [
 
 
 @asynccontextmanager
-async def _open_mcp_time_client() -> AsyncIterator[Any | None]:
-    """Launch the local MCP time server over stdio for this Ollama turn."""
+async def _open_mcp_time_client(enabled: bool = True) -> AsyncIterator[Any | None]:
+    """Launch the local MCP time server only for user-facing turns with tools enabled."""
+    if not enabled:
+        yield None
+        return
+
     try:
         from mcp import Client, StdioServerParameters
     except ImportError:
@@ -284,7 +288,12 @@ def _execute_ollama_tool_call(tool_call: Any) -> tuple[str, str]:
     return name, f"Tool '{name}' is not available."
 
 
-async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> str:
+async def _ollama_chat(
+    messages: list[dict[str, Any]],
+    temperature: float,
+    *,
+    enable_tools: bool = True,
+) -> str:
     model = _ollama_model()
     _resource_guard()
     project_engineer_request = any(
@@ -301,9 +310,9 @@ async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> st
     async with _ollama_lock:
         _resource_guard()
         working_messages = _ollama_messages(messages)
-        async with _open_mcp_time_client() as mcp_client:
+        async with _open_mcp_time_client(enabled=enable_tools) as mcp_client:
             mcp_tool_name_map: dict[str, str] = {}
-            ollama_tools = list(_OLLAMA_TOOLS)
+            ollama_tools = list(_OLLAMA_TOOLS) if enable_tools else []
             if mcp_client is not None:
                 try:
                     listed = await mcp_client.list_tools()
@@ -421,11 +430,17 @@ async def _openai_compatible_chat(
             ) from exc
 
 
-async def chat(messages: list[dict[str, Any]], temperature: float = 0.2) -> str:
+async def chat(
+    messages: list[dict[str, Any]],
+    temperature: float = 0.2,
+    *,
+    enable_tools: bool = True,
+) -> str:
+    """Run a model turn; disable tools for internal structured-output tasks."""
     provider = os.getenv("AI_PROVIDER", "ollama").strip().lower()
 
     if provider == "ollama":
-        return await _ollama_chat(messages, temperature)
+        return await _ollama_chat(messages, temperature, enable_tools=enable_tools)
 
     if provider == "openai":
         return await _openai_compatible_chat(
@@ -553,6 +568,7 @@ caveats. facts and caveats must be lists of short statements."""
             {"role": "user", "content": json.dumps({"topic": topic, "evidence": evidence})},
         ],
         temperature=0.1,
+        enable_tools=False,
     )
     try:
         data = json.loads(raw)

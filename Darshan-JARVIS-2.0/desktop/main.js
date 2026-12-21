@@ -15,7 +15,7 @@ let mainWindow = null;
 let floatingWidget = null;
 let tray = null;
 let screenAwarenessEnabled = true;
-let widgetHidden = false;
+let widgetHidden = true;
 let screenCaptureTimer = null;
 let screenCaptureBusy = false;
 let screenCaptureBlocked = false;
@@ -43,7 +43,11 @@ function isTrustedSender(sender) {
 }
 
 function focusMainWindow() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  // Recreate the main window if the tray-resident app is still running.
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
@@ -148,7 +152,6 @@ if (!gotSingleInstanceLock) {
   function saveScreenSettings() {
     if (!screenSettingsPath) return;
     const payload = {
-      widgetHidden,
       encryptedRestoreToken: encryptedScreenRestoreToken
     };
     if (screenRestoreToken && hasSecureScreenStorage()) {
@@ -175,7 +178,8 @@ if (!gotSingleInstanceLock) {
       // Screen awareness deliberately resets to ON on each JARVIS launch.
       // The Screen View switch is a session choice; the user can disable it
       // any time, and the next desktop sign-in defaults back to ON.
-      if (typeof saved.widgetHidden === "boolean") widgetHidden = saved.widgetHidden;
+      // The separate floating orb starts hidden on every app launch.
+      // It can be shown for this session from the tray or main dashboard.
       const encrypted = typeof saved.encryptedRestoreToken === "string"
         ? saved.encryptedRestoreToken : "";
       encryptedScreenRestoreToken = encrypted;
@@ -364,19 +368,22 @@ if (!gotSingleInstanceLock) {
 
   function showFloatingWidget() {
     widgetHidden = false;
-    saveScreenSettings();
-    if (!floatingWidget || floatingWidget.isDestroyed()) return createFloatingWidget();
-    const pos = widgetPosition(326, 66);
-    floatingWidget.setPosition(pos.x, pos.y);
-    floatingWidget.show();
-    floatingWidget.focus();
+    if (!floatingWidget || floatingWidget.isDestroyed()) {
+      createFloatingWidget();
+    } else {
+      const pos = widgetPosition(326, 66);
+      floatingWidget.setPosition(pos.x, pos.y);
+      floatingWidget.show();
+      floatingWidget.focus();
+    }
+    refreshTrayMenu();
     publishScreenStatus();
   }
 
   function hideFloatingWidget() {
     widgetHidden = true;
-    saveScreenSettings();
     if (floatingWidget && !floatingWidget.isDestroyed()) floatingWidget.hide();
+    refreshTrayMenu();
   }
 
   function createFloatingWidget() {
@@ -676,7 +683,7 @@ if (!gotSingleInstanceLock) {
       createTray();
       await waitForServer();
       createWindow();
-      createFloatingWidget();
+      if (!widgetHidden) createFloatingWidget();
       startScreenAwareness();
       refreshTrayMenu();
     } catch (error) {

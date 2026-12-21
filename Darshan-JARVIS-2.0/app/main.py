@@ -1080,6 +1080,7 @@ If the records do not contain the answer, say what information is missing."""
             },
         ],
         temperature=0.1,
+        enable_tools=False,
     )
     audit("business_query", "LOW", "answered", "local business records queried")
     return {"answer": result, "context_summary": context["overview"]}
