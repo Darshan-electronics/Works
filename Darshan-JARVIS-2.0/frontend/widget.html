@@ -215,6 +215,7 @@ async function refreshServices(){
   try{
     voiceStatus=await api("/voice/status");
     $("mic").disabled=!voiceStatus.speech_input_ready;
+    $("attachAudio").disabled=!voiceStatus.speech_input_ready;
     $("mic").title=voiceStatus.speech_input_ready?"Tap to start voice input":(voiceStatus.speech_input_error||"Offline speech recognition is not installed");
     $("voiceHint").textContent=voiceStatus.speech_input_ready
       ?"Tap the microphone to speak. Tap again to send."
@@ -222,6 +223,7 @@ async function refreshServices(){
     $("voiceToggle").classList.toggle("active",!!voiceStatus.speech_output_ready&&voiceReplies);
   }catch(error){
     $("mic").disabled=true;
+    $("attachAudio").disabled=true;
     $("voiceHint").textContent="Voice service unavailable. "+error.message;
   }
 }
