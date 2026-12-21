@@ -213,8 +213,11 @@ All routes below require the local JARVIS bearer token:
 - `POST /messaging/sync/gmail` or `/messaging/sync/outlook` — manual email sync.
 
 The floating widget polls the approval queue and shows the sender, original
-message, suggested reply, confidence and any missing facts. The owner can edit,
-approve & send, or reject from the widget. Message content is inserted as plain
+message, suggested reply, confidence and any missing facts. A new message raises
+a native desktop notification and restores the floating widget if it was hidden.
+The owner can edit, approve & send, or reject from the widget. The full dashboard
+also has a Communication Hub page with connector status, recent inbox, owner
+profile editor, and the same approval queue. Message content is inserted as plain
 text, not HTML.
 
 ## Provider-specific notes
