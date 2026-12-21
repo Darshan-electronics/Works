@@ -2711,8 +2711,8 @@ function messagingRenderConnectors(connectors){
     title.textContent=connector.name;
     const state=document.createElement("div");
     state.className="metric";
-    state.textContent=connector.configured?"CREDENTIALS PRESENT":"NOT CONFIGURED";
-    state.style.color=connector.configured?"#6ed6a2":"#b99a7a";
+    state.textContent=connector.mode==="manual_handoff"?"MANUAL HANDOFF":(connector.configured?"CREDENTIALS PRESENT":"NOT CONFIGURED");
+    state.style.color=connector.mode==="manual_handoff"?"#e8b36e":(connector.configured?"#6ed6a2":"#b99a7a");
     const detail=document.createElement("p");
     detail.className="mini";
     detail.textContent=connector.requirements||"No provider-specific details.";
@@ -2761,7 +2761,9 @@ function messagingRenderDrafts(drafts){
     incoming.textContent=(draft.outgoing_request?"YOUR OUTGOING REQUEST · NOTHING SENT YET\n":"INCOMING MESSAGE\n")+String(draft.incoming_message||"").slice(0,1800);
     const rationale=document.createElement("p");
     rationale.className="mini";
-    rationale.textContent=(draft.status==="needs_owner_input"?"OWNER INPUT REQUIRED · ":"SUGGESTED REPLY · ")+Math.round((draft.confidence||0)*100)+"% confidence\n"+(draft.rationale||"");
+    rationale.textContent=draft.outgoing_request
+      ?"YOUR REQUESTED MESSAGE · EXACT TEXT · WAITING FOR APPROVAL\n"+(draft.rationale||"")
+      :(draft.status==="needs_owner_input"?"OWNER INPUT REQUIRED · ":"SUGGESTED REPLY · ")+Math.round((draft.confidence||0)*100)+"% confidence\n"+(draft.rationale||"");
     const editor=document.createElement("textarea");
     editor.rows=5;
     editor.maxLength=12000;
