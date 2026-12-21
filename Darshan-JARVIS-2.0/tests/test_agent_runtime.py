@@ -55,6 +55,75 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(args[0], ["uname", "-a"])
         self.assertIs(kwargs["shell"], False)
 
+    def test_terminal_launch_prefers_ptyxis_on_rocky_linux_10(self):
+        with patch.object(agent.shutil, "which", side_effect=lambda name: "/usr/bin/ptyxis" if name == "ptyxis" else None):
+            with patch.object(agent.subprocess, "Popen") as popen:
+                result = agent._execute_registered("open_application", {"application": "terminal"})
+        self.assertTrue(result["ok"])
+        args = popen.call_args.args[0]
+        self.assertEqual(args, ["/usr/bin/ptyxis"])
+
+    def test_terminal_launch_falls_back_when_ptyxis_is_not_installed(self):
+        def resolve(name):
+            return "/usr/bin/kgx" if name == "kgx" else None
+        with patch.object(agent.shutil, "which", side_effect=resolve):
+            with patch.object(agent.subprocess, "Popen") as popen:
+                result = agent._execute_registered("open_application", {"application": "terminal"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(popen.call_args.args[0], ["/usr/bin/kgx"])
+
+    def test_terminal_launch_reports_rocky_package_when_no_terminal_exists(self):
+        with patch.object(agent.shutil, "which", return_value=None):
+            result = agent._execute_registered("open_application", {"application": "terminal"})
+        self.assertFalse(result["ok"])
+        self.assertIn("sudo dnf install ptyxis", result["error"])
+
+    def test_safe_terminal_command_accepts_simple_read_only_command(self):
+        self.assertEqual(agent._parse_safe_terminal_command("ls -la"), ["ls", "-la"])
+        self.assertEqual(agent._parse_safe_terminal_command("git status"), ["git", "status"])
+
+    def test_safe_terminal_command_rejects_shell_chaining_and_redirects(self):
+        for command in ("ls; rm -rf .", "ls | head", "ls > files.txt", "echo $(whoami)"):
+            with self.subTest(command=command):
+                with self.assertRaisesRegex(ValueError, "Shell operators"):
+                    agent._parse_safe_terminal_command(command)
+
+    def test_safe_terminal_command_rejects_privileged_and_arbitrary_scripts(self):
+        for command in ("sudo dnf install ptyxis", "rm -rf build", "python3 -c print(1)", "git push origin main"):
+            with self.subTest(command=command):
+                with self.assertRaises(ValueError):
+                    agent._parse_safe_terminal_command(command)
+
+    def test_safe_terminal_command_rejects_parent_directory_traversal(self):
+        with self.assertRaisesRegex(ValueError, "parent-directory traversal"):
+            agent._parse_safe_terminal_command("ls ../")
+
+    def test_safe_terminal_command_runs_without_a_shell_in_workspace(self):
+        fake = type("Result", (), {"returncode": 0, "stdout": "hello\\n", "stderr": ""})()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(agent, "WORKSPACE", root):
+                with patch.object(agent.shutil, "which", return_value="/usr/bin/ls"):
+                    with patch.object(agent.subprocess, "run", return_value=fake) as run:
+                        result = agent._execute_registered("run_terminal_command", {"command": "ls -la"})
+        self.assertTrue(result["ok"])
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], ["/usr/bin/ls", "-la"])
+        self.assertEqual(kwargs["cwd"], str(root))
+        self.assertIs(kwargs["shell"], False)
+
+    def test_terminal_command_is_routed_to_approval_before_execution(self):
+        import asyncio
+        plan = agent._quick_plan("run command pwd")
+        self.assertEqual(plan["tool"], "run_terminal_command")
+        self.assertEqual(plan["arguments"]["command"], "pwd")
+        result = asyncio.run(agent.handle_request("run command pwd"))
+        self.assertEqual(result["status"], "approval_required")
+        self.assertEqual(result["tool"], "run_terminal_command")
+        self.assertIn("pwd", result["preview"])
+        agent.execute_approved_plan(result["plan_id"], False)
+
+
     def test_medium_risk_action_requires_single_use_approval(self):
         plan_id = agent._save_pending("run_project_tests", {}, "Test suite execution", "Run project tests", "MEDIUM")
         cancelled = agent.execute_approved_plan(plan_id, False)
