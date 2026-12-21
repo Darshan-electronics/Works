@@ -33,7 +33,8 @@ def _env(name: str) -> str:
 def connector_status() -> list[dict[str, Any]]:
     """Return capability/configuration metadata without exposing credentials."""
     providers = [
-        ("whatsapp", "WhatsApp Business Cloud API", bool(_env("WHATSAPP_ACCESS_TOKEN") and _env("WHATSAPP_PHONE_NUMBER_ID")), "Business number; webhook + approved service replies"),
+        ("whatsapp_personal", "WhatsApp personal chat handoff", True, "Uses official wa.me click-to-chat to open a pre-filled chat; you must press Send in WhatsApp"),
+        ("whatsapp", "WhatsApp Business Cloud API", bool(_env("WHATSAPP_ACCESS_TOKEN") and _env("WHATSAPP_PHONE_NUMBER_ID")), "Business Platform sender; JARVIS can send after your approval when API credentials and recipient eligibility are valid"),
         ("instagram", "Instagram Messaging API", bool(_env("META_PAGE_ACCESS_TOKEN") and _env("META_PAGE_ID") and _env("META_APP_SECRET")), "Professional account and Meta app permissions/review required"),
         ("messenger", "Facebook Messenger Platform", bool(_env("META_PAGE_ACCESS_TOKEN") and _env("META_PAGE_ID") and _env("META_APP_SECRET")), "Facebook Page and Meta app permissions/review required"),
         ("telegram", "Telegram Bot API", bool(_env("TELEGRAM_BOT_TOKEN") and _env("TELEGRAM_WEBHOOK_SECRET")), "Bot can only see chats/messages sent to that bot"),
@@ -279,6 +280,23 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
         if not token:
             raise RuntimeError("Telegram Bot API is not configured.")
         return await _post_json(f"https://api.telegram.org/bot{token}/sendMessage", {}, {"chat_id": recipient_id, "text": text})
+
+    if provider == "whatsapp_personal":
+        phone = "".join(character for character in recipient_id if character.isdigit())
+        if not (8 <= len(phone) <= 15) or phone.startswith("0"):
+            raise ValueError("Personal WhatsApp needs a contact phone number in international format, digits only (for example 919876543210).")
+        from urllib.parse import urlencode
+        import webbrowser
+        url = "https://wa.me/" + phone + "?" + urlencode({"text": text})
+        opened = await asyncio.to_thread(webbrowser.open, url, 2, True)
+        if not opened:
+            raise RuntimeError("Could not open the WhatsApp chat in the default desktop browser.")
+        return {
+            "ok": True,
+            "handed_off": True,
+            "url": url,
+            "message": "Opened the personal WhatsApp chat with the exact message pre-filled. Review it and press Send in WhatsApp. Personal WhatsApp does not expose an official API for JARVIS to press Send.",
+        }
 
     if provider == "whatsapp":
         token, phone_id = _env("WHATSAPP_ACCESS_TOKEN"), _env("WHATSAPP_PHONE_NUMBER_ID")
