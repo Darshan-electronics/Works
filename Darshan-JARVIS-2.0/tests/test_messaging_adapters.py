@@ -118,6 +118,20 @@ class MessagingProviderAdapterTests(unittest.TestCase):
         with patch.dict("os.environ", {"SLACK_SIGNING_SECRET": secret}):
             self.assertFalse(messaging.verify_slack_signature(raw, timestamp, signature))
 
+    def test_matrix_sender_uses_put_and_encodes_room_id(self):
+        async def fake_put(url, headers, body):
+            return {"event_id": "$sent"}
+        with patch.dict("os.environ", {
+            "MATRIX_HOMESERVER": "https://matrix.example.org",
+            "MATRIX_ACCESS_TOKEN": "matrix-access",
+        }):
+            with patch.object(messaging, "_put_json", side_effect=fake_put) as put:
+                import asyncio
+                result = asyncio.run(messaging.send_text("matrix", "!room/one:example.org", "hello"))
+        self.assertEqual(result["event_id"], "$sent")
+        self.assertIn("%2F", put.await_args.args[0])
+        self.assertEqual(put.await_args.args[2]["body"], "hello")
+
 
 if __name__ == "__main__":
     unittest.main()
