@@ -315,7 +315,7 @@ function renderMessagingDrafts(drafts){
     title.textContent=(draft.contact_display_name||draft.sender_name||draft.contact_remote_id||"New contact")+" · "+String(draft.provider||"message").toUpperCase();
     const subtitle=document.createElement("div");
     subtitle.className="message-source";
-    subtitle.textContent=draft.subject||("Incoming message · "+new Date(draft.created_at*1000).toLocaleString());
+    subtitle.textContent=draft.subject||(draft.outgoing_request?"Outgoing request · ":"Incoming message · ")+new Date(draft.created_at*1000).toLocaleString();
     const incoming=document.createElement("div");
     incoming.className="message-incoming";
     incoming.textContent=draft.outgoing_request
@@ -356,7 +356,7 @@ function renderMessagingDrafts(drafts){
     });
     const approve=document.createElement("button");
     approve.className="message-send";
-    approve.textContent="APPROVE & SEND";
+    approve.textContent=draft.provider==="whatsapp_personal"?"APPROVE & OPEN WHATSAPP":"APPROVE & SEND";
     approve.disabled=draft.status!=="pending_approval"||!draft.reply_text;
     approve.title=approve.disabled?"Save a complete reply before approving":"Send this exact reply after confirmation";
     approve.addEventListener("click",async()=>{
@@ -364,7 +364,7 @@ function renderMessagingDrafts(drafts){
         toast("Save your edits first. JARVIS will not send unsaved text.");
         return;
       }
-      const recipient=draft.sender_name||draft.contact_remote_id||"this contact";
+      const recipient=draft.contact_display_name||draft.sender_name||draft.contact_remote_id||"this contact";
       if(!window.confirm("Send this exact reply to "+recipient+" via "+draft.provider+"?"))return;
       approve.disabled=true;save.disabled=true;
       try{
