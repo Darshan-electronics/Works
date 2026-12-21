@@ -53,7 +53,7 @@ def connector_status() -> list[dict[str, Any]]:
             "id": provider,
             "name": name,
             "configured": configured,
-            "mode": "connected" if configured else "not_configured",
+            "mode": "manual_handoff" if provider == "whatsapp_personal" else ("connected" if configured else "not_configured"),
             "requirements": requirements,
         }
         for provider, name, configured, requirements in providers
