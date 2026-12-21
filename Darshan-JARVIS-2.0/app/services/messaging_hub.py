@@ -282,13 +282,11 @@ async def draft_reply(message_id: int) -> dict[str, Any]:
         return _save_draft(message_id, "", "Cloud AI is disabled for personal messages. Switch to local Ollama or explicitly opt in after reviewing privacy.", 0.0, ["Local model is not selected; personal message content was not sent to a cloud model."], "needs_owner_input")
 
     from ..memory import search_memories
-    from ..knowledge import search_knowledge
     query = (message["body"] + " " + message["display_name"] + " " + message["relationship"])[:1000]
     try:
         memories = search_memories(query, 8)
-        knowledge = search_knowledge(query, 8)
     except Exception:
-        memories, knowledge = [], []
+        memories = []
     profile_data = dict(profile) if profile else {}
     recent = [
         {"direction": item["direction"], "sender": item["sender_name"], "text": item["body"][:3000]}
@@ -305,7 +303,6 @@ async def draft_reply(message_id: int) -> dict[str, Any]:
             "platform": message["provider"],
         },
         "approved_owner_memories": memories,
-        "approved_knowledge": knowledge,
         "recent_thread": recent,
         "new_incoming_message": message["body"],
         "policy": [
@@ -513,7 +510,7 @@ async def _on_background_message(provider: str, event: dict[str, Any]) -> None:
 
 
 async def start_background_tasks() -> None:
-    global _email_task, _discord_task
+    global _email_task, _discord_task, _matrix_task
     if os.getenv("MESSAGING_ENABLED", "true").lower() not in {"1", "true", "yes", "on"}:
         return
     init_messaging()
@@ -523,7 +520,12 @@ async def start_background_tasks() -> None:
         async def discord_callback(event: dict[str, Any]) -> None:
             await _on_background_message("discord", event)
         _discord_task = asyncio.create_task(providers.discord_gateway_loop(discord_callback))
+    if os.getenv("MATRIX_HOMESERVER", "").strip() and os.getenv("MATRIX_ACCESS_TOKEN", "").strip() and (_matrix_task is None or _matrix_task.done()):
+        async def matrix_callback(event: dict[str, Any]) -> None:
+            await _on_background_message("matrix", event)
+        _matrix_task = asyncio.create_task(providers.matrix_sync_loop(matrix_callback))
 
 
 _email_task: asyncio.Task | None = None
 _discord_task: asyncio.Task | None = None
+_matrix_task: asyncio.Task | None = None
