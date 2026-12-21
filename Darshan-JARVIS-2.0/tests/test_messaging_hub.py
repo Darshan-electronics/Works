@@ -47,6 +47,46 @@ class MessagingHubTests(unittest.TestCase):
         contact = hub.list_contacts()[0]
         self.assertEqual(contact["relationship"], "Project teammate")
 
+    def test_outbound_whatsapp_command_creates_saved_contact_draft_only(self):
+        hub.update_contact("whatsapp_personal", "919876543210", "Mr Ram", "Friend", "Knows the project.")
+        result = hub.prepare_outbound_message("whatsapp", "Mr Ram", "OK")
+        self.assertEqual(result["status"], "pending_approval")
+        self.assertEqual(result["provider"], "whatsapp_personal")
+        drafts = hub.pending_drafts()
+        self.assertEqual(len(drafts), 1)
+        self.assertEqual(drafts[0]["reply_text"], "OK")
+        self.assertTrue(drafts[0]["outgoing_request"])
+        self.assertEqual(drafts[0]["contact_display_name"], "Mr Ram")
+        self.assertEqual(drafts[0]["status"], "pending_approval")
+
+    def test_outbound_message_refuses_unknown_contact(self):
+        with self.assertRaisesRegex(ValueError, "couldn't find"):
+            hub.prepare_outbound_message("whatsapp", "Unknown Contact", "OK")
+
+    def test_outbound_message_requires_disambiguation_for_duplicate_contacts(self):
+        hub.update_contact("whatsapp_personal", "919876543210", "Mr Ram")
+        hub.update_contact("whatsapp", "919876543211", "Mr Ram")
+        with self.assertRaisesRegex(ValueError, "More than one contact"):
+            hub.prepare_outbound_message("whatsapp", "Mr Ram", "OK")
+
+    def test_approved_personal_whatsapp_is_handed_off_not_marked_sent(self):
+        hub.update_contact("whatsapp_personal", "919876543210", "Mr Ram")
+        draft = hub.prepare_outbound_message("whatsapp", "Mr Ram", "OK")
+        sender = AsyncMock(return_value={
+            "ok": True,
+            "handed_off": True,
+            "message": "WhatsApp opened with the text pre-filled.",
+            "url": "https://wa.me/919876543210?text=OK",
+        })
+        with patch.object(hub.providers, "send_text", sender):
+            result = asyncio.run(hub.approve_and_send(draft["draft_id"]))
+        self.assertEqual(result["status"], "handed_off")
+        self.assertEqual(sender.await_args.args[0], "whatsapp_personal")
+        self.assertEqual(hub.pending_drafts(), [])
+        with hub._db() as connection:
+            status = connection.execute("SELECT status FROM messaging_drafts WHERE id=?", (draft["draft_id"],)).fetchone()["status"]
+        self.assertEqual(status, "handed_off")
+
     def test_new_incoming_message_only_creates_draft_and_never_sends(self):
         async def fake_draft(message_id):
             return hub._save_draft(message_id, "Yes, let's discuss it.", "Based on known context.", 0.9, [], "pending_approval")
