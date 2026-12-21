@@ -407,7 +407,9 @@ async function refreshMessagingDrafts(){
       showDesktopMessageNotification(newDrafts);
     }
     for(const item of drafts)seenMessagingDrafts.add(item.draft_id);
-    renderMessagingDrafts(drafts);
+    const approvals=$("messageApprovals");
+    const editingReply=approvals.contains(document.activeElement)&&document.activeElement.classList.contains("message-draft");
+    if(!editingReply)renderMessagingDrafts(drafts);
     messagingHasLoaded=true;
   }catch(error){
     if(!messagingHasLoaded)console.warn("JARVIS messaging inbox unavailable:",error.message);
