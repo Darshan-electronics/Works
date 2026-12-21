@@ -185,6 +185,15 @@ jobs:
           grep -Fq 'GMAIL_REFRESH_TOKEN' .env.example
           grep -Fq 'MICROSOFT_REFRESH_TOKEN' .env.example
           grep -Fq 'JARVIS_MESSAGING_WEBHOOK_REPLY_URL' .env.example
+          grep -Fq '"name": "prepare_message"' app/services/agent_runtime.py
+          grep -Fq 'message_approval_required' app/services/agent_runtime.py
+          grep -Fq 'prepare_outbound_message' app/services/messaging_hub.py
+          grep -Fq 'whatsapp_personal' app/adapters/messaging.py
+          grep -Fq 'handed_off' app/services/messaging_hub.py
+          grep -Fq 'test_quick_plan_routes_whatsapp_message_to_saved_contact_approval_flow' tests/test_agent_runtime.py
+          grep -Fq 'test_outbound_whatsapp_command_creates_saved_contact_draft_only' tests/test_messaging_hub.py
+          grep -Fq 'test_approved_personal_whatsapp_is_handed_off_not_marked_sent' tests/test_messaging_hub.py
+          grep -Fq 'test_personal_whatsapp_opens_prefilled_chat_without_claiming_to_send' tests/test_messaging_adapters.py
       - name: Verify MCP time server integration
         run: |
           grep -Fq 'mcp>=2.4,<3' requirements.txt
