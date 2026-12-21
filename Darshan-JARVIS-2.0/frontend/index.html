@@ -1018,6 +1018,31 @@ Ollama / Qwen 3.5 9B</pre></div>
       <textarea id="msgReplyStyle" rows="3" maxlength="3000" placeholder="Short, friendly, natural and polite…"></textarea>
       <button class="btn" onclick="messagingSaveProfile()">SAVE PERSONAL PROFILE</button>
       <p class="mini" id="messagingProfileStatus">Profile is stored in the local JARVIS database. Do not add passwords, OTPs, API keys or financial credentials.</p>
+      <div class="divider"></div>
+      <div class="muted">SAVE A CONTACT FOR JARVIS TO MESSAGE</div>
+      <label for="msgContactProvider">Messaging app</label>
+      <select id="msgContactProvider">
+        <option value="whatsapp_personal">WhatsApp personal (opens a pre-filled chat)</option>
+        <option value="whatsapp">WhatsApp Business API</option>
+        <option value="telegram">Telegram bot</option>
+        <option value="slack">Slack</option>
+        <option value="discord">Discord bot</option>
+        <option value="line">LINE Official Account</option>
+        <option value="gmail">Gmail</option>
+        <option value="outlook">Outlook</option>
+        <option value="twilio_sms">SMS via Twilio</option>
+      </select>
+      <label for="msgContactName">Contact display name</label>
+      <input id="msgContactName" maxlength="200" placeholder="Mr Ram">
+      <label for="msgContactId">Phone number / email / app contact ID</label>
+      <input id="msgContactId" maxlength="500" placeholder="WhatsApp: 919876543210 (country code, digits only)">
+      <label for="msgContactRelationship">Relationship</label>
+      <input id="msgContactRelationship" maxlength="200" placeholder="Friend, classmate, colleague…">
+      <label for="msgContactNotes">Notes JARVIS may use</label>
+      <textarea id="msgContactNotes" rows="2" maxlength="5000" placeholder="Relevant, factual context only."></textarea>
+      <button class="btn" onclick="messagingSaveContact()">SAVE CONTACT LOCALLY</button>
+      <p class="mini" id="messagingContactStatus">JARVIS can only address contacts you have explicitly saved here.</p>
+      <div id="messagingContacts" class="panel mini">No saved contacts loaded.</div>
     </div>
     <div class="card c6">
       <div class="muted">INBOX AND BACKGROUND SYNC</div>
@@ -2623,6 +2648,44 @@ async function businessAsk(){
 }
 
 
+async function messagingSaveContact(){
+  const status=$("messagingContactStatus");
+  status.textContent="Saving contact locally…";
+  try{
+    const result=await api("/messaging/contacts",{
+      method:"PUT",headers:headers(),
+      body:JSON.stringify({
+        provider:$("msgContactProvider").value,
+        remote_id:$("msgContactId").value,
+        display_name:$("msgContactName").value,
+        relationship:$("msgContactRelationship").value,
+        notes:$("msgContactNotes").value
+      })
+    });
+    status.textContent="Saved "+(result.provider||"contact")+" contact locally.";
+    $("msgContactName").value="";
+    $("msgContactId").value="";
+    $("msgContactRelationship").value="";
+    $("msgContactNotes").value="";
+    await refreshMessagingDashboard();
+  }catch(error){status.textContent="Could not save contact: "+error.message;}
+}
+function messagingRenderContacts(contacts){
+  const box=$("messagingContacts");
+  box.replaceChildren();
+  if(!contacts||!contacts.length){box.textContent="No contacts saved yet.";return;}
+  for(const contact of contacts){
+    const line=document.createElement("div");
+    line.style.cssText="padding:5px 0;border-bottom:1px solid #ffffff12";
+    const name=document.createElement("strong");
+    name.textContent=(contact.display_name||contact.remote_id)+" · "+String(contact.provider||"").toUpperCase();
+    const detail=document.createElement("div");
+    detail.className="mini";
+    detail.textContent=contact.relationship||contact.remote_id;
+    line.append(name,detail);
+    box.append(line);
+  }
+}
 async function messagingSaveProfile(){
   const status=$("messagingProfileStatus");
   status.textContent="Saving local communication profile…";
@@ -2691,11 +2754,11 @@ function messagingRenderDrafts(drafts){
     const card=document.createElement("div");
     card.className="card c6";
     const title=document.createElement("strong");
-    title.textContent=(draft.sender_name||draft.contact_remote_id||"Contact")+" · "+String(draft.provider||"").toUpperCase();
+    title.textContent=(draft.contact_display_name||draft.sender_name||draft.contact_remote_id||"Contact")+" · "+String(draft.provider||"").toUpperCase();
     const incoming=document.createElement("div");
     incoming.className="panel mini";
     incoming.style.whiteSpace="pre-wrap";
-    incoming.textContent="INCOMING MESSAGE\n"+String(draft.incoming_message||"").slice(0,1800);
+    incoming.textContent=(draft.outgoing_request?"YOUR OUTGOING REQUEST · NOTHING SENT YET\n":"INCOMING MESSAGE\n")+String(draft.incoming_message||"").slice(0,1800);
     const rationale=document.createElement("p");
     rationale.className="mini";
     rationale.textContent=(draft.status==="needs_owner_input"?"OWNER INPUT REQUIRED · ":"SUGGESTED REPLY · ")+Math.round((draft.confidence||0)*100)+"% confidence\n"+(draft.rationale||"");
@@ -2738,7 +2801,9 @@ function messagingRenderDrafts(drafts){
       approve.disabled=true;save.disabled=true;
       try{
         const result=await api("/messaging/drafts/"+encodeURIComponent(draft.draft_id)+"/approve",{method:"POST",headers:headers()});
-        alert("Provider accepted the approved reply. Status: "+result.status);
+        alert(result.status==="handed_off"
+          ?"WhatsApp opened with the exact text pre-filled. Press Send in WhatsApp to complete it."
+          :"Provider accepted the approved reply. Status: "+result.status);
         await refreshMessagingDashboard();
       }catch(error){alert("Send failed or not confirmed: "+error.message);await refreshMessagingDashboard();}
     });
@@ -2761,11 +2826,12 @@ async function refreshMessagingDashboard(){
   if(!$("messagingStatusSummary"))return;
   $("messagingStatusSummary").textContent="Refreshing communication channels…";
   try{
-    const [status,inbox,drafts,profile]=await Promise.all([
+    const [status,inbox,drafts,profile,contacts]=await Promise.all([
       api("/messaging/status",{headers:headers()}),
       api("/messaging/inbox?limit=40",{headers:headers()}),
       api("/messaging/drafts?limit=40",{headers:headers()}),
-      api("/messaging/profile",{headers:headers()})
+      api("/messaging/profile",{headers:headers()}),
+      api("/messaging/contacts?limit=100",{headers:headers()})
     ]);
     $("messagingStatusSummary").textContent=
       "Pending replies: "+status.pending_approvals+
@@ -2776,6 +2842,7 @@ async function refreshMessagingDashboard(){
     messagingRenderConnectors(status.connectors||[]);
     messagingRenderInbox(inbox.messages||[]);
     messagingRenderDrafts(drafts.drafts||[]);
+    messagingRenderContacts(contacts.contacts||[]);
     $("messagingNavCount").textContent=status.pending_approvals?String(status.pending_approvals):"";
     if(document.activeElement!==$("msgOwnerName"))$("msgOwnerName").value=profile.owner_name||"";
     if(document.activeElement!==$("msgProfileFacts"))$("msgProfileFacts").value=profile.profile_text||"";
