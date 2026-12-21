@@ -178,6 +178,12 @@ async def startup():
     await start_background_tasks()
     audit("server_start", "LOW", "ok", "JARVIS started")
 
+@app.on_event("shutdown")
+async def shutdown():
+    from .services.messaging_hub import stop_background_tasks
+    await stop_background_tasks()
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "ai": os.getenv("AI_PROVIDER", "ollama"),
