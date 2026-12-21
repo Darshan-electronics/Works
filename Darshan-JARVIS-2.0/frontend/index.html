@@ -2779,7 +2779,7 @@ function messagingRenderDrafts(drafts){
     save.textContent="SAVE EDIT";
     const approve=document.createElement("button");
     approve.className="btn";
-    approve.textContent="APPROVE & SEND";
+    approve.textContent=draft.provider==="whatsapp_personal"?"APPROVE & OPEN WHATSAPP":"APPROVE & SEND";
     approve.disabled=draft.status!=="pending_approval"||!draft.reply_text;
     const reject=document.createElement("button");
     reject.className="btn";
