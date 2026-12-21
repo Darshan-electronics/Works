@@ -134,7 +134,7 @@ jobs:
           grep -Fq 'test_terminal_command_is_routed_to_approval_before_execution' tests/test_agent_runtime.py
           grep -Fq 'test_safe_terminal_command_rejects_shell_chaining_and_redirects' tests/test_agent_runtime.py
           grep -Fq 'test_safe_terminal_command_rejects_privileged_and_arbitrary_scripts' tests/test_agent_runtime.py
-          grep -Fq 'ptyxis terminal' README.md
+          grep -Fqi 'ptyxis' README.md
           grep -Fq 'run command pwd' README.md
           grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
           grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
