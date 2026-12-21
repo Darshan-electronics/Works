@@ -101,8 +101,15 @@ jobs:
           grep -Fq 'function collectPromptImages' frontend/index.html
           grep -Fq 'images:await collectPromptImages()' frontend/index.html
           grep -Fq '"46.0.0-beta.5"' desktop/package.json
-          grep -Fq 'let widgetHidden = true;' desktop/main.js
+          grep -Fq 'let widgetHidden = false;' desktop/main.js
           grep -Fq 'if (!widgetHidden) createFloatingWidget();' desktop/main.js
+          grep -Fq 'globalShortcut.register("Alt+Space"' desktop/main.js
+          grep -Fq 'jarvis:resize-widget' desktop/main.js
+          grep -Fq 'resizeFloatingWidget(expanded)' desktop/preload.js
+          grep -Fq 'id="prompt"' frontend/widget.html
+          grep -Fq 'id="mic"' frontend/widget.html
+          grep -Fq 'api("/agent/command"' frontend/widget.html
+          grep -Fq 'createWindow(false);' desktop/main.js
           grep -Fq 'createWindow();' desktop/main.js
           grep -Fq 'enable_tools: bool = True' app/ai.py
           grep -Fq 'enable_tools=False' app/services/agent_runtime.py
