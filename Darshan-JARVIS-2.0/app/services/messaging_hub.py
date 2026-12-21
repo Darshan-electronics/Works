@@ -512,6 +512,9 @@ def inbox(limit: int = 50, provider: str = "") -> list[dict[str, Any]]:
             item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
         except Exception:
             item["metadata"] = {}
+        item["outgoing_request"] = bool(item["metadata"].get("outgoing_request"))
+        if item["outgoing_request"]:
+            item["direction"] = "request"
         result.append(item)
     return result
 
