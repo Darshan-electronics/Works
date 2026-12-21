@@ -538,3 +538,16 @@ async def start_background_tasks() -> None:
 _email_task: asyncio.Task | None = None
 _discord_task: asyncio.Task | None = None
 _matrix_task: asyncio.Task | None = None
+
+
+async def stop_background_tasks() -> None:
+    """Stop background connectors cleanly during FastAPI shutdown."""
+    global _email_task, _discord_task, _matrix_task
+    tasks = [task for task in (_email_task, _discord_task, _matrix_task) if task is not None and not task.done()]
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+    _email_task = None
+    _discord_task = None
+    _matrix_task = None
