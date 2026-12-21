@@ -14,7 +14,27 @@ from typing import Any
 
 import httpx
 
+from .services.time_tools import get_current_time
+
 _ollama_lock = asyncio.Semaphore(1)
+_MAX_OLLAMA_TOOL_ROUNDS = 2
+_OLLAMA_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_current_time",
+            "description": (
+                "Get the current local date and time on the computer running JARVIS, "
+                "including its timezone and UTC offset. Use this for questions about "
+                "the time, today's date, or the current day."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            },
+        },
+    }
+]
 _HEAVY_MARKERS = ("9b", "14b", "27b", "32b", "34b", "70b", "72b")
 
 
@@ -109,6 +129,31 @@ def _openai_compatible_messages(messages: list[dict[str, Any]]) -> list[dict[str
     return output
 
 
+def _execute_ollama_tool_call(tool_call: Any) -> tuple[str, str]:
+    """Execute one explicitly allowlisted local Ollama tool call."""
+    if not isinstance(tool_call, dict):
+        return "", "Invalid tool-call payload."
+
+    function = tool_call.get("function")
+    if not isinstance(function, dict):
+        return "", "Invalid tool-call function."
+
+    name = function.get("name")
+    arguments = function.get("arguments") or {}
+    if not isinstance(name, str):
+        return "", "Invalid tool name."
+    if not isinstance(arguments, dict):
+        return name, "Invalid arguments for tool."
+
+    if name == "get_current_time":
+        # This function intentionally takes no model-supplied arguments.
+        if arguments:
+            return name, "get_current_time does not accept arguments."
+        return name, get_current_time()
+
+    return name, f"Tool '{name}' is not available."
+
+
 async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> str:
     model = _ollama_model()
     _resource_guard()
@@ -125,42 +170,73 @@ async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> st
 
     async with _ollama_lock:
         _resource_guard()
+        working_messages = _ollama_messages(messages)
         async with httpx.AsyncClient(timeout=timeout) as client:
             try:
-                response = await client.post(
-                    f"{os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')}/api/chat",
-                    json={
-                        "model": model,
-                        "messages": _ollama_messages(messages),
-                        # Qwen3.5 is a thinking-capable model. Disable its separate
-                        # reasoning channel so the user-facing answer is returned
-                        # in message.content, which this assistant consumes.
-                        "think": False,
-                        "stream": False,
-                        "keep_alive": "0",
-                        "options": {
-                            "temperature": temperature,
-                            "num_ctx": max(
-                                int(os.getenv("OLLAMA_NUM_CTX", "1024")),
-                                6144 if project_engineer_request else 4096 if any(message.get("images") for message in messages) else 0,
-                            ),
-                            "num_predict": (
-                                max(
-                                    int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
-                                    int(os.getenv("JARVIS_ENGINEER_NUM_PREDICT", "2048")),
-                                )
-                                if project_engineer_request
-                                else int(os.getenv("OLLAMA_NUM_PREDICT", "256"))
-                            ),
+                for tool_round in range(_MAX_OLLAMA_TOOL_ROUNDS + 1):
+                    _resource_guard()
+                    response = await client.post(
+                        f"{os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')}/api/chat",
+                        json={
+                            "model": model,
+                            "messages": working_messages,
+                            "tools": _OLLAMA_TOOLS,
+                            # Qwen3.5 is a thinking-capable model. Disable its separate
+                            # reasoning channel so the user-facing answer is returned
+                            # in message.content, which this assistant consumes.
+                            "think": False,
+                            "stream": False,
+                            "keep_alive": "0",
+                            "options": {
+                                "temperature": temperature,
+                                "num_ctx": max(
+                                    int(os.getenv("OLLAMA_NUM_CTX", "1024")),
+                                    6144 if project_engineer_request else 4096 if any(message.get("images") for message in messages) else 0,
+                                ),
+                                "num_predict": (
+                                    max(
+                                        int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
+                                        int(os.getenv("JARVIS_ENGINEER_NUM_PREDICT", "2048")),
+                                    )
+                                    if project_engineer_request
+                                    else int(os.getenv("OLLAMA_NUM_PREDICT", "256"))
+                                ),
+                            },
                         },
-                    },
-                )
-                response.raise_for_status()
-                data = response.json()
-                result = data.get("message", {}).get("content")
-                if not isinstance(result, str) or not result.strip():
-                    raise RuntimeError("Ollama returned an empty chat response")
-                return result
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    assistant_message = data.get("message")
+                    if not isinstance(assistant_message, dict):
+                        raise RuntimeError("Ollama returned an unexpected chat message.")
+
+                    tool_calls = assistant_message.get("tool_calls") or []
+                    if not tool_calls:
+                        result = assistant_message.get("content")
+                        if not isinstance(result, str) or not result.strip():
+                            raise RuntimeError("Ollama returned an empty chat response")
+                        return result
+
+                    if tool_round >= _MAX_OLLAMA_TOOL_ROUNDS:
+                        result = assistant_message.get("content")
+                        if isinstance(result, str) and result.strip():
+                            return result
+                        raise RuntimeError(
+                            "Ollama exceeded the local tool-call limit without producing an answer."
+                        )
+
+                    # Keep the assistant tool-call message in the conversation,
+                    # then return the result of each allowlisted local function.
+                    working_messages.append(assistant_message)
+                    for tool_call in tool_calls:
+                        tool_name, tool_result = _execute_ollama_tool_call(tool_call)
+                        working_messages.append({
+                            "role": "tool",
+                            "tool_name": tool_name or "unknown",
+                            "content": str(tool_result),
+                        })
+
+                raise RuntimeError("Ollama did not complete its tool-call loop.")
             except httpx.TimeoutException as exc:
                 raise RuntimeError(
                     f"Local AI timed out while using {model}. Try a smaller model "
@@ -247,6 +323,8 @@ Use supplied memory and research context when relevant. Do not invent facts.
 Distinguish verified information from assumptions. Never claim that model weights
 were retrained: learning means storing source-backed notes for retrieval.
 For consequential actions, request explicit confirmation before execution.
+When the user asks for the current time, date, or day, use the local
+get_current_time tool rather than guessing from model knowledge.
 When images are attached, inspect their visible contents and answer the user's
 specific question about them. For screenshots, explain only what is actually
 visible; do not claim to see hidden windows, off-screen content or activity that
