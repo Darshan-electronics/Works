@@ -76,6 +76,29 @@ The full dashboard remains available at `http://127.0.0.1:8787` and opens to
 
 When opened locally, the dashboard obtains a session token automatically from `/ui/session`. You normally do not need to paste a token. The UI build label in the header reads **HYBRID VOICE · V3** when the new dashboard is loaded.
 
+## Application architecture
+
+JARVIS keeps the existing service/API surface stable while separating model
+routing and third-party integrations into focused packages:
+
+- `app/modules/model_gateway.py` chooses from the registered agent tool
+  catalogue, validates the model response, retries one invalid plan, and fails
+  closed. It never executes tools; `app/services/agent_runtime.py` retains
+  validation, risk classification, approval and execution.
+- `app/adapters/stt_vosk.py` owns offline Vosk model loading, PCM validation
+  and WAV decoding.
+- `app/adapters/tts_piper.py` owns Piper synthesis and eSpeak NG fallback.
+- `app/adapters/vision_payloads.py` converts validated image attachments into
+  provider-specific Ollama and OpenAI-compatible payloads.
+- `app/services/voice_service.py` is the stable orchestration facade used by
+  the API. Speech input and output health are reported independently.
+
+The floating assistant supports live push-to-talk and attached WAV recordings.
+Attached audio must be uncompressed mono, 16-bit PCM at 16 kHz; it is transcribed
+locally by Vosk and the transcript is sent through the normal permission-aware
+JARVIS agent path. While JARVIS is speaking, starting a microphone recording
+interrupts playback (barge-in). No raw audio file is persisted by this endpoint.
+
 ## Capabilities
 
 ### AI
