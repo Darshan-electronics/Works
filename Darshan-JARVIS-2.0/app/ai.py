@@ -9,12 +9,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
-from typing import Any
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, AsyncIterator
 
 import httpx
 
 from .services.time_tools import get_current_time
+
+logger = logging.getLogger(__name__)
+_MCP_TOOL_PREFIX = "mcp_time__"
 
 _ollama_lock = asyncio.Semaphore(1)
 _MAX_OLLAMA_TOOL_ROUNDS = 2
@@ -35,6 +42,129 @@ _OLLAMA_TOOLS = [
         },
     }
 ]
+
+
+@asynccontextmanager
+async def _open_mcp_time_client() -> AsyncIterator[Any | None]:
+    """Launch the local MCP time server over stdio for this Ollama turn."""
+    try:
+        from mcp import Client, StdioServerParameters
+    except ImportError:
+        logger.warning("MCP SDK is not installed; using JARVIS built-in time tool only.")
+        yield None
+        return
+
+    project_root = Path(__file__).resolve().parents[1]
+    parameters = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "app.mcp_servers.time_server"],
+        env={"PYTHONPATH": str(project_root)},
+    )
+    context = Client(parameters)
+    try:
+        client = await context.__aenter__()
+    except Exception as exc:
+        logger.warning("Could not start JARVIS MCP time server: %s", exc)
+        yield None
+        return
+
+    try:
+        yield client
+    except BaseException as exc:
+        await context.__aexit__(type(exc), exc, exc.__traceback__)
+        raise
+    else:
+        await context.__aexit__(None, None, None)
+
+
+def _mcp_tools_for_ollama(mcp_tools: list[Any]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Convert discovered MCP tool schemas into namespaced Ollama function schemas."""
+    schemas: list[dict[str, Any]] = []
+    name_map: dict[str, str] = {}
+    for tool in mcp_tools:
+        original_name = getattr(tool, "name", "")
+        input_schema = getattr(tool, "input_schema", None)
+        if not isinstance(original_name, str) or not original_name:
+            continue
+        if not isinstance(input_schema, dict):
+            input_schema = {"type": "object", "properties": {}}
+        else:
+            input_schema = dict(input_schema)
+            input_schema.setdefault("type", "object")
+            input_schema.setdefault("properties", {})
+        model_name = _MCP_TOOL_PREFIX + original_name
+        name_map[model_name] = original_name
+        schemas.append({
+            "type": "function",
+            "function": {
+                "name": model_name,
+                "description": str(
+                    getattr(tool, "description", "") or f"Call MCP time tool {original_name}."
+                ),
+                "parameters": input_schema,
+            },
+        })
+    return schemas, name_map
+
+
+def _mcp_result_text(result: Any) -> str:
+    """Flatten an MCP result into text for the Ollama tool-result message."""
+    parts = [
+        block.text
+        for block in (getattr(result, "content", None) or [])
+        if isinstance(getattr(block, "text", None), str)
+    ]
+    if parts:
+        output = "\n".join(parts)
+    else:
+        structured = getattr(result, "structured_content", None)
+        output = (
+            json.dumps(structured, ensure_ascii=False, default=str)
+            if structured is not None else "MCP tool returned no content."
+        )
+    if getattr(result, "is_error", False):
+        return "MCP tool error: " + output
+    return output
+
+
+async def _execute_ollama_tool_call_with_mcp(
+    tool_call: Any,
+    *,
+    mcp_client: Any | None,
+    mcp_name_map: dict[str, str],
+) -> tuple[str, str]:
+    """Dispatch only discovered MCP tools; all other names use the local allowlist."""
+    if not isinstance(tool_call, dict):
+        return "", "Invalid tool-call payload."
+    function = tool_call.get("function")
+    if not isinstance(function, dict):
+        return "", "Invalid tool-call function."
+    model_name = function.get("name")
+    if not isinstance(model_name, str):
+        return "", "Invalid tool name."
+
+    if model_name not in mcp_name_map:
+        return _execute_ollama_tool_call(tool_call)
+
+    arguments = function.get("arguments") or {}
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except json.JSONDecodeError:
+            return model_name, "MCP tool arguments were not valid JSON."
+    if not isinstance(arguments, dict):
+        return model_name, "MCP tool arguments must be a JSON object."
+    if mcp_client is None:
+        return model_name, "The MCP time server is unavailable. Use the built-in time tool if applicable."
+
+    try:
+        result = await mcp_client.call_tool(mcp_name_map[model_name], arguments)
+        return model_name, _mcp_result_text(result)
+    except Exception as exc:
+        logger.warning("MCP tool %s failed: %s", model_name, exc)
+        return model_name, f"MCP tool failed: {type(exc).__name__}: {str(exc)[:240]}"
+
+
 _HEAVY_MARKERS = ("9b", "14b", "27b", "32b", "34b", "70b", "72b")
 
 
@@ -171,82 +301,96 @@ async def _ollama_chat(messages: list[dict[str, Any]], temperature: float) -> st
     async with _ollama_lock:
         _resource_guard()
         working_messages = _ollama_messages(messages)
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            try:
-                for tool_round in range(_MAX_OLLAMA_TOOL_ROUNDS + 1):
-                    _resource_guard()
-                    response = await client.post(
-                        f"{os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')}/api/chat",
-                        json={
-                            "model": model,
-                            "messages": working_messages,
-                            "tools": _OLLAMA_TOOLS,
-                            # Qwen3.5 is a thinking-capable model. Disable its separate
-                            # reasoning channel so the user-facing answer is returned
-                            # in message.content, which this assistant consumes.
-                            "think": False,
-                            "stream": False,
-                            "keep_alive": "0",
-                            "options": {
-                                "temperature": temperature,
-                                "num_ctx": max(
-                                    int(os.getenv("OLLAMA_NUM_CTX", "1024")),
-                                    6144 if project_engineer_request else 4096 if any(message.get("images") for message in messages) else 0,
-                                ),
-                                "num_predict": (
-                                    max(
-                                        int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
-                                        int(os.getenv("JARVIS_ENGINEER_NUM_PREDICT", "2048")),
-                                    )
-                                    if project_engineer_request
-                                    else int(os.getenv("OLLAMA_NUM_PREDICT", "256"))
-                                ),
+        async with _open_mcp_time_client() as mcp_client:
+            mcp_tool_name_map: dict[str, str] = {}
+            ollama_tools = list(_OLLAMA_TOOLS)
+            if mcp_client is not None:
+                try:
+                    listed = await mcp_client.list_tools()
+                    mcp_schemas, mcp_tool_name_map = _mcp_tools_for_ollama(list(listed.tools))
+                    ollama_tools.extend(mcp_schemas)
+                except Exception as exc:
+                    logger.warning("Could not discover JARVIS MCP tools: %s", exc)
+                    mcp_tool_name_map = {}
+
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                try:
+                    for tool_round in range(_MAX_OLLAMA_TOOL_ROUNDS + 1):
+                        _resource_guard()
+                        response = await client.post(
+                            f"{os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')}/api/chat",
+                            json={
+                                "model": model,
+                                "messages": working_messages,
+                                "tools": ollama_tools,
+                                # Qwen3.5 is a thinking-capable model. Disable its separate
+                                # reasoning channel so the user-facing answer is returned
+                                # in message.content, which this assistant consumes.
+                                "think": False,
+                                "stream": False,
+                                "keep_alive": "0",
+                                "options": {
+                                    "temperature": temperature,
+                                    "num_ctx": max(
+                                        int(os.getenv("OLLAMA_NUM_CTX", "1024")),
+                                        6144 if project_engineer_request else 4096 if any(message.get("images") for message in messages) else 0,
+                                    ),
+                                    "num_predict": (
+                                        max(
+                                            int(os.getenv("OLLAMA_NUM_PREDICT", "256")),
+                                            int(os.getenv("JARVIS_ENGINEER_NUM_PREDICT", "2048")),
+                                        )
+                                        if project_engineer_request
+                                        else int(os.getenv("OLLAMA_NUM_PREDICT", "256"))
+                                    ),
+                                },
                             },
-                        },
-                    )
-                    response.raise_for_status()
-                    data = response.json()
-                    assistant_message = data.get("message")
-                    if not isinstance(assistant_message, dict):
-                        raise RuntimeError("Ollama returned an unexpected chat message.")
-
-                    tool_calls = assistant_message.get("tool_calls") or []
-                    if not tool_calls:
-                        result = assistant_message.get("content")
-                        if not isinstance(result, str) or not result.strip():
-                            raise RuntimeError("Ollama returned an empty chat response")
-                        return result
-
-                    if tool_round >= _MAX_OLLAMA_TOOL_ROUNDS:
-                        result = assistant_message.get("content")
-                        if isinstance(result, str) and result.strip():
-                            return result
-                        raise RuntimeError(
-                            "Ollama exceeded the local tool-call limit without producing an answer."
                         )
+                        response.raise_for_status()
+                        data = response.json()
+                        assistant_message = data.get("message")
+                        if not isinstance(assistant_message, dict):
+                            raise RuntimeError("Ollama returned an unexpected chat message.")
 
-                    # Keep the assistant tool-call message in the conversation,
-                    # then return the result of each allowlisted local function.
-                    working_messages.append(assistant_message)
-                    for tool_call in tool_calls:
-                        tool_name, tool_result = _execute_ollama_tool_call(tool_call)
-                        working_messages.append({
-                            "role": "tool",
-                            "tool_name": tool_name or "unknown",
-                            "content": str(tool_result),
-                        })
+                        tool_calls = assistant_message.get("tool_calls") or []
+                        if not tool_calls:
+                            result = assistant_message.get("content")
+                            if not isinstance(result, str) or not result.strip():
+                                raise RuntimeError("Ollama returned an empty chat response")
+                            return result
 
-                raise RuntimeError("Ollama did not complete its tool-call loop.")
-            except httpx.TimeoutException as exc:
-                raise RuntimeError(
-                    f"Local AI timed out while using {model}. Try a smaller model "
-                    "or increase the configured timeout."
-                ) from exc
-            except httpx.HTTPStatusError as exc:
-                detail = exc.response.text[:500]
-                raise RuntimeError(
-                    f"Ollama request failed ({exc.response.status_code}): {detail}"
-                ) from exc
+                        if tool_round >= _MAX_OLLAMA_TOOL_ROUNDS:
+                            result = assistant_message.get("content")
+                            if isinstance(result, str) and result.strip():
+                                return result
+                            raise RuntimeError(
+                                "Ollama exceeded the local tool-call limit without producing an answer."
+                            )
+
+                        working_messages.append(assistant_message)
+                        for tool_call in tool_calls:
+                            tool_name, tool_result = await _execute_ollama_tool_call_with_mcp(
+                                tool_call,
+                                mcp_client=mcp_client,
+                                mcp_name_map=mcp_tool_name_map,
+                            )
+                            working_messages.append({
+                                "role": "tool",
+                                "tool_name": tool_name or "unknown",
+                                "content": str(tool_result),
+                            })
+
+                    raise RuntimeError("Ollama did not complete its tool-call loop.")
+                except httpx.TimeoutException as exc:
+                    raise RuntimeError(
+                        f"Local AI timed out while using {model}. Try a smaller model "
+                        "or increase the configured timeout."
+                    ) from exc
+                except httpx.HTTPStatusError as exc:
+                    detail = exc.response.text[:500]
+                    raise RuntimeError(
+                        f"Ollama request failed ({exc.response.status_code}): {detail}"
+                    ) from exc
 
 
 async def _openai_compatible_chat(
@@ -323,8 +467,9 @@ Use supplied memory and research context when relevant. Do not invent facts.
 Distinguish verified information from assumptions. Never claim that model weights
 were retrained: learning means storing source-backed notes for retrieval.
 For consequential actions, request explicit confirmation before execution.
-When the user asks for the current time, date, or day, use the local
-get_current_time tool rather than guessing from model knowledge.
+When the user asks about the current time or date, use the built-in
+get_current_time tool or the local MCP time server. Use MCP date_diff for
+date arithmetic and time_in_timezone for an explicitly named timezone.
 When images are attached, inspect their visible contents and answer the user's
 specific question about them. For screenshots, explain only what is actually
 visible; do not claim to see hidden windows, off-screen content or activity that

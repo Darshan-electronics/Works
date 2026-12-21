@@ -110,6 +110,54 @@ class OllamaThinkingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("10:51 AM", follow_up_messages[-1]["content"])
         clock.assert_called_once_with()
 
+    async def test_chat_exposes_and_executes_mcp_date_diff_tool(self):
+        fake_client = FakeAsyncClient()
+        fake_client.queue_responses(
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "mcp_time__date_diff",
+                                "arguments": {
+                                    "start_date": "2026-12-01",
+                                    "end_date": "2026-12-21",
+                                },
+                            }
+                        }
+                    ],
+                }
+            },
+            {"message": {"role": "assistant", "content": "There are 20 days between those dates."}},
+        )
+
+        with patch.dict(os.environ, {
+            "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+            "OLLAMA_MODEL": "qwen3.5:2b",
+            "OLLAMA_NUM_CTX": "1024",
+            "OLLAMA_NUM_PREDICT": "128",
+        }, clear=False):
+            with patch.object(ai, "_resource_guard"):
+                with patch.object(ai.httpx, "AsyncClient", return_value=fake_client):
+                    answer = await ai._ollama_chat(
+                        [{"role": "user", "content": "How many days between December 1 and December 21, 2026?"}],
+                        0.2,
+                    )
+
+        self.assertEqual(answer, "There are 20 days between those dates.")
+        offered_tools = fake_client.requests[0]["json"]["tools"]
+        mcp_tool = next(
+            item for item in offered_tools
+            if item["function"]["name"] == "mcp_time__date_diff"
+        )
+        self.assertIn("start_date", mcp_tool["function"]["parameters"]["properties"])
+        follow_up = fake_client.requests[1]["json"]["messages"]
+        self.assertEqual(follow_up[-1]["role"], "tool")
+        self.assertEqual(follow_up[-1]["tool_name"], "mcp_time__date_diff")
+        self.assertIn("20 day(s)", follow_up[-1]["content"])
+
     async def test_unknown_tool_is_not_executed(self):
         name, result = ai._execute_ollama_tool_call({
             "function": {"name": "open_shell", "arguments": {}}

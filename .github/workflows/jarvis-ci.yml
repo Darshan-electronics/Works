@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install minimal test dependencies
-        run: python -m pip install --upgrade pip httpx fastapi python-dotenv
+        run: python -m pip install --upgrade pip httpx fastapi python-dotenv "mcp>=2.4,<3"
       - name: Compile application and tests
         run: python -m compileall -q app tests
       - name: Run unit tests
@@ -104,6 +104,15 @@ jobs:
           grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
           grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
           grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py
+      - name: Verify MCP time server integration
+        run: |
+          grep -Fq 'mcp>=2.4,<3' requirements.txt
+          grep -Fq 'from mcp.server import MCPServer' app/mcp_servers/time_server.py
+          grep -Fq 'mcp.run(transport="stdio")' app/mcp_servers/time_server.py
+          grep -Fq 'StdioServerParameters' app/ai.py
+          grep -Fq 'mcp_client.call_tool' app/ai.py
+          grep -Fq 'mcp_time__' app/ai.py
+          test -f tests/test_mcp_time_server.py
       - name: Verify Project Engineer repair safeguards
         run: |
           test -f app/services/project_engineer.py
