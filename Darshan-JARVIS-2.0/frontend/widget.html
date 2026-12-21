@@ -3,72 +3,455 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JARVIS Floating Control</title>
+<title>DARSHAN JARVIS</title>
 <style>
+:root{color-scheme:dark;--ink:#f7eadc;--muted:#ad947e;--line:rgba(226,151,83,.23);--amber:#ef9849;--amber2:#ffc27f;--glass:rgba(15,13,12,.96);--green:#6ed6a2}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f7e6d4;font-family:Inter,"Segoe UI",system-ui,sans-serif}
-.widget{height:60px;margin:3px;border:1px solid #75451f;border-radius:15px;background:linear-gradient(145deg,rgba(23,16,11,.97),rgba(8,9,11,.96));box-shadow:0 10px 34px #000b,inset 0 0 24px #e9872814;display:flex;align-items:center;gap:8px;padding:7px 9px;-webkit-app-region:drag}
-.brand{height:38px;width:38px;flex:none;border-radius:11px;display:grid;place-items:center;background:radial-gradient(circle at 40% 28%,#ffd19a,#df7b2d 42%,#69300b 100%);color:#180b03;font-weight:900;font-size:18px;box-shadow:0 0 14px #e9803144}
-.status{min-width:0;flex:1;line-height:1.1}
-.name{font-size:10px;font-weight:850;letter-spacing:.13em;color:#ffd4a5}
-.state{display:flex;align-items:center;gap:6px;margin-top:6px;white-space:nowrap;font-size:9px;color:#b99c7d;overflow:hidden;text-overflow:ellipsis}
-.dot{width:6px;height:6px;border-radius:50%;flex:none;background:#8d7966}
-.dot.on{background:#6bd49b;box-shadow:0 0 8px #6bd49b}
-.dot.wait{background:#ffb354;box-shadow:0 0 8px #ffb354}
-.controls{display:flex;align-items:center;gap:5px;-webkit-app-region:no-drag}
-button{border:1px solid #66401f;border-radius:8px;background:#26170c;color:#ffd0a0;font-size:8px;font-weight:800;letter-spacing:.04em;padding:8px 9px;cursor:pointer;white-space:nowrap}
-button:hover{background:#3b210e;border-color:#f0a04d}
-button.primary{background:#9b4d16;border-color:#da8137;color:#fff3e4}
-button.icon{width:26px;padding:7px 0;font-size:11px}
-#message{position:absolute;left:14px;right:14px;top:57px;color:#edb87f;font-size:9px;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:var(--ink);font-family:Inter,"Segoe UI",system-ui,sans-serif}
+body{padding:3px}
+button,textarea{font:inherit}
+button{border:0;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.shell{height:calc(100% - 0px);width:100%;border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,rgba(25,21,18,.985),rgba(8,10,12,.985));box-shadow:0 14px 42px #000a,inset 0 1px 0 #fff0,0 0 24px #e17f2a13;overflow:hidden;display:flex;flex-direction:column}
+.topbar{height:57px;min-height:57px;display:flex;align-items:center;gap:10px;padding:8px 10px 7px 12px;-webkit-app-region:drag;border-bottom:1px solid rgba(255,255,255,.045)}
+.identity{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.core{width:34px;height:34px;flex:none;border-radius:11px;position:relative;background:radial-gradient(circle at 42% 32%,#fff1cb 0 5%,#ffc27f 10%,#e88736 34%,#642a0e 76%);box-shadow:0 0 18px #e8843c55,inset 0 0 8px #fff8}
+.core:before,.core:after{content:"";position:absolute;inset:-4px;border:1px solid #f5a65a77;border-radius:13px;transform:rotate(28deg) scaleY(.42)}
+.core:after{transform:rotate(-32deg) scaleY(.34);inset:-7px}
+.brand{font-size:10px;letter-spacing:.16em;font-weight:900;color:#ffe0be;line-height:1.15}
+.tagline{font-size:9px;color:#a9917c;margin-top:4px;letter-spacing:.06em}
+.tools{display:flex;align-items:center;gap:5px;-webkit-app-region:no-drag}
+.tool{height:30px;min-width:30px;padding:0 8px;border:1px solid transparent;border-radius:9px;background:#ffffff08;color:#c8ad94;font-size:12px}
+.tool:hover,.tool.active{border-color:#c27a3b60;background:#b65e211e;color:#ffd29e}
+.tool.close:hover{background:#6d2929aa;border-color:#a64b4b;color:#fff}
+.quickbar{display:flex;align-items:center;gap:7px;padding:8px 9px 7px;min-height:50px;-webkit-app-region:no-drag}
+#prompt{height:36px;min-height:36px;max-height:100px;flex:1;resize:none;outline:none;border:1px solid #ffffff12;border-radius:11px;background:#050607a8;color:var(--ink);padding:9px 11px;font-size:12px;line-height:17px}
+#prompt::placeholder{color:#877666}
+#prompt:focus{border-color:#d98a4b99;box-shadow:0 0 0 2px #c9783420}
+.action{height:36px;min-width:36px;border-radius:11px;border:1px solid #ffffff13;background:#24201c;color:#e7c8a6;font-size:13px}
+.action:hover{background:#34251b;border-color:#d88b4d88}
+.action.send{background:linear-gradient(145deg,#e99a4a,#a9551c);border-color:#ffbd7a;color:#1d1008;font-size:18px;font-weight:800}
+.action.mic.recording{background:#7c2b21;border-color:#ff8d71;color:white;animation:micPulse 1.25s infinite}
+@keyframes micPulse{50%{box-shadow:0 0 0 5px #f05a3924}}
+.meta{height:27px;min-height:27px;padding:0 12px 7px;display:flex;align-items:center;gap:7px;color:#a28c77;font-size:9px;white-space:nowrap;overflow:hidden}
+.dot{width:6px;height:6px;border-radius:50%;background:#9b836b;flex:none}
+.dot.ready{background:var(--green);box-shadow:0 0 9px #6ed6a277}
+.dot.busy{background:#ffb45f;box-shadow:0 0 9px #ffb45f77}
+.dot.error{background:#f0796d}
+.metaText{overflow:hidden;text-overflow:ellipsis}
+.privacy{margin-left:auto;color:#806f5e}
+.shortcut{color:#b49a80;border:1px solid #ffffff13;border-radius:5px;padding:2px 5px}
+.expanded{display:none;min-height:0;flex:1;border-top:1px solid #ffffff0c;background:linear-gradient(180deg,#0b0b0bd9,#08090bf2);-webkit-app-region:no-drag}
+.shell.is-expanded .expanded{display:flex;flex-direction:column}
+.history{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0;flex:1;padding:13px 12px 10px;scrollbar-width:thin;scrollbar-color:#5d3b23 transparent}
+.bubble{max-width:92%;border-radius:12px;padding:9px 11px;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.assistant{align-self:flex-start;background:#ffffff0a;border:1px solid #ffffff0e;color:#e9d6c3}
+.bubble.user{align-self:flex-end;background:#713a1c55;border:1px solid #c8793c45;color:#ffe2c4}
+.bubble.system{align-self:center;background:transparent;color:#a58e77;font-size:10px;text-align:center}
+.pending{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 10px}
+.pending:empty{display:none}
+.approval-note{font-size:10px;color:#f2c58e;width:100%;line-height:1.4}
+.approve,.cancel{border:1px solid #a66a36;border-radius:8px;background:#362213;padding:7px 10px;font-size:10px;font-weight:750}
+.approve{background:#9b561f;color:#fff1df;border-color:#e9a65f}
+.cancel{background:#171615;color:#c7b5a2;border-color:#ffffff1c}
+.panel-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px 10px;border-top:1px solid #ffffff0c}
+.panel-footer small{color:#8d7967;font-size:9px;line-height:1.35}
+.footer-actions{display:flex;gap:6px}
+.footer-actions button{background:#ffffff0a;border:1px solid #ffffff13;border-radius:8px;padding:6px 8px;color:#cbb39a;font-size:9px}
+.footer-actions button:hover{border-color:#c17b43;color:#ffe0bd}
+.toast{position:absolute;left:14px;right:14px;bottom:8px;text-align:center;font-size:10px;color:#ffd5a5;text-shadow:0 1px 3px #000;pointer-events:none;opacity:0;transition:opacity .18s}
+.toast.visible{opacity:1}
+.shell.is-expanded .topbar{height:58px}
+.shell.is-expanded .meta{padding-bottom:6px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="widget">
-  <div class="brand">J</div>
-  <div class="status">
-    <div class="name">DARSHAN JARVIS</div>
-    <div class="state"><span id="dot" class="dot wait"></span><span id="state">SCREEN VIEW STARTING</span></div>
+<div class="shell" id="shell">
+  <header class="topbar">
+    <div class="identity">
+      <div class="core" aria-hidden="true"></div>
+      <div>
+        <div class="brand">DARSHAN JARVIS</div>
+        <div class="tagline">YOUR DESKTOP ASSISTANT</div>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="tool" id="screenToggle" title="Screen View on/off" aria-label="Toggle Screen View">◉</button>
+      <button class="tool" id="voiceToggle" title="Voice replies on/off" aria-label="Toggle voice replies">♫</button>
+      <button class="tool" id="dashboard" title="Open full dashboard" aria-label="Open dashboard">↗</button>
+      <button class="tool" id="expand" title="Expand conversation" aria-label="Expand conversation">⌄</button>
+      <button class="tool close" id="hide" title="Hide JARVIS (Alt+Space to show)" aria-label="Hide JARVIS">×</button>
+    </div>
+  </header>
+  <div class="quickbar">
+    <textarea id="prompt" rows="1" placeholder="Ask JARVIS anything…" aria-label="Ask JARVIS"></textarea>
+    <button class="action mic" id="mic" title="Start voice input" aria-label="Start voice input">🎙</button>
+    <button class="action send" id="send" title="Send command" aria-label="Send command">↑</button>
   </div>
-  <div class="controls">
-    <button id="screen" class="primary">SCREEN ON</button>
-    <button id="open">OPEN</button>
-    <button id="hide" class="icon" title="Hide floating control" aria-label="Hide floating control">—</button>
+  <div class="meta">
+    <span class="dot busy" id="dot"></span>
+    <span class="metaText" id="status">CONNECTING TO JARVIS</span>
+    <span class="privacy" id="privacy">SCREEN VIEW · CHECKING</span>
+    <span class="shortcut">ALT SPACE</span>
   </div>
+  <section class="expanded" id="expanded">
+    <div class="history" id="history" role="log" aria-live="polite">
+      <div class="bubble assistant">Good to see you, Sir. What can I help you with?</div>
+    </div>
+    <div class="pending" id="pending"></div>
+    <div class="panel-footer">
+      <small id="voiceHint">Tap the microphone to speak. Tap again to send.</small>
+      <div class="footer-actions">
+        <button id="screenLabel">SCREEN VIEW ON</button>
+        <button id="openDashboard">FULL DASHBOARD</button>
+      </div>
+    </div>
+  </section>
 </div>
-<div id="message"></div>
+<div class="toast" id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
-let state={enabled:true,available:false};
-function render(value){
-  if(value)state=value;
-  $("dot").className="dot "+(state.enabled&&state.available?"on":state.enabled?"wait":"");
-  $("state").textContent=!state.enabled?"SCREEN VIEW OFF":
-    state.available&&state.automaticRefresh===false?"SCREEN SNAPSHOT · AUTO REFRESH PAUSED":
-    state.available?"SCREEN VIEW ON · "+(state.sourceName||"DESKTOP"):state.message||"SCREEN PERMISSION NEEDED";
-  $("screen").textContent=!state.enabled?"SCREEN OFF":state.available?"SCREEN ON":"RETRY";
-  $("screen").className=state.enabled?"primary":"";
+let token="";
+let screenState={enabled:true,available:false};
+let voiceStatus={speech_input_ready:false,speech_output_ready:false};
+let voiceReplies=true;
+let recording=false;
+let audioStream=null,audioContext=null,audioProcessor=null,audioMute=null;
+let audioChunks=[];
+let currentAudio=null;
+let busy=false;
+let toastTimer=null;
+
+function setStatus(message,kind="ready"){
+  $("status").textContent=message;
+  $("dot").className="dot "+kind;
 }
-async function refresh(){
-  try{render(await window.jarvisDesktop.getScreenAwarenessStatus());}
-  catch(e){$("state").textContent="DESKTOP BRIDGE UNAVAILABLE";$("dot").className="dot";}
+function toast(message){
+  $("toast").textContent=message;
+  $("toast").classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$("toast").classList.remove("visible"),2600);
 }
-$("screen").addEventListener("click",async()=>{
-  $("screen").disabled=true;
+function appendMessage(role,message){
+  const node=document.createElement("div");
+  node.className="bubble "+role;
+  node.textContent=String(message||"");
+  $("history").append(node);
+  $("history").scrollTop=$("history").scrollHeight;
+  return node;
+}
+function setExpanded(expanded){
+  $("shell").classList.toggle("is-expanded",!!expanded);
+  $("expand").textContent=expanded?"⌃":"⌄";
+  $("expand").title=expanded?"Collapse conversation":"Expand conversation";
+  $("expand").setAttribute("aria-expanded",String(!!expanded));
+  if(window.jarvisDesktop&&typeof window.jarvisDesktop.resizeFloatingWidget==="function"){
+    window.jarvisDesktop.resizeFloatingWidget(!!expanded).catch(error=>toast(error.message));
+  }
+}
+function focusPrompt(){
+  setExpanded(true);
+  window.jarvisDesktop?.resizeFloatingWidget?.(true);
+  $("prompt").focus();
+}
+async function refreshToken(force=false){
+  if(token&&!force)return token;
+  const response=await fetch("/ui/session",{cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.token)throw Error(data.detail||"Could not obtain a local JARVIS session.");
+  token=data.token;
+  return token;
+}
+async function request(url,options={}){
+  await refreshToken();
+  const send=()=>fetch(url,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+token}});
+  let response=await send();
+  if(response.status===401){
+    await refreshToken(true);
+    response=await send();
+  }
+  return response;
+}
+async function api(url,options={}){
+  const response=await request(url,options);
+  const data=await response.json().catch(()=>({detail:response.statusText||"Invalid response"}));
+  if(!response.ok)throw Error(data.detail||"JARVIS request failed ("+response.status+").");
+  return data;
+}
+function renderScreen(value){
+  if(value)screenState=value;
+  const on=!!screenState.enabled;
+  $("screenToggle").classList.toggle("active",on);
+  $("screenToggle").textContent=on?"◉":"○";
+  $("screenToggle").title=on?"Turn Screen View off":"Turn Screen View on";
+  $("screenLabel").textContent=on?"SCREEN VIEW ON":"SCREEN VIEW OFF";
+  $("privacy").textContent=on?"SCREEN VIEW · ATTACH ON SEND":"SCREEN VIEW · OFF";
+}
+async function refreshScreen(){
+  try{renderScreen(await window.jarvisDesktop.getScreenAwarenessStatus());}
+  catch(error){$("privacy").textContent="SCREEN VIEW · UNAVAILABLE";}
+}
+async function toggleScreen(){
+  $("screenToggle").disabled=true;
   try{
-    if(state.enabled&&!state.available){
+    if(screenState.enabled&&!screenState.available){
       await window.jarvisDesktop.setScreenAwareness(false);
-      render(await window.jarvisDesktop.setScreenAwareness(true));
-    }else render(await window.jarvisDesktop.setScreenAwareness(!state.enabled));
-  }catch(e){$("message").textContent=e.message;}
-  finally{$("screen").disabled=false;refresh();}
-});
-$("open").addEventListener("click",()=>window.jarvisDesktop.openMainWindow());
-$("hide").addEventListener("click",()=>window.jarvisDesktop.hideFloatingWidget());
-if(window.jarvisDesktop.onScreenStatusChanged){
-  window.jarvisDesktop.onScreenStatusChanged(render);
+      renderScreen(await window.jarvisDesktop.setScreenAwareness(true));
+    }else{
+      renderScreen(await window.jarvisDesktop.setScreenAwareness(!screenState.enabled));
+    }
+  }catch(error){toast("Screen View: "+error.message);}
+  finally{$("screenToggle").disabled=false;}
 }
-refresh();
+async function refreshServices(){
+  try{
+    const health=await fetch("/health",{cache:"no-store"}).then(r=>r.json());
+    setStatus(health.ok?"READY · "+String(health.ai||"AI").toUpperCase():"BACKEND OFFLINE",health.ok?"ready":"error");
+  }catch(error){setStatus("BACKEND OFFLINE","error");}
+  try{
+    voiceStatus=await api("/voice/status");
+    $("mic").disabled=!voiceStatus.speech_input_ready;
+    $("mic").title=voiceStatus.speech_input_ready?"Tap to start voice input":(voiceStatus.speech_input_error||"Offline speech recognition is not installed");
+    $("voiceHint").textContent=voiceStatus.speech_input_ready
+      ?"Tap the microphone to speak. Tap again to send."
+      :(voiceStatus.speech_input_error||"Run scripts/setup_voice.sh to install offline voice input.");
+    $("voiceToggle").classList.toggle("active",!!voiceStatus.speech_output_ready&&voiceReplies);
+  }catch(error){
+    $("mic").disabled=true;
+    $("voiceHint").textContent="Voice service unavailable. "+error.message;
+  }
+}
+async function screenImages(){
+  if(!screenState.enabled||!window.jarvisDesktop?.getScreenContext)return [];
+  try{
+    const frame=await window.jarvisDesktop.getScreenContext();
+    if(frame&&frame.mime_type&&frame.data_base64){
+      return [{mime_type:frame.mime_type,data_base64:frame.data_base64}];
+    }
+  }catch(error){toast("Screen context unavailable: "+error.message);}
+  return [];
+}
+async function speak(text){
+  if(!voiceReplies||!voiceStatus.speech_output_ready||!text)return;
+  try{
+    if(currentAudio){currentAudio.pause();currentAudio=null;}
+    const response=await request("/voice/speak",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:String(text).slice(0,4000)})
+    });
+    if(!response.ok){
+      const data=await response.json().catch(()=>({}));
+      throw Error(data.detail||"Voice output failed.");
+    }
+    const blob=await response.blob();
+    const url=URL.createObjectURL(blob);
+    const player=new Audio(url);
+    currentAudio=player;
+    player.onended=()=>{URL.revokeObjectURL(url);if(currentAudio===player)currentAudio=null;};
+    player.onerror=()=>{URL.revokeObjectURL(url);if(currentAudio===player)currentAudio=null;};
+    await player.play();
+  }catch(error){toast("Voice reply unavailable: "+error.message);}
+}
+function handleDesktopAction(result){
+  const action=result?.result?.action||result?.action;
+  if(action==="open_google_search"&&window.jarvisDesktop?.openGoogleSearch){
+    window.jarvisDesktop.openGoogleSearch(result?.result?.query||result?.query||"");
+  }
+}
+function showApproval(plan){
+  const box=$("pending");
+  box.replaceChildren();
+  const note=document.createElement("div");
+  note.className="approval-note";
+  note.textContent=(plan.message||"This action needs your approval.")+
+    (plan.reason?" Reason: "+plan.reason:"")+
+    (plan.risk?" Risk: "+plan.risk:"");
+  const approve=document.createElement("button");
+  approve.className="approve";
+  approve.textContent="APPROVE";
+  const cancel=document.createElement("button");
+  cancel.className="cancel";
+  cancel.textContent="CANCEL";
+  approve.addEventListener("click",()=>decidePlan(plan.plan_id,true,approve,cancel));
+  cancel.addEventListener("click",()=>decidePlan(plan.plan_id,false,approve,cancel));
+  box.append(note,approve,cancel);
+}
+async function decidePlan(planId,confirmed,approveButton,cancelButton){
+  approveButton.disabled=true;cancelButton.disabled=true;
+  try{
+    const result=await api("/agent/execute",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({plan_id:planId,confirmed})
+    });
+    $("pending").replaceChildren();
+    const message=result.message||(confirmed?"Action completed.":"Action cancelled. Nothing was executed.");
+    appendMessage("assistant",message);
+    handleDesktopAction(result);
+    if(confirmed)await speak(message);
+  }catch(error){
+    appendMessage("system","Could not complete approval: "+error.message);
+    approveButton.disabled=false;cancelButton.disabled=false;
+  }
+}
+async function sendPrompt(forcedText=null,autoSpeak=false){
+  if(busy)return;
+  const message=String(forcedText??$("prompt").value).trim();
+  if(!message)return;
+  $("prompt").value="";
+  setExpanded(true);
+  appendMessage("user",message);
+  $("pending").replaceChildren();
+  busy=true;$("send").disabled=true;$("mic").disabled=true;
+  setStatus("THINKING · WORKING ON YOUR REQUEST","busy");
+  try{
+    const images=await screenImages();
+    const plan=await api("/agent/command",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({request:message,images})
+    });
+    if(plan.status==="approval_required"){
+      appendMessage("assistant",plan.preview||plan.message||"I have prepared an action. Please review it.");
+      showApproval(plan);
+      if(autoSpeak)await speak("I have prepared an action. Please review and approve it.");
+    }else{
+      const answer=plan.message||JSON.stringify(plan,null,2);
+      appendMessage("assistant",answer);
+      handleDesktopAction(plan);
+      if(autoSpeak)await speak(answer);
+    }
+    setStatus("READY","ready");
+  }catch(error){
+    appendMessage("assistant","I couldn't complete that request: "+error.message);
+    setStatus("ACTION FAILED","error");
+  }finally{
+    busy=false;$("send").disabled=false;$("mic").disabled=!voiceStatus.speech_input_ready;
+    $("prompt").focus();
+  }
+}
+function resampleToPcm16(input,sourceRate,targetRate=16000){
+  if(!input||!input.length)return new Int16Array(0);
+  const outputLength=Math.max(1,Math.round(input.length*targetRate/sourceRate));
+  const output=new Int16Array(outputLength);
+  for(let i=0;i<outputLength;i++){
+    const sourceIndex=i*sourceRate/targetRate;
+    const left=Math.min(input.length-1,Math.floor(sourceIndex));
+    const right=Math.min(input.length-1,left+1);
+    const fraction=sourceIndex-left;
+    const value=Math.max(-1,Math.min(1,input[left]*(1-fraction)+input[right]*fraction));
+    output[i]=value<0?value*32768:value*32767;
+  }
+  return output;
+}
+function pcmToBase64(samples){
+  const bytes=new Uint8Array(samples.buffer,samples.byteOffset,samples.byteLength);
+  let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000){
+    binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+  }
+  return btoa(binary);
+}
+async function startRecording(){
+  if(recording||busy)return;
+  if(!voiceStatus.speech_input_ready){toast("Install offline voice with scripts/setup_voice.sh first.");return;}
+  try{
+    audioStream=await navigator.mediaDevices.getUserMedia({
+      audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+    });
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)throw Error("Web Audio is not supported by this desktop runtime.");
+    audioContext=new AudioContextClass();
+    await audioContext.resume();
+    const source=audioContext.createMediaStreamSource(audioStream);
+    audioProcessor=audioContext.createScriptProcessor(2048,1,1);
+    audioMute=audioContext.createGain();audioMute.gain.value=0;
+    audioChunks=[];recording=true;
+    audioProcessor.onaudioprocess=event=>{
+      if(!recording||!audioContext)return;
+      const chunk=resampleToPcm16(event.inputBuffer.getChannelData(0),audioContext.sampleRate);
+      if(chunk.length)audioChunks.push(chunk);
+    };
+    source.connect(audioProcessor);audioProcessor.connect(audioMute);audioMute.connect(audioContext.destination);
+    $("mic").classList.add("recording");$("mic").textContent="■";$("mic").title="Tap to finish recording and send";
+    $("voiceHint").textContent="Listening… Tap the red button when you finish speaking.";
+    setStatus("LISTENING · AUDIO STAYS ON THIS DEVICE","busy");
+    toast("JARVIS is listening. Tap the microphone again to send.");
+  }catch(error){
+    await cleanupRecording();
+    toast("Microphone unavailable: "+error.message);
+  }
+}
+async function cleanupRecording(){
+  recording=false;
+  if(audioProcessor){audioProcessor.onaudioprocess=null;try{audioProcessor.disconnect();}catch(_){}audioProcessor=null;}
+  if(audioMute){try{audioMute.disconnect();}catch(_){}audioMute=null;}
+  if(audioStream){audioStream.getTracks().forEach(track=>track.stop());audioStream=null;}
+  if(audioContext){const context=audioContext;audioContext=null;try{await context.close();}catch(_){}}
+  $("mic").classList.remove("recording");$("mic").textContent="🎙";$("mic").title="Tap to start voice input";
+}
+async function finishRecording(){
+  if(!recording)return;
+  const chunks=audioChunks;audioChunks=[];
+  await cleanupRecording();
+  const sampleCount=chunks.reduce((sum,chunk)=>sum+chunk.length,0);
+  if(sampleCount<1600){setStatus("READY","ready");toast("Recording too short. Please try again.");return;}
+  const total=new Int16Array(sampleCount);
+  let offset=0;
+  for(const chunk of chunks){total.set(chunk,offset);offset+=chunk.length;}
+  if(total.byteLength>4*1024*1024){setStatus("READY","ready");toast("Recording too long. Please use a shorter request.");return;}
+  busy=true;$("mic").disabled=true;$("send").disabled=true;
+  setStatus("TRANSCRIBING · OFFLINE SPEECH","busy");
+  try{
+    const result=await api("/voice/transcribe",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({audio_base64:pcmToBase64(total)})
+    });
+    if(!result.recognized||!result.text){
+      setStatus("READY","ready");toast("I didn't catch that. Please try again.");return;
+    }
+    $("voiceHint").textContent="Heard: "+result.text;
+    await sendPrompt(result.text,true);
+  }catch(error){
+    appendMessage("system","Voice transcription failed: "+error.message);
+    setStatus("VOICE ERROR","error");
+  }finally{
+    busy=false;$("mic").disabled=!voiceStatus.speech_input_ready;$("send").disabled=false;
+    if($("status").textContent==="TRANSCRIBING · OFFLINE SPEECH")setStatus("READY","ready");
+  }
+}
+async function toggleMic(){
+  if(recording){await finishRecording();return;}
+  await startRecording();
+}
+function toggleVoiceReplies(){
+  voiceReplies=!voiceReplies;
+  $("voiceToggle").classList.toggle("active",voiceReplies);
+  $("voiceToggle").title=voiceReplies?"Voice replies on":"Voice replies off";
+  if(!voiceReplies&&currentAudio){currentAudio.pause();currentAudio=null;}
+}
+$("send").addEventListener("click",()=>sendPrompt());
+$("mic").addEventListener("click",toggleMic);
+$("screenToggle").addEventListener("click",toggleScreen);
+$("screenLabel").addEventListener("click",toggleScreen);
+$("voiceToggle").addEventListener("click",toggleVoiceReplies);
+$("dashboard").addEventListener("click",()=>window.jarvisDesktop.openMainWindow());
+$("openDashboard").addEventListener("click",()=>window.jarvisDesktop.openMainWindow());
+$("expand").addEventListener("click",()=>setExpanded(!$("shell").classList.contains("is-expanded")));
+$("hide").addEventListener("click",()=>window.jarvisDesktop.hideFloatingWidget());
+$("prompt").addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendPrompt();}
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){
+    if(recording){void finishRecording();return;}
+    if($("shell").classList.contains("is-expanded"))setExpanded(false);
+    else window.jarvisDesktop.hideFloatingWidget();
+  }
+});
+if(window.jarvisDesktop?.onScreenStatusChanged)window.jarvisDesktop.onScreenStatusChanged(renderScreen);
+if(window.jarvisDesktop?.onFocusRequested)window.jarvisDesktop.onFocusRequested(()=>{$("prompt").focus();});
+refreshScreen();
+refreshServices();
 </script>
 </body>
 </html>
