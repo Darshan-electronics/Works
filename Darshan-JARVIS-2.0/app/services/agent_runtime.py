@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -45,8 +46,10 @@ DIAGNOSTICS: dict[str, tuple[list[str], Path]] = {
     "listening_ports": (["ss", "-lnt"], PROJECT_ROOT),
 }
 
+TERMINAL_CANDIDATES = ("ptyxis", "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "xterm", "alacritty", "kitty", "wezterm", "foot")
+
 APPLICATIONS: dict[str, list[str]] = {
-    "terminal": ["kgx"],
+    "terminal": ["ptyxis"],
     "files": ["nautilus"],
     "browser": ["firefox"],
     "code_editor": ["code"],
@@ -101,6 +104,12 @@ TOOL_CATALOG = [
         "risk": "LOW",
     },
     {
+        "name": "run_terminal_command",
+        "description": "Run one explicitly requested local command only if its executable and operation are on JARVIS safe allowlist. No shell operators, scripts, arbitrary interpreters, sudo, package installation, file deletion or system service changes. Examples: pwd; ls -la; git status; ollama list; iverilog -V. Always requires explicit user approval.",
+        "arguments": {"command": "the exact command string requested by the user"},
+        "risk": "MEDIUM",
+    },
+    {
         "name": "run_project_tests",
         "description": "Run the JARVIS Python unit-test suite in its project folder.",
         "arguments": {},
@@ -134,6 +143,140 @@ TOOL_CATALOG = [
 
 _PENDING: dict[str, dict[str, Any]] = {}
 _PENDING_LOCK = threading.Lock()
+
+
+
+# JARVIS may run a small set of non-privileged, local commands only after
+# explicit user approval. Shell parsing/execution is never used: arguments
+# are tokenized with shlex and passed to subprocess with shell=False.
+_SAFE_TERMINAL_COMMANDS: dict[str, set[str] | None] = {
+    "pwd": set(),
+    "ls": None,
+    "whoami": set(),
+    "id": set(),
+    "date": None,
+    "uname": None,
+    "hostname": set(),
+    "uptime": set(),
+    "free": None,
+    "df": None,
+    "lscpu": set(),
+    "lsblk": None,
+    "which": None,
+    "whereis": None,
+    "git": {"status", "diff", "log", "branch", "rev-parse", "show"},
+    "ollama": {"list", "ps", "show"},
+    "python": {"--version", "-V"},
+    "python3": {"--version", "-V"},
+    "node": {"--version", "-v"},
+    "npm": {"--version", "-v"},
+    "iverilog": {"-V"},
+    "verilator": {"--version"},
+    "yosys": {"-V"},
+    "ngspice": {"--version", "-v"},
+    "klayout": {"-v", "--version"},
+    "kicad-cli": {"version"},
+}
+
+_FORBIDDEN_COMMAND_CHARACTERS = set(";|&><`$()\\n\\r")
+
+
+def _parse_safe_terminal_command(raw_command: str) -> list[str]:
+    """Validate a command against a conservative executable/subcommand allowlist."""
+    if not isinstance(raw_command, str) or not raw_command.strip():
+        raise ValueError("Enter a terminal command.")
+    if len(raw_command) > 1000:
+        raise ValueError("Terminal command exceeds the 1,000-character limit.")
+    if any(character in raw_command for character in _FORBIDDEN_COMMAND_CHARACTERS):
+        raise ValueError(
+            "Shell operators, pipes, redirects, substitutions and command chaining are not allowed."
+        )
+    try:
+        argv = shlex.split(raw_command, posix=True)
+    except ValueError as exc:
+        raise ValueError("The terminal command has invalid quoting.") from exc
+    if not argv or len(argv) > 24:
+        raise ValueError("Terminal command must contain between 1 and 24 arguments.")
+    if any(not item or len(item) > 256 for item in argv):
+        raise ValueError("A terminal argument is empty or too long.")
+
+    executable = Path(argv[0]).name
+    if argv[0] != executable or executable not in _SAFE_TERMINAL_COMMANDS:
+        raise ValueError(
+            f"'{executable}' is not on JARVIS's safe command allowlist. "
+            "Scripts, interpreters, privilege escalation and package installation are blocked."
+        )
+    for argument in argv[1:]:
+        path_parts = argument.split("/")
+        if argument.startswith(("/", "~")) or ".." in path_parts:
+            raise ValueError("Absolute paths and parent-directory traversal are not allowed.")
+        if any(character in argument for character in _FORBIDDEN_COMMAND_CHARACTERS):
+            raise ValueError("Unsafe shell syntax was found in a terminal argument.")
+
+    allowed_subcommands = _SAFE_TERMINAL_COMMANDS[executable]
+    if allowed_subcommands is not None and allowed_subcommands:
+        if len(argv) < 2 or argv[1] not in allowed_subcommands:
+            raise ValueError(
+                f"'{executable}' is limited to these operations: "
+                + ", ".join(sorted(allowed_subcommands))
+            )
+    elif allowed_subcommands == set() and len(argv) > 1:
+        raise ValueError(f"'{executable}' does not accept additional arguments through JARVIS.")
+
+    if executable == "systemctl":
+        raise ValueError("System service changes are not available through the generic command runner.")
+    return argv
+
+
+def _run_safe_terminal_command(raw_command: str) -> dict[str, Any]:
+    argv = _parse_safe_terminal_command(raw_command)
+    executable = shutil.which(argv[0])
+    if not executable:
+        return {
+            "ok": False,
+            "error": f"Command '{argv[0]}' is not installed or not available on PATH.",
+            "command": raw_command,
+        }
+    try:
+        completed = subprocess.run(
+            [executable, *argv[1:]],
+            cwd=str(WORKSPACE),
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+            shell=False,
+        )
+        return {
+            "ok": completed.returncode == 0,
+            "command": raw_command,
+            "exit_code": completed.returncode,
+            "stdout": completed.stdout[-12000:],
+            "stderr": completed.stderr[-6000:],
+            "working_directory": str(WORKSPACE),
+        }
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "command": raw_command, "error": "Command timed out after 45 seconds."}
+    except OSError as exc:
+        return {"ok": False, "command": raw_command, "error": f"Could not run command: {exc}"}
+
+
+def _resolve_application_command(application: str) -> list[str] | None:
+    """Resolve the installed terminal; prefer Ptyxis on Rocky Linux 10."""
+    if application == "terminal":
+        for candidate in TERMINAL_CANDIDATES:
+            executable = shutil.which(candidate)
+            if executable:
+                return [executable]
+        return None
+    command = APPLICATIONS.get(application)
+    if not command:
+        return None
+    executable = shutil.which(command[0])
+    if not executable:
+        return None
+    return [executable, *command[1:]]
+
 
 
 def _safe_workspace_path(raw_path: str) -> Path:
@@ -252,6 +395,9 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         argv, cwd = DIAGNOSTICS[diagnostic]
         return _run_fixed(argv, cwd)
 
+    if name == "run_terminal_command":
+        return _run_safe_terminal_command(arguments.get("command", ""))
+
     if name == "run_project_tests":
         return _run_fixed(
             [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
@@ -267,13 +413,21 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         application = arguments.get("application")
         if application not in APPLICATIONS:
             raise ValueError("Application is not registered.")
-        command = APPLICATIONS[application]
-        executable = shutil.which(command[0])
-        if not executable:
-            return {"ok": False, "error": f"{application} is not installed ({command[0]})."}
+        command = _resolve_application_command(application)
+        if not command:
+            if application == "terminal":
+                return {
+                    "ok": False,
+                    "error": (
+                        "No supported terminal emulator was found. Rocky Linux 10 uses "
+                        "Ptyxis. Install it with: sudo dnf install ptyxis"
+                    ),
+                    "checked": list(TERMINAL_CANDIDATES),
+                }
+            return {"ok": False, "error": f"{application} is not installed ({APPLICATIONS[application][0]})."}
         try:
             child = subprocess.Popen(
-                [executable, *command[1:]],
+                command,
                 cwd=str(WORKSPACE),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -342,6 +496,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         "list_workspace": {"path"},
         "read_workspace_file": {"path"},
         "terminal_diagnostic": {"diagnostic"},
+        "run_terminal_command": {"command"},
         "run_project_tests": set(),
         "self_audit": set(),
         "project_engineer": {"request"},
@@ -381,6 +536,10 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if diagnostic not in DIAGNOSTICS:
             raise ValueError("The requested terminal diagnostic is not approved.")
         arguments = {"diagnostic": diagnostic}
+    elif tool == "run_terminal_command":
+        command = arguments.get("command")
+        argv = _parse_safe_terminal_command(command)
+        arguments = {"command": shlex.join(argv)}
     elif tool == "open_application":
         app_id = arguments.get("application")
         if app_id not in APPLICATIONS:
@@ -483,6 +642,17 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
                 "Use JARVIS's built-in clock or its discovered MCP time tools."
             ),
         }
+
+
+    command_prefixes = ("run terminal command ", "run command ", "execute command ")
+    for prefix in command_prefixes:
+        if text.startswith(prefix):
+            command = user_request.strip()[len(prefix):].strip()
+            return {
+                "tool": "run_terminal_command",
+                "arguments": {"command": command},
+                "reason": "You explicitly asked JARVIS to run this local command. It will be shown for approval before execution.",
+            }
 
     direct = [
         (("open google for ", "open google search for ", "open google and search "),
@@ -696,6 +866,12 @@ async def handle_request(
             preview = "Open Google Search in the default browser for query: " + arguments["query"]
         elif tool == "open_application":
             preview = f"Application: {arguments['application']}"
+        elif tool == "run_terminal_command":
+            preview = (
+                "Terminal command (runs as your normal Linux user, without a shell):\\n"
+                + arguments["command"]
+                + "\\nWorking directory: " + str(WORKSPACE)
+            )
         elif tool == "create_workspace_file":
             preview = f"New workspace file: {arguments['path']}\\nFull content to be written:\\n{arguments['content']}"
         else:
