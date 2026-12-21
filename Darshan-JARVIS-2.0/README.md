@@ -28,6 +28,20 @@ for it instead of launching a second server process. The startup launcher does
 not request `sudo`; Electron's Linux sandbox helper is configured once by the
 installer.
 
+Rocky Linux 10 uses **Ptyxis** as its GNOME terminal replacement. JARVIS checks
+for `ptyxis` first when you ask it to open the terminal, then tries other
+installed terminal emulators. If none is found, install the native terminal
+with `sudo dnf install ptyxis`.
+
+JARVIS also supports an approval-gated safe command runner. Ask it to run a
+command explicitly, for example `run command pwd`, `run command ls -la`,
+`run command git status`, or `run command ollama list`. JARVIS displays the
+exact command and working directory for your approval before it runs. Commands
+run as your normal user, in the configured JARVIS workspace, without a shell.
+Shell chaining, pipes, redirects, scripts, arbitrary interpreters, `sudo`,
+package installation, file deletion and system-service changes are blocked.
+Open the terminal yourself for commands outside this safe allowlist.
+
 For an existing installation, enable/update desktop startup without rerunning
 the full model setup:
 
