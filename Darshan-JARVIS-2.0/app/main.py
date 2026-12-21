@@ -73,6 +73,22 @@ class VoiceAudioFileRequest(BaseModel):
 class VoiceSpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
+class MessagingProfileRequest(BaseModel):
+    owner_name: str = Field(default="", max_length=120)
+    profile_text: str = Field(default="", max_length=16000)
+    reply_style: str = Field(default="Natural, clear, concise and polite. Match the relationship and language of the incoming message.", max_length=3000)
+
+class MessagingContactRequest(BaseModel):
+    provider: str = Field(min_length=2, max_length=40)
+    remote_id: str = Field(min_length=1, max_length=500)
+    display_name: str = Field(default="", max_length=200)
+    relationship: str = Field(default="", max_length=200)
+    notes: str = Field(default="", max_length=5000)
+    account_id: str = Field(default="default", max_length=120)
+
+class MessagingDraftEditRequest(BaseModel):
+    reply_text: str = Field(min_length=1, max_length=12000)
+
 class WorkbenchDiagnosticRequest(BaseModel):
     diagnostic: str = Field(min_length=1, max_length=80)
 
@@ -108,6 +124,10 @@ _PUBLIC_HTTP = {
 
 @app.middleware("http")
 async def require_api_token(request: Request, call_next):
+    # Provider webhooks are public transport endpoints but each route validates
+    # its provider-specific HMAC/signature or secret header before processing.
+    if request.url.path.startswith("/messaging/webhooks/"):
+        return await call_next(request)
     if (request.url.path, request.method) not in _PUBLIC_HTTP:
         token = get_access_token()
         if not token:
@@ -149,9 +169,12 @@ async def _verify_twilio_request(request: Request) -> dict[str, str]:
     return params
 
 @app.on_event("startup")
-def startup():
+async def startup():
     init_knowledge()
     business_workspace.init_business()
+    from .services.messaging_hub import init_messaging, start_background_tasks
+    init_messaging()
+    await start_background_tasks()
     audit("server_start", "LOW", "ok", "JARVIS started")
 
 @app.get("/health")
@@ -361,6 +384,249 @@ async def voice_speak(
         media_type="audio/wav",
         headers={"Cache-Control": "no-store", "Content-Disposition": "inline; filename=jarvis.wav"},
     )
+
+
+
+# Personal communication hub. Incoming provider webhooks are independently
+# signature-validated; every outgoing response is held for explicit owner approval.
+@app.get("/messaging/status")
+def messaging_status(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.messaging_hub import status
+    return status()
+
+
+@app.get("/messaging/profile")
+def messaging_profile(authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.messaging_hub import owner_profile
+    return owner_profile()
+
+
+@app.put("/messaging/profile")
+def messaging_profile_update(
+    req: MessagingProfileRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import save_owner_profile
+    return save_owner_profile(req.owner_name, req.profile_text, req.reply_style)
+
+
+@app.get("/messaging/contacts")
+def messaging_contacts(limit: int = 100, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    from .services.messaging_hub import list_contacts
+    return {"contacts": list_contacts(limit)}
+
+
+@app.put("/messaging/contacts")
+def messaging_contact_update(
+    req: MessagingContactRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import update_contact
+    try:
+        return update_contact(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/messaging/inbox")
+def messaging_inbox(
+    provider: str = "",
+    limit: int = 50,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import inbox
+    return {"messages": inbox(limit, provider)}
+
+
+@app.get("/messaging/drafts")
+def messaging_drafts(
+    limit: int = 50,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import pending_drafts
+    return {"drafts": pending_drafts(limit)}
+
+
+@app.post("/messaging/drafts/{draft_id}/edit")
+def messaging_draft_edit(
+    draft_id: str,
+    req: MessagingDraftEditRequest,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import edit_draft
+    try:
+        return edit_draft(draft_id, req.reply_text)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/messaging/drafts/{draft_id}/reject")
+def messaging_draft_reject(
+    draft_id: str,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import reject_draft
+    try:
+        result = reject_draft(draft_id, "Rejected by owner")
+        audit("messaging_reply", "MEDIUM", "rejected", draft_id)
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/messaging/drafts/{draft_id}/approve")
+async def messaging_draft_approve(
+    draft_id: str,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    from .services.messaging_hub import approve_and_send
+    try:
+        result = await approve_and_send(draft_id)
+        audit("messaging_reply", "MEDIUM", "sent_after_owner_approval", draft_id)
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        audit("messaging_reply", "MEDIUM", "send_failed", f"{draft_id}: {str(exc)[:250]}")
+        raise HTTPException(502, str(exc)) from exc
+
+
+@app.post("/messaging/sync/{provider}")
+async def messaging_sync(
+    provider: str,
+    authorization: str | None = Header(default=None),
+):
+    auth(authorization)
+    if provider not in {"gmail", "outlook"}:
+        raise HTTPException(400, "Manual sync is currently available for Gmail and Outlook.")
+    from .adapters.messaging import poll_email
+    from .services.messaging_hub import receive_message
+    try:
+        messages = await poll_email(provider)
+        results = []
+        for message in messages:
+            results.append(await receive_message(provider, message))
+        return {"ok": True, "provider": provider, "received_count": sum(1 for item in results if item.get("received"))}
+    except Exception as exc:
+        raise HTTPException(502, f"{provider} inbox sync failed: {type(exc).__name__}: {str(exc)[:500]}") from exc
+
+
+@app.get("/messaging/webhooks/meta")
+def messaging_meta_webhook_verify(request: Request):
+    mode = request.query_params.get("hub.mode", "")
+    token = request.query_params.get("hub.verify_token", "")
+    challenge = request.query_params.get("hub.challenge", "")
+    expected = os.getenv("META_WEBHOOK_VERIFY_TOKEN", "").strip()
+    if mode == "subscribe" and expected and secrets.compare_digest(token, expected) and challenge:
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(403, "Meta webhook verification failed")
+
+
+@app.post("/messaging/webhooks/{provider}")
+async def messaging_provider_webhook(provider: str, request: Request):
+    from .adapters import messaging as messaging_provider
+    from .services.messaging_hub import receive_webhook, receive_message
+
+    allowed = {"whatsapp", "instagram", "messenger", "telegram", "slack", "line", "twilio", "webhook"}
+    if provider not in allowed:
+        raise HTTPException(404, "Messaging webhook provider is not supported.")
+
+    raw = await request.body()
+    if len(raw) > 1024 * 1024:
+        raise HTTPException(413, "Webhook payload exceeds the 1 MiB limit.")
+
+    if provider in {"whatsapp", "instagram", "messenger"}:
+        if not messaging_provider.verify_meta_signature(raw, request.headers.get("X-Hub-Signature-256", "")):
+            raise HTTPException(403, "Invalid Meta webhook signature.")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(400, "Invalid Meta webhook JSON.") from exc
+        result = await receive_webhook(provider, payload)
+        return result
+
+    if provider == "telegram":
+        if not messaging_provider.verify_telegram_secret(request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")):
+            raise HTTPException(403, "Invalid Telegram webhook secret.")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(400, "Invalid Telegram webhook JSON.") from exc
+        return await receive_webhook("telegram", payload)
+
+    if provider == "slack":
+        if not messaging_provider.verify_slack_signature(
+            raw,
+            request.headers.get("X-Slack-Request-Timestamp", ""),
+            request.headers.get("X-Slack-Signature", ""),
+        ):
+            raise HTTPException(403, "Invalid Slack request signature.")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(400, "Invalid Slack webhook JSON.") from exc
+        if payload.get("type") == "url_verification":
+            return {"challenge": payload.get("challenge", "")}
+        return await receive_webhook("slack", payload)
+
+    if provider == "line":
+        if not messaging_provider.verify_line_signature(raw, request.headers.get("X-Line-Signature", "")):
+            raise HTTPException(403, "Invalid LINE webhook signature.")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(400, "Invalid LINE webhook JSON.") from exc
+        return await receive_webhook("line", payload)
+
+    if provider == "twilio":
+        try:
+            params = dict(parse_qsl(raw.decode("utf-8"), keep_blank_values=True))
+        except UnicodeDecodeError as exc:
+            raise HTTPException(400, "Invalid Twilio webhook form.") from exc
+        base = os.getenv("JARVIS_PUBLIC_BASE_URL", "").strip().rstrip("/")
+        if not base:
+            raise HTTPException(503, "JARVIS_PUBLIC_BASE_URL is required for signed Twilio webhooks.")
+        signed_url = base + request.url.path
+        if request.url.query:
+            signed_url += "?" + request.url.query
+        if not messaging_provider.verify_twilio_signature(
+            signed_url, params, request.headers.get("X-Twilio-Signature", "")
+        ):
+            raise HTTPException(403, "Invalid Twilio webhook signature.")
+        sender = params.get("From", "")
+        to = params.get("To", "")
+        channel = "twilio_whatsapp" if sender.startswith("whatsapp:") or to.startswith("whatsapp:") else "twilio_sms"
+        event = {
+            "provider_message_id": params.get("MessageSid", ""),
+            "conversation_id": sender,
+            "contact_id": sender,
+            "contact_name": sender,
+            "body": params.get("Body", ""),
+            "metadata": {"to": to, "num_media": params.get("NumMedia", "0")},
+        }
+        result = await receive_message(channel, event)
+        return {"ok": True, **result}
+
+    if provider == "webhook":
+        if not messaging_provider.verify_generic_signature(raw, request.headers.get("X-JARVIS-Signature", "")):
+            raise HTTPException(403, "Invalid JARVIS generic webhook signature.")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(400, "Invalid generic webhook JSON.") from exc
+        return await receive_webhook("webhook", payload)
+
+    raise HTTPException(404, "Unsupported messaging webhook.")
 
 
 @app.get("/permissions/status")
