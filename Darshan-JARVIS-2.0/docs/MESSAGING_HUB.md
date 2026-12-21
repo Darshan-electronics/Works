@@ -169,9 +169,51 @@ Sign the exact raw JSON bytes with HMAC-SHA256 using
 POSTs a signed JSON object to `JARVIS_MESSAGING_WEBHOOK_REPLY_URL` using the
 same header. This is the extension point for n8n or another permitted relay.
 
-## Personal profile and contact context
+## Personal profile, contact book and message commands
 
-Run the local setup wizard after updating JARVIS:
+Save recipients in the dashboard under **Communication Hub → Save a contact**.
+For personal WhatsApp, select `WhatsApp personal (opens a pre-filled chat)` and
+save the person's display name plus a phone number in international format,
+digits only (for example `919876543210`). Do not put a leading plus, spaces,
+hyphens or brackets in the number.
+
+You can then ask JARVIS naturally, for example:
+
+```text
+Open WhatsApp and message Mr Ram "OK, I will call you."
+Message Asha "I am in class. I will reply after 3 PM."
+```
+
+JARVIS resolves the name against the local contact book, preserves the exact
+quoted text and creates a pending outgoing draft. It does not use an unknown
+contact or guess between duplicate matches. Review the recipient and exact text
+in the floating widget, then choose **APPROVE & OPEN WHATSAPP**. The official
+WhatsApp click-to-chat link opens the conversation with the text pre-filled;
+you must still press **Send** in WhatsApp. This personal-account path is a
+handoff, not an API send or proof of delivery. WhatsApp documents that click-to-
+chat opens a chat and can pre-fill the message field: see
+https://faq.whatsapp.com/5913398998672934/.
+
+For an actual API send after JARVIS approval, use the separate **WhatsApp
+Business Cloud API** connector and save the contact with provider `whatsapp`.
+It requires a Meta Business portfolio, WhatsApp Business Account, registered
+business phone number and access token. It is not a way to automate an ordinary
+personal WhatsApp account. See Meta's
+https://developers.facebook.com/documentation/business-messaging/whatsapp/overview.
+
+For Telegram, Slack, Discord, LINE, Gmail or Outlook, save the person under the
+matching provider and make sure the official bot/OAuth connector is configured.
+A message command without an explicit app can resolve a unique saved contact
+across providers; duplicates require you to disambiguate by channel.
+
+Run the local setup wizard as an alternative way to add personal knowledge and
+contact notes:
+
+```bash
+cd ~/Works/Darshan-JARVIS-2.0
+.venv/bin/python scripts/configure_messaging_profile.py
+```
+
 
 ```bash
 cd ~/Works/Darshan-JARVIS-2.0
