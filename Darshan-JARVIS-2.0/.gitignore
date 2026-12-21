@@ -3,6 +3,7 @@
 __pycache__/
 *.py[cod]
 data/
+models/
 logs/
 workspace/*
 !workspace/.gitkeep

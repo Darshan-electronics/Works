@@ -1,0 +1,242 @@
+name: JARVIS CI
+
+on:
+  push:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  pull_request:
+    paths:
+      - "Darshan-JARVIS-2.0/**"
+      - ".github/workflows/jarvis-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Darshan-JARVIS-2.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minimal test dependencies
+        run: python -m pip install --upgrade pip httpx fastapi python-dotenv "mcp>=2.4,<3"
+      - name: Compile application and tests
+        run: python -m compileall -q app tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Electron main and preload syntax
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
+      - name: Extract and check dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("frontend/index.html").read_text(encoding="utf-8")
+          if "<script>" not in html or "</script>" not in html:
+              raise SystemExit("Dashboard inline script tag not found")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-dashboard.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-dashboard.js
+      - name: Verify floating widget JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("frontend/widget.html").read_text(encoding="utf-8")
+          if "<script>" not in html or "</script>" not in html:
+              raise SystemExit("Floating widget script tag not found")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/jarvis-widget.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/jarvis-widget.js
+      - name: Verify Hybrid Voice V3 is the default UI
+        run: |
+          grep -Fq 'HYBRID VOICE · V3' frontend/index.html
+          grep -Fq '<section id="voiceMode" class="section active vc-landing">' frontend/index.html
+          grep -Fq '<section id="missionControl" class="section">' frontend/index.html
+          grep -Fq 'vc-health-strip' frontend/index.html
+          grep -Fq 'voiceQuickAsk' frontend/index.html
+          grep -Fq 'jarvis-screen-awareness-2026-12-17' desktop/main.js
+          grep -Fq 'Cache-Control' app/main.py
+      - name: Verify modular offline voice and audio listening
+        run: |
+          grep -Fq 'id="voicePauseToggle"' frontend/index.html
+          grep -Fq 'function toggleHandsFree()' frontend/index.html
+          grep -Fq 'function scheduleHandsFreeRestart' frontend/index.html
+          grep -Fq 'VAD_SILENCE_MS' frontend/index.html
+          if grep -Fq 'id="voiceOutputToggle"' frontend/index.html || grep -Fq 'id="voiceButtonLabel"' frontend/index.html; then
+            echo "Duplicate voice controls must not return."
+            exit 1
+          fi
+          grep -Fq 'from ..adapters import stt_vosk, tts_piper' app/services/voice_service.py
+          grep -Fq 'speech_input_ready' app/adapters/stt_vosk.py
+          grep -Fq 'speech_output_ready' app/adapters/tts_piper.py
+          grep -Fq 'piper_tts' app/adapters/tts_piper.py
+          grep -Fq 'piper-tts>=1.9.0' requirements.txt
+          grep -Fq 'piper_tts.download_voices' scripts/setup_voice.sh
+          grep -Fq '@app.post("/voice/listen")' app/main.py
+          grep -Fq 'transcribe_wav' app/main.py
+          grep -Fq 'id="attachAudio"' frontend/widget.html
+          grep -Fq 'function stopSpeechPlayback()' frontend/widget.html
+          grep -Fq 'stopSpeechPlayback();' frontend/widget.html
+      - name: Verify persistent screen awareness and admin-only approvals
+        run: |
+          test -f frontend/widget.html
+          grep -Fq 'persistMode: "persistent"' desktop/main.js
+          grep -Fq 'let screenAwarenessEnabled = true;' desktop/main.js
+          if grep -Fq 'saved.screenAwarenessEnabled' desktop/main.js; then
+            echo "Screen awareness must default on at every launch."
+            exit 1
+          fi
+          grep -Fq 'getScreenSources' desktop/main.js
+          grep -Fq 'safeStorage.encryptString' desktop/main.js
+          grep -Fq 'jarvis:get-screen-context' desktop/main.js
+          grep -Fq 'getScreenContext' desktop/preload.js
+          grep -Fq 'showFloatingWidget' desktop/preload.js
+          grep -Fq 'function showFloatingJarvis' frontend/index.html
+          grep -Fq 'id="vcScreenToggle"' frontend/index.html
+          grep -Fq '("/widget", "GET")' app/main.py
+          grep -Fq 'async function refreshSessionToken' frontend/index.html
+          grep -Fq 'r.status===401&&d.detail==="Invalid JARVIS token"' frontend/index.html
+          grep -Fq 'function collectPromptImages' frontend/index.html
+          grep -Fq 'images:await collectPromptImages()' frontend/index.html
+          grep -Fq '"46.0.0-beta.5"' desktop/package.json
+          grep -Fq 'let widgetHidden = false;' desktop/main.js
+          grep -Fq 'if (!widgetHidden) createFloatingWidget();' desktop/main.js
+          grep -Fq 'globalShortcut.register("Alt+Space"' desktop/main.js
+          grep -Fq 'jarvis:resize-widget' desktop/main.js
+          grep -Fq 'resizeFloatingWidget(expanded)' desktop/preload.js
+          grep -Fq 'id="prompt"' frontend/widget.html
+          grep -Fq 'id="mic"' frontend/widget.html
+          grep -Fq 'api("/agent/command"' frontend/widget.html
+          grep -Fq 'function createWindow()' desktop/main.js
+          if grep -Fq 'createWindow(false);' desktop/main.js; then
+            echo "The full dashboard must load on demand, not in the background."
+            exit 1
+          fi
+          grep -Fq 'createWindow();' desktop/main.js
+          grep -Fq 'enable_tools: bool = True' app/ai.py
+          grep -Fq 'enable_tools=False' app/modules/model_gateway.py
+          grep -Fq 'route_tool_request' app/services/agent_runtime.py
+          grep -Fq 'test_agent_planner_disables_tools_while_generating_registered_plan' tests/test_agent_runtime.py
+          grep -Fq 'ModelGatewayTests' tests/test_model_gateway.py
+          grep -Fq 'TERMINAL_CANDIDATES = ("ptyxis"' app/services/agent_runtime.py
+          grep -Fq '"name": "run_terminal_command"' app/services/agent_runtime.py
+          grep -Fq 'test_terminal_launch_prefers_ptyxis_on_rocky_linux_10' tests/test_agent_runtime.py
+          grep -Fq 'test_terminal_command_is_routed_to_approval_before_execution' tests/test_agent_runtime.py
+          grep -Fq 'test_safe_terminal_command_rejects_shell_chaining_and_redirects' tests/test_agent_runtime.py
+          grep -Fq 'test_safe_terminal_command_rejects_privileged_and_arbitrary_scripts' tests/test_agent_runtime.py
+          grep -Fq '"name": "open_website"' app/services/agent_runtime.py
+          grep -Fq 'test_open_youtube_in_brave_routes_to_website_not_browser_app' tests/test_agent_runtime.py
+          grep -Fq 'test_website_url_rejects_non_web_schemes_credentials_and_private_hosts' tests/test_agent_runtime.py
+          grep -Fqi 'ptyxis' README.md
+          grep -Fq 'run command pwd' README.md
+          grep -Fq 'open youtube in brave browser' README.md
+          grep -Fq 'privileged_paths = [' app/services/agent_runtime.py
+          grep -Fq 'proposal["patches"]' app/services/agent_runtime.py
+          grep -Fq 'requires_admin_approval_path' app/services/permission_guardian.py
+          grep -Fq 'time_date_phrases' app/services/agent_runtime.py
+          grep -Fq 'discovered MCP time tools' app/services/agent_runtime.py
+          grep -Fq 'test_time_and_date_requests_route_to_ai_time_tools' tests/test_agent_runtime.py
+      - name: Verify personal communication hub and approval-only messaging
+        run: |
+          test -f app/services/messaging_hub.py
+          test -f app/adapters/messaging.py
+          test -f tests/test_messaging_hub.py
+          test -f tests/test_messaging_adapters.py
+          test -f scripts/configure_messaging_profile.py
+          test -f docs/MESSAGING_HUB.md
+          grep -Fq 'test_slack_approved_reply_targets_original_channel' tests/test_messaging_hub.py
+          grep -Fq 'test_matrix_approved_reply_targets_original_room' tests/test_messaging_hub.py
+          grep -Fq 'test_outlook_approved_reply_includes_original_provider_message_id' tests/test_messaging_hub.py
+          grep -Fq 'test_matrix_sender_uses_put_and_encodes_room_id' tests/test_messaging_adapters.py
+          grep -Fq 'approval_required_for_every_send' app/services/messaging_hub.py
+          grep -Fq 'status_value = "pending_approval"' app/services/messaging_hub.py
+          grep -Fq 'async def approve_and_send' app/services/messaging_hub.py
+          grep -Fq 'messaging_draft_approve' app/main.py
+          grep -Fq 'messaging_provider_webhook' app/main.py
+          grep -Fq 'verify_meta_signature' app/adapters/messaging.py
+          grep -Fq 'verify_telegram_secret' app/adapters/messaging.py
+          grep -Fq 'verify_slack_signature' app/adapters/messaging.py
+          grep -Fq 'verify_line_signature' app/adapters/messaging.py
+          grep -Fq 'verify_twilio_signature' app/adapters/messaging.py
+          grep -Fq 'matrix_sync_loop' app/adapters/messaging.py
+          grep -Fq 'email_poll_loop' app/adapters/messaging.py
+          grep -Fq 'messageApprovals' frontend/widget.html
+          grep -Fq 'APPROVE & SEND' frontend/widget.html
+          grep -Fq 'showFloatingWidget' frontend/widget.html
+          grep -Fq 'notifyPermission' frontend/widget.html
+          grep -Fq 'draftsToAnnounce' frontend/widget.html
+          grep -Fq 'backgroundThrottling: false' desktop/main.js
+          grep -Fq "show('messaging',this)" frontend/index.html
+          grep -Fq '<section id="messaging" class="section">' frontend/index.html
+          grep -Fq 'async function refreshMessagingDashboard()' frontend/index.html
+          grep -Fq 'messagingSyncEmail' frontend/index.html
+          grep -Fq 'MESSAGING_DATA_TO_CLOUD=false' .env.example
+          grep -Fq 'META_APP_SECRET' .env.example
+          grep -Fq 'GMAIL_REFRESH_TOKEN' .env.example
+          grep -Fq 'MICROSOFT_REFRESH_TOKEN' .env.example
+          grep -Fq 'JARVIS_MESSAGING_WEBHOOK_REPLY_URL' .env.example
+          grep -Fq '"name": "prepare_message"' app/services/agent_runtime.py
+          grep -Fq 'message_approval_required' app/services/agent_runtime.py
+          grep -Fq 'prepare_outbound_message' app/services/messaging_hub.py
+          grep -Fq 'whatsapp_personal' app/adapters/messaging.py
+          grep -Fq 'handed_off' app/services/messaging_hub.py
+          grep -Fq 'test_quick_plan_routes_whatsapp_message_to_saved_contact_approval_flow' tests/test_agent_runtime.py
+          grep -Fq 'test_outbound_whatsapp_command_creates_saved_contact_draft_only' tests/test_messaging_hub.py
+          grep -Fq 'test_approved_personal_whatsapp_is_handed_off_not_marked_sent' tests/test_messaging_hub.py
+          grep -Fq 'test_personal_whatsapp_opens_prefilled_chat_without_claiming_to_send' tests/test_messaging_adapters.py
+      - name: Verify MCP time server integration
+        run: |
+          grep -Fq 'mcp>=2.4,<3' requirements.txt
+          grep -Fq 'from mcp.server import MCPServer' app/mcp_servers/time_server.py
+          grep -Fq 'mcp.run(transport="stdio")' app/mcp_servers/time_server.py
+          grep -Fq 'StdioServerParameters' app/ai.py
+          grep -Fq 'mcp_client.call_tool' app/ai.py
+          grep -Fq 'mcp_time__' app/ai.py
+          test -f tests/test_mcp_time_server.py
+      - name: Verify Project Engineer repair safeguards
+        run: |
+          test -f app/services/project_engineer.py
+          test -f tests/test_project_engineer.py
+          grep -Fq '"name": "project_engineer"' app/services/agent_runtime.py
+          grep -Fq 'apply_project_patch' app/services/agent_runtime.py
+          grep -Fq 'POST_CHANGE_CHECKS_FAILED' app/services/project_engineer.py
+          grep -Fq 'APPROVED_BRANCH = "jarvis/reliability-foundation"' app/services/project_engineer.py
+          grep -Fq 'JARVIS_ALLOW_CLOUD_CODE_REVIEW' app/services/project_engineer.py
+      - name: Check installer and launcher shell syntax
+        run: for script in scripts/*.sh; do bash -n "$script"; done
+      - name: Verify desktop sign-in startup configuration
+        run: |
+          grep -Fq 'X-GNOME-Autostart-enabled=true' scripts/enable_desktop_autostart.sh
+          grep -Fq 'Sir, any help?' desktop/main.js
+          grep -Fq 'systemctl --user start jarvis.service' scripts/start_desktop.sh
+          if grep -Eq 'sudo|run_privileged' scripts/start_desktop.sh; then
+            echo "Desktop launcher must not request sudo at login."
+            exit 1
+          fi
+
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Build Android debug APK
+        run: gradle -p Darshan-JARVIS-2.0/android :app:assembleDebug

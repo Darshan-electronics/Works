@@ -28,6 +28,11 @@ def _safe_path(relative_path: str) -> Path:
     return p
 
 
+def requires_admin_approval(relative_path: str) -> bool:
+    from .permission_guardian import requires_admin_approval_path
+    return requires_admin_approval_path(relative_path)
+
+
 def create_proposal(relative_path: str, new_content: str, reason: str = ""):
     path = _safe_path(relative_path)
     old = path.read_text(encoding="utf-8") if path.exists() else ""
