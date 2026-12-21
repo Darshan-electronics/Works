@@ -283,6 +283,9 @@ def _normalize_website_url(raw_url: str) -> str:
     value = raw_url.strip()
     if len(value) > 2048 or any(ord(ch) < 32 for ch in value):
         raise ValueError("Website URL is empty, too long or contains control characters.")
+    # Reject explicit non-web URI schemes before adding a default HTTPS scheme.
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value) and not value.lower().startswith(("http://", "https://")):
+        raise ValueError("Only HTTP and HTTPS websites can be opened.")
     aliases = {
         "youtube": "https://www.youtube.com",
         "youtube.com": "https://www.youtube.com",
