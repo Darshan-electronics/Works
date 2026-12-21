@@ -156,6 +156,10 @@ def update_contact(provider: str, remote_id: str, display_name: str = "", relati
         raise ValueError("Unknown messaging provider.")
     if not remote_id or len(remote_id) > 500 or len(display_name) > 200 or len(relationship) > 200 or len(notes) > 5000:
         raise ValueError("Contact fields are missing or too long.")
+    if provider in {"whatsapp_personal", "whatsapp", "twilio_whatsapp"}:
+        remote_id = "".join(character for character in remote_id if character.isdigit())
+        if not (8 <= len(remote_id) <= 15) or remote_id.startswith("0"):
+            raise ValueError("WhatsApp contact numbers must include the country code, digits only (for example 919876543210).")
     now = time.time()
     with _db() as connection:
         connection.execute(
@@ -176,6 +180,111 @@ def list_contacts(limit: int = 100) -> list[dict[str, Any]]:
             (max(1, min(limit, 300)),),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def prepare_outbound_message(provider: str, contact_query: str, message_text: str) -> dict[str, Any]:
+    """Create an outgoing message draft for a known contact; never send from this function."""
+    init_messaging()
+    if not isinstance(message_text, str) or not message_text.strip() or len(message_text) > 12000:
+        raise ValueError("The message text must contain 1–12,000 characters.")
+    if not isinstance(contact_query, str) or not contact_query.strip() or len(contact_query) > 200:
+        raise ValueError("Tell JARVIS which saved contact should receive the message.")
+
+    query = contact_query.strip().casefold()
+    allowed = {item["id"] for item in providers.connector_status()}
+    if provider not in {"auto", "whatsapp"} and provider not in allowed:
+        raise ValueError("That messaging channel is not supported.")
+
+    with _db() as connection:
+        if provider in {"auto", "whatsapp"}:
+            rows = connection.execute(
+                """SELECT * FROM messaging_contacts
+                WHERE provider IN ('whatsapp_personal','whatsapp')
+                  AND (lower(display_name)=? OR lower(remote_id)=?)""",
+                (query, query),
+            ).fetchall()
+            if not rows:
+                rows = connection.execute(
+                    """SELECT * FROM messaging_contacts
+                    WHERE provider IN ('whatsapp_personal','whatsapp')
+                      AND (lower(display_name) LIKE ? OR lower(remote_id) LIKE ?)""",
+                    (f"%{query}%", f"%{query}%"),
+                ).fetchall()
+        else:
+            rows = connection.execute(
+                """SELECT * FROM messaging_contacts
+                WHERE provider=? AND (lower(display_name)=? OR lower(remote_id)=?)""",
+                (provider, query, query),
+            ).fetchall()
+            if not rows:
+                rows = connection.execute(
+                    """SELECT * FROM messaging_contacts
+                    WHERE provider=? AND (lower(display_name) LIKE ? OR lower(remote_id) LIKE ?)""",
+                    (provider, f"%{query}%", f"%{query}%"),
+                ).fetchall()
+
+    if not rows:
+        channel_name = "WhatsApp" if provider in {"auto", "whatsapp"} else provider
+        raise ValueError(
+            f"I couldn't find '{contact_query}' in your saved {channel_name} contacts. "
+            "Open Communication Hub → Contacts and save the person's display name and phone number/email/chat ID first. "
+            "For personal WhatsApp, use the WhatsApp personal chat handoff and an international phone number."
+        )
+    unique = {(row["provider"], row["account_id"], row["remote_id"]): row for row in rows}
+    rows = list(unique.values())
+    if len(rows) > 1:
+        choices = ", ".join(f"{row['display_name']} ({row['provider']})" for row in rows[:6])
+        raise ValueError(
+            f"More than one contact matches '{contact_query}': {choices}. "
+            "Save a unique contact name or specify the exact channel."
+        )
+
+    contact = rows[0]
+    channel = contact["provider"]
+    now = time.time()
+    request_id = "jarvis-request-" + uuid.uuid4().hex
+    conversation_id = contact["remote_id"]
+    display_name = contact["display_name"] or contact["remote_id"]
+    with _db() as connection:
+        connection.execute(
+            """INSERT INTO messaging_threads(provider,account_id,remote_conversation_id,contact_remote_id,subject,updated_at)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(provider,account_id,remote_conversation_id)
+            DO UPDATE SET updated_at=excluded.updated_at""",
+            (channel, contact["account_id"], conversation_id, contact["remote_id"], "", now),
+        )
+        thread = connection.execute(
+            "SELECT id FROM messaging_threads WHERE provider=? AND account_id=? AND remote_conversation_id=?",
+            (channel, contact["account_id"], conversation_id),
+        ).fetchone()
+        request_body = f"Outgoing message request to {display_name}. JARVIS prepared the exact text below; nothing has been sent."
+        connection.execute(
+            """INSERT INTO messaging_messages
+            (provider,account_id,provider_message_id,thread_id,contact_remote_id,sender_name,direction,body,metadata_json,created_at)
+            VALUES(?,?,?,?,?,?,'inbound',?,?,?)""",
+            (
+                channel, contact["account_id"], request_id, thread["id"], contact["remote_id"],
+                "Owner request", request_body,
+                json.dumps({"outgoing_request": True}, ensure_ascii=False), now,
+            ),
+        )
+        message_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    draft = _save_draft(
+        int(message_id),
+        message_text.strip(),
+        f"You requested this exact message for {display_name}. Review the recipient and wording before approving.",
+        1.0,
+        [],
+        "pending_approval",
+    )
+    return {
+        "draft_id": draft["draft_id"],
+        "status": "pending_approval",
+        "provider": channel,
+        "contact_name": display_name,
+        "message_preview": message_text.strip(),
+        "message": f"I prepared this message for {display_name} on {channel}. It is waiting for your approval; nothing has been sent.",
+    }
 
 
 def _ingest(provider: str, event: dict[str, Any], account_id: str = "default") -> int | None:
@@ -400,10 +509,11 @@ def pending_drafts(limit: int = 50) -> list[dict[str, Any]]:
     with _db() as connection:
         rows = connection.execute(
             """SELECT d.id AS draft_id,d.reply_text,d.rationale,d.confidence,d.missing_info_json,d.status,d.error,d.created_at,
-              m.id AS message_id,m.provider,m.account_id,m.contact_remote_id,m.sender_name,m.body AS incoming_message,m.metadata_json,
-              t.remote_conversation_id,t.subject
+              m.id AS message_id,m.provider,m.account_id,m.contact_remote_id,m.sender_name,m.direction,m.body AS incoming_message,m.metadata_json,
+              c.display_name AS contact_display_name,t.remote_conversation_id,t.subject
               FROM messaging_drafts d JOIN messaging_messages m ON m.id=d.message_id
               JOIN messaging_threads t ON t.id=m.thread_id
+              LEFT JOIN messaging_contacts c ON c.provider=m.provider AND c.account_id=m.account_id AND c.remote_id=m.contact_remote_id
               WHERE d.status IN ('pending_approval','needs_owner_input','send_failed')
               ORDER BY d.created_at DESC LIMIT ?""",
             (max(1, min(limit, 100)),),
@@ -413,6 +523,7 @@ def pending_drafts(limit: int = 50) -> list[dict[str, Any]]:
         item = dict(row)
         item["missing_info"] = json.loads(item.pop("missing_info_json") or "[]")
         item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+        item["outgoing_request"] = bool(item["metadata"].get("outgoing_request"))
         result.append(item)
     return result
 
