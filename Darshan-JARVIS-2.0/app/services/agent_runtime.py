@@ -178,7 +178,7 @@ _SAFE_TERMINAL_COMMANDS: dict[str, set[str] | None] = {
     "kicad-cli": {"version"},
 }
 
-_FORBIDDEN_COMMAND_CHARACTERS = set(";|&><`$()\\n\\r")
+_FORBIDDEN_COMMAND_CHARACTERS = set(";|&><`$()\n\r")
 
 
 def _parse_safe_terminal_command(raw_command: str) -> list[str]:
