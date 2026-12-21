@@ -30,6 +30,16 @@ contextBridge.exposeInMainWorld("jarvisDesktop", {
   getScreenContext() {
     return ipcRenderer.invoke("jarvis:get-screen-context");
   },
+  resizeFloatingWidget(expanded) {
+    if (typeof expanded !== "boolean") return Promise.reject(new Error("Widget expanded state must be boolean."));
+    return ipcRenderer.invoke("jarvis:resize-widget", expanded);
+  },
+  onFocusRequested(callback) {
+    if (typeof callback !== "function") return () => {};
+    const handler = () => callback();
+    ipcRenderer.on("jarvis:focus-widget-input", handler);
+    return () => ipcRenderer.removeListener("jarvis:focus-widget-input", handler);
+  },
   hideFloatingWidget() {
     ipcRenderer.send("jarvis:hide-widget");
   },
