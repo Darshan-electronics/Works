@@ -295,7 +295,7 @@ async function decidePlan(planId,confirmed,approveButton,cancelButton){
   }
 }
 async function sendPrompt(forcedText=null,autoSpeak=false){
-  if(busy)return;
+  if(busy&&!forcedText)return;
   const message=String(forcedText??$("prompt").value).trim();
   if(!message)return;
   $("prompt").value="";
