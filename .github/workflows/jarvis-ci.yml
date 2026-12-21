@@ -109,7 +109,11 @@ jobs:
           grep -Fq 'id="prompt"' frontend/widget.html
           grep -Fq 'id="mic"' frontend/widget.html
           grep -Fq 'api("/agent/command"' frontend/widget.html
-          grep -Fq 'createWindow(false);' desktop/main.js
+          grep -Fq 'function createWindow()' desktop/main.js
+          if grep -Fq 'createWindow(false);' desktop/main.js; then
+            echo "The full dashboard must load on demand, not in the background."
+            exit 1
+          fi
           grep -Fq 'createWindow();' desktop/main.js
           grep -Fq 'enable_tools: bool = True' app/ai.py
           grep -Fq 'enable_tools=False' app/services/agent_runtime.py
