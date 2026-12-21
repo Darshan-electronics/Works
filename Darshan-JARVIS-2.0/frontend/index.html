@@ -597,6 +597,7 @@ main{padding:18px 24px 28px!important}
     <button class="nav-link" onclick="show('missionControl',this)"><span class="nav-symbol">▦</span><span>Mission Control</span></button>
     <div class="sidebar-caption mc-side-group">ASSISTANT</div>
     <button class="nav-link active" onclick="show('voiceMode',this)"><span class="nav-symbol">◉</span><span>Voice Mode</span></button>
+    <button class="nav-link" onclick="show('messaging',this)"><span class="nav-symbol">✉</span><span>Communication Hub</span><span id="messagingNavCount" class="nav-count"></span></button>
     <button class="nav-link" onclick="show('visionMode',this)"><span class="nav-symbol">▧</span><span>Vision & Screen</span></button>
     <button class="nav-link" onclick="show('command',this)"><span class="nav-symbol">▤</span><span>Text Chat</span></button>
     <button class="nav-link" onclick="show('engineering',this)"><span class="nav-symbol">⌘</span><span>Engineering Workbench</span></button>
@@ -991,6 +992,55 @@ Ollama / Qwen 3.5 9B</pre></div>
 </div>
 <div class="card c12"><div class="mini">This is a local CRM and follow-up tracker. It does not send emails, messages, invoices or payments. Those integrations will require separate approvals and service credentials.</div></div>
 </div></section>
+
+
+<section id="messaging" class="section">
+  <div class="mc-page-top">
+    <div><div class="mc-eyebrow">PERSONAL COMMUNICATION · OWNER CONTROLLED</div><h1>Communication Hub</h1><p>One inbox across connected channels. JARVIS drafts in your style; you decide what gets sent.</p></div>
+    <div class="mc-page-actions"><span class="mc-session-chip"><i></i> LOCAL-FIRST · APPROVAL REQUIRED</span><button class="mc-outline-button" onclick="refreshMessagingDashboard()">↻ REFRESH</button></div>
+  </div>
+  <div class="cards">
+    <div class="card c12">
+      <div class="muted">CHANNEL CONNECTIONS</div>
+      <h2>Connected services</h2>
+      <p class="mini">“Configured” means credentials are present, not that the provider has verified the account or webhook. Set credentials in your local .env and configure the provider callback URL as described in docs/MESSAGING_HUB.md.</p>
+      <div id="messagingStatusSummary" class="panel mini">Checking connectors…</div>
+      <div id="messagingConnectors" class="cards"></div>
+    </div>
+    <div class="card c6">
+      <div class="muted">YOUR PERSONAL REPLY PROFILE</div>
+      <h2>What JARVIS may use</h2>
+      <label for="msgOwnerName">Your preferred name</label>
+      <input id="msgOwnerName" maxlength="120" placeholder="Name to use in messages">
+      <label for="msgProfileFacts">Your approved facts and context</label>
+      <textarea id="msgProfileFacts" rows="7" maxlength="16000" placeholder="What you study/work on, current projects, preferences, facts JARVIS may use, and commitments it must not assume."></textarea>
+      <label for="msgReplyStyle">Your writing style</label>
+      <textarea id="msgReplyStyle" rows="3" maxlength="3000" placeholder="Short, friendly, natural and polite…"></textarea>
+      <button class="btn" onclick="messagingSaveProfile()">SAVE PERSONAL PROFILE</button>
+      <p class="mini" id="messagingProfileStatus">Profile is stored in the local JARVIS database. Do not add passwords, OTPs, API keys or financial credentials.</p>
+    </div>
+    <div class="card c6">
+      <div class="muted">INBOX AND BACKGROUND SYNC</div>
+      <h2>Recent conversations</h2>
+      <div class="row">
+        <button class="btn" onclick="messagingSyncEmail('gmail')">SYNC GMAIL</button>
+        <button class="btn" onclick="messagingSyncEmail('outlook')">SYNC OUTLOOK</button>
+      </div>
+      <div id="messagingInbox" class="panel mini">No messages loaded.</div>
+      <p class="mini">Email polling reads unread inbox items and does not mark them as read. Other channels arrive through signed provider webhooks or their official bot APIs.</p>
+    </div>
+    <div class="card c12">
+      <div class="muted">OUTGOING REPLY QUEUE</div>
+      <h2>Review before sending</h2>
+      <p class="mini">Every reply must be reviewed. Save an edit first; then explicitly approve the exact text. Rejecting a draft sends nothing.</p>
+      <div id="messagingDashboardDrafts" class="cards"></div>
+    </div>
+    <div class="card c12">
+      <div class="muted">PRIVACY AND PERMISSIONS</div>
+      <div class="mini">Messages and contact notes are stored in local SQLite. Personal message content stays on local Ollama unless MESSAGING_DATA_TO_CLOUD=true is explicitly set. JARVIS never sends a reply automatically. Provider permission limits still apply; some personal inboxes do not expose an authorized API.</div>
+    </div>
+  </div>
+</section>
 
 <section id="learning" class="section"><div class="cards"><div class="card c8"><div class="muted">KNOWLEDGE ACQUISITION</div><input id="topic" placeholder="Research a topic"><button class="btn" onclick="learn()">RESEARCH & REMEMBER</button><pre id="learnout"></pre></div><div class="card c4"><div class="muted">LOCAL-FIRST</div><p class="mini">Knowledge is stored with source references. Model weights are not silently retrained.</p></div></div></section>
 
@@ -2183,7 +2233,7 @@ function initVoiceCockpit(){
 
 function show(id,b){
   const workspaceNames={
-    missionControl:"OVERVIEW",engineering:"ENGINEERING WORKBENCH",voiceMode:"VOICE MODE",
+    missionControl:"OVERVIEW",engineering:"ENGINEERING WORKBENCH",voiceMode:"VOICE MODE",messaging:"COMMUNICATION HUB",
     visionMode:"VISION & SCREEN",command:"TEXT CHAT",vlsi:"VLSI / ASIC",
     quantum:"QUANTUM LAB",learning:"RESEARCH STUDIO",business:"BUSINESS DESK",
     trading:"PAPER TRADING",permissions:"PERMISSION GUARDIAN",selfmod:"SELF-MODIFICATION"
@@ -2196,6 +2246,7 @@ function show(id,b){
   if(b)b.classList.add("active");
   if(id==="missionControl")refreshMissionControl();
   if(id==="business")businessRefresh();
+  if(id==="messaging")refreshMessagingDashboard();
   if(id==="engineering")refreshWorkbench();
   if(id==="voiceMode")refreshVoiceCockpit();
   if(id==="visionMode")refreshVisionStatus();
@@ -2571,6 +2622,176 @@ async function businessAsk(){
   }catch(e){$("bizAnswer").textContent=e.message}
 }
 
+
+async function messagingSaveProfile(){
+  const status=$("messagingProfileStatus");
+  status.textContent="Saving local communication profile…";
+  try{
+    const result=await api("/messaging/profile",{
+      method:"PUT",headers:headers(),
+      body:JSON.stringify({
+        owner_name:$("msgOwnerName").value,
+        profile_text:$("msgProfileFacts").value,
+        reply_style:$("msgReplyStyle").value
+      })
+    });
+    status.textContent=result.message||"Personal reply profile saved locally.";
+  }catch(error){status.textContent="Could not save profile: "+error.message;}
+}
+function messagingRenderConnectors(connectors){
+  const box=$("messagingConnectors");
+  box.replaceChildren();
+  for(const connector of connectors||[]){
+    const card=document.createElement("div");
+    card.className="card c4";
+    const title=document.createElement("strong");
+    title.textContent=connector.name;
+    const state=document.createElement("div");
+    state.className="metric";
+    state.textContent=connector.configured?"CREDENTIALS PRESENT":"NOT CONFIGURED";
+    state.style.color=connector.configured?"#6ed6a2":"#b99a7a";
+    const detail=document.createElement("p");
+    detail.className="mini";
+    detail.textContent=connector.requirements||"No provider-specific details.";
+    card.append(title,state,detail);
+    box.append(card);
+  }
+}
+function messagingRenderInbox(messages){
+  const box=$("messagingInbox");
+  box.replaceChildren();
+  if(!messages||!messages.length){
+    box.textContent="No messages have been received yet. Configure a provider or sync email to populate this inbox.";
+    return;
+  }
+  for(const message of messages.slice(0,30)){
+    const row=document.createElement("div");
+    row.style.cssText="padding:8px 0;border-bottom:1px solid #ffffff12";
+    const heading=document.createElement("strong");
+    heading.textContent=(message.sender_name||message.contact_remote_id||"Contact")+" · "+String(message.provider||"").toUpperCase()+" · "+String(message.direction||"").toUpperCase();
+    const body=document.createElement("div");
+    body.className="mini";
+    body.style.whiteSpace="pre-wrap";
+    body.textContent=String(message.body||"").slice(0,1200);
+    const when=document.createElement("small");
+    when.className="mini";
+    when.textContent=new Date((message.created_at||0)*1000).toLocaleString();
+    row.append(heading,body,when);
+    box.append(row);
+  }
+}
+function messagingRenderDrafts(drafts){
+  const box=$("messagingDashboardDrafts");
+  box.replaceChildren();
+  if(!drafts||!drafts.length){
+    box.textContent="No replies are waiting for approval.";
+    return;
+  }
+  for(const draft of drafts){
+    const card=document.createElement("div");
+    card.className="card c6";
+    const title=document.createElement("strong");
+    title.textContent=(draft.sender_name||draft.contact_remote_id||"Contact")+" · "+String(draft.provider||"").toUpperCase();
+    const incoming=document.createElement("div");
+    incoming.className="panel mini";
+    incoming.style.whiteSpace="pre-wrap";
+    incoming.textContent="INCOMING MESSAGE\n"+String(draft.incoming_message||"").slice(0,1800);
+    const rationale=document.createElement("p");
+    rationale.className="mini";
+    rationale.textContent=(draft.status==="needs_owner_input"?"OWNER INPUT REQUIRED · ":"SUGGESTED REPLY · ")+Math.round((draft.confidence||0)*100)+"% confidence\n"+(draft.rationale||"");
+    const editor=document.createElement("textarea");
+    editor.rows=5;
+    editor.maxLength=12000;
+    editor.value=draft.reply_text||"";
+    editor.setAttribute("aria-label","Edit proposed reply");
+    const missing=document.createElement("p");
+    missing.className="mini";
+    missing.textContent=(draft.missing_info||[]).join(" · ");
+    const actions=document.createElement("div");
+    actions.className="row";
+    const save=document.createElement("button");
+    save.className="btn";
+    save.textContent="SAVE EDIT";
+    const approve=document.createElement("button");
+    approve.className="btn";
+    approve.textContent="APPROVE & SEND";
+    approve.disabled=draft.status!=="pending_approval"||!draft.reply_text;
+    const reject=document.createElement("button");
+    reject.className="btn";
+    reject.textContent="REJECT";
+    save.addEventListener("click",async()=>{
+      if(!editor.value.trim()){alert("Enter a reply before saving.");return;}
+      save.disabled=true;
+      try{
+        await api("/messaging/drafts/"+encodeURIComponent(draft.draft_id)+"/edit",{
+          method:"POST",headers:headers(),body:JSON.stringify({reply_text:editor.value})
+        });
+        alert("Reply saved locally. It has not been sent.");
+        await refreshMessagingDashboard();
+      }catch(error){alert(error.message);save.disabled=false;}
+    });
+    approve.addEventListener("click",async()=>{
+      if(editor.value.trim()!==String(draft.reply_text||"").trim()){
+        alert("Save your edits first. JARVIS will only send the saved text.");return;
+      }
+      if(!confirm("Send this exact reply to "+(draft.sender_name||draft.contact_remote_id)+" on "+draft.provider+"?"))return;
+      approve.disabled=true;save.disabled=true;
+      try{
+        const result=await api("/messaging/drafts/"+encodeURIComponent(draft.draft_id)+"/approve",{method:"POST",headers:headers()});
+        alert("Provider accepted the approved reply. Status: "+result.status);
+        await refreshMessagingDashboard();
+      }catch(error){alert("Send failed or not confirmed: "+error.message);await refreshMessagingDashboard();}
+    });
+    reject.addEventListener("click",async()=>{
+      if(!confirm("Reject this reply? Nothing will be sent."))return;
+      reject.disabled=true;
+      try{
+        await api("/messaging/drafts/"+encodeURIComponent(draft.draft_id)+"/reject",{method:"POST",headers:headers()});
+        await refreshMessagingDashboard();
+      }catch(error){alert(error.message);reject.disabled=false;}
+    });
+    actions.append(save,approve,reject);
+    card.append(title,incoming,rationale);
+    if(missing.textContent)card.append(missing);
+    card.append(editor,actions);
+    box.append(card);
+  }
+}
+async function refreshMessagingDashboard(){
+  if(!$("messagingStatusSummary"))return;
+  $("messagingStatusSummary").textContent="Refreshing communication channels…";
+  try{
+    const [status,inbox,drafts,profile]=await Promise.all([
+      api("/messaging/status",{headers:headers()}),
+      api("/messaging/inbox?limit=40",{headers:headers()}),
+      api("/messaging/drafts?limit=40",{headers:headers()}),
+      api("/messaging/profile",{headers:headers()})
+    ]);
+    $("messagingStatusSummary").textContent=
+      "Pending replies: "+status.pending_approvals+
+      " · Stored messages: "+status.stored_messages+
+      " · Known contacts: "+status.known_contacts+
+      " · Storage: "+status.storage+
+      " · Auto-send: "+status.auto_send;
+    messagingRenderConnectors(status.connectors||[]);
+    messagingRenderInbox(inbox.messages||[]);
+    messagingRenderDrafts(drafts.drafts||[]);
+    $("messagingNavCount").textContent=status.pending_approvals?String(status.pending_approvals):"";
+    if(document.activeElement!==$("msgOwnerName"))$("msgOwnerName").value=profile.owner_name||"";
+    if(document.activeElement!==$("msgProfileFacts"))$("msgProfileFacts").value=profile.profile_text||"";
+    if(document.activeElement!==$("msgReplyStyle"))$("msgReplyStyle").value=profile.reply_style||"";
+  }catch(error){
+    $("messagingStatusSummary").textContent="Communication hub unavailable: "+error.message;
+  }
+}
+async function messagingSyncEmail(provider){
+  $("messagingStatusSummary").textContent="Syncing "+provider+"…";
+  try{
+    const result=await api("/messaging/sync/"+provider,{method:"POST",headers:headers()});
+    $("messagingStatusSummary").textContent=provider+" sync completed. New messages: "+result.received_count;
+    await refreshMessagingDashboard();
+  }catch(error){$("messagingStatusSummary").textContent=provider+" sync failed: "+error.message;}
+}
 async function decideCode(id,approved){
   if(approved && !confirm("Approve this exact JARVIS code change? This will modify the file.")) return;
   try{await api("/code/proposals/"+encodeURIComponent(id)+"/decision",{method:"POST",headers:headers(),body:JSON.stringify({approved})}); await refreshProposals();}
