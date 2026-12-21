@@ -601,6 +601,33 @@ async def approve_and_send(draft_id: str) -> dict[str, Any]:
 
     provider_message_id = str(result.get("id") or result.get("ts") or result.get("message_id") or result.get("sid") or "")
     now = time.time()
+    if result.get("handed_off"):
+        # Personal WhatsApp has no supported API send operation. Approval opens a
+        # prefilled official click-to-chat handoff; the owner completes Send in WhatsApp.
+        with _db() as connection:
+            message_row = connection.execute("SELECT message_id FROM messaging_drafts WHERE id=?", (draft_id,)).fetchone()
+            original = connection.execute(
+                "SELECT provider,account_id,thread_id,contact_remote_id FROM messaging_messages WHERE id=?",
+                (message_row["message_id"],),
+            ).fetchone()
+            connection.execute(
+                "UPDATE messaging_drafts SET status='handed_off',error='Opened in WhatsApp; waiting for the owner to press Send there.',updated_at=? WHERE id=?",
+                (now, draft_id),
+            )
+            connection.execute(
+                """INSERT INTO messaging_messages(provider,account_id,provider_message_id,thread_id,contact_remote_id,sender_name,direction,body,metadata_json,created_at)
+                VALUES(?,?,?,?,?,?,'outbound',?,?,?)""",
+                (original["provider"], original["account_id"], "jarvis-handoff-" + uuid.uuid4().hex,
+                 original["thread_id"], original["contact_remote_id"], "WhatsApp draft handoff",
+                 row["reply_text"], json.dumps({"approved_draft_id": draft_id, "delivery_state": "awaiting_user_send"}, ensure_ascii=False), now),
+            )
+        return {
+            "ok": True,
+            "status": "handed_off",
+            "draft_id": draft_id,
+            "message": result.get("message", "WhatsApp opened with the message pre-filled. Press Send in WhatsApp to finish."),
+            "provider_result": result,
+        }
     with _db() as connection:
         message_row = connection.execute("SELECT message_id FROM messaging_drafts WHERE id=?", (draft_id,)).fetchone()
         connection.execute(
