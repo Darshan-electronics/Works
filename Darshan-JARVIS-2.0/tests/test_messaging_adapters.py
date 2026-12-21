@@ -118,6 +118,21 @@ class MessagingProviderAdapterTests(unittest.TestCase):
         with patch.dict("os.environ", {"SLACK_SIGNING_SECRET": secret}):
             self.assertFalse(messaging.verify_slack_signature(raw, timestamp, signature))
 
+    def test_personal_whatsapp_opens_prefilled_chat_without_claiming_to_send(self):
+        import asyncio
+        import webbrowser
+        with patch.object(webbrowser, "open", return_value=True) as open_chat:
+            result = asyncio.run(messaging.send_text("whatsapp_personal", "919876543210", "OK, see you."))
+        self.assertTrue(result["handed_off"])
+        self.assertIn("wa.me/919876543210", result["url"])
+        self.assertIn("OK%2C+see+you.", result["url"])
+        self.assertEqual(open_chat.call_args.args[0], result["url"])
+
+    def test_personal_whatsapp_rejects_invalid_phone_number(self):
+        import asyncio
+        with self.assertRaisesRegex(ValueError, "international format"):
+            asyncio.run(messaging.send_text("whatsapp_personal", "Ram", "OK"))
+
     def test_matrix_sender_uses_put_and_encodes_room_id(self):
         async def fake_put(url, headers, body):
             return {"event_id": "$sent"}
