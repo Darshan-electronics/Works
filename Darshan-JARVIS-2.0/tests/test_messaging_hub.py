@@ -78,6 +78,32 @@ class MessagingHubTests(unittest.TestCase):
         self.assertEqual(sender.await_args.args[0], "telegram")
         self.assertEqual([item["direction"] for item in hub.inbox()], ["outbound", "inbound"])
 
+    def test_slack_approved_reply_targets_original_channel(self):
+        event = self.event("slack-1")
+        event["conversation_id"] = "C-project"
+        event["contact_id"] = "U-teammate"
+        event["metadata"] = {"thread_ts": "1710000000.000100"}
+        message_id = hub._ingest("slack", event)
+        draft = hub._save_draft(message_id, "Thanks, I will review it.", "Draft", 0.9, [], "pending_approval")
+        sender = AsyncMock(return_value={"ok": True, "ts": "1710000000.000200"})
+        with patch.object(hub.providers, "send_text", sender):
+            asyncio.run(hub.approve_and_send(draft["draft_id"]))
+        self.assertEqual(sender.await_args.args[0], "slack")
+        self.assertEqual(sender.await_args.args[1], "C-project")
+        self.assertEqual(sender.await_args.args[3]["thread_ts"], "1710000000.000100")
+
+    def test_matrix_approved_reply_targets_original_room(self):
+        event = self.event("matrix-1")
+        event["conversation_id"] = "!project:example.org"
+        event["contact_id"] = "@teammate:example.org"
+        message_id = hub._ingest("matrix", event)
+        draft = hub._save_draft(message_id, "I will reply here.", "Draft", 0.9, [], "pending_approval")
+        sender = AsyncMock(return_value={"event_id": "$reply-event"})
+        with patch.object(hub.providers, "send_text", sender):
+            asyncio.run(hub.approve_and_send(draft["draft_id"]))
+        self.assertEqual(sender.await_args.args[0], "matrix")
+        self.assertEqual(sender.await_args.args[1], "!project:example.org")
+
     def test_needs_owner_input_cannot_be_sent_until_edited(self):
         message_id = hub._ingest("telegram", self.event())
         draft = hub._save_draft(message_id, "", "Owner input required", 0.2, ["Check your calendar."], "needs_owner_input")
