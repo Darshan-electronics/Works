@@ -452,7 +452,7 @@ async def approve_and_send(draft_id: str) -> dict[str, Any]:
     init_messaging()
     with _db() as connection:
         row = connection.execute(
-            """SELECT d.*,m.provider,m.account_id,m.contact_remote_id,m.metadata_json,
+            """SELECT d.*,m.provider,m.account_id,m.contact_remote_id,m.provider_message_id,m.metadata_json,
               t.remote_conversation_id
             FROM messaging_drafts d JOIN messaging_messages m ON m.id=d.message_id
             JOIN messaging_threads t ON t.id=m.thread_id WHERE d.id=?""",
@@ -471,6 +471,7 @@ async def approve_and_send(draft_id: str) -> dict[str, Any]:
         if updated != 1:
             raise ValueError("This draft has already been actioned.")
     metadata = json.loads(row["metadata_json"] or "{}")
+    metadata["provider_message_id"] = str(row["provider_message_id"] or "")
     try:
         provider = row["provider"]
         recipient_id = row["contact_remote_id"]
