@@ -400,15 +400,16 @@ async function refreshMessagingDrafts(){
     const data=await api("/messaging/drafts?limit=12");
     const drafts=data.drafts||[];
     const newDrafts=drafts.filter(item=>!seenMessagingDrafts.has(item.draft_id));
-    if(messagingHasLoaded&&newDrafts.length){
-      const first=newDrafts[0];
+    const draftsToAnnounce=messagingHasLoaded?newDrafts:(drafts.length?drafts:[]);
+    if(draftsToAnnounce.length){
+      const first=draftsToAnnounce[0];
       const sender=first.sender_name||"Someone";
       const body=sender+" sent you a message on "+String(first.provider||"a connected app")+". JARVIS prepared a reply for your review.";
       toast(body);
       window.jarvisDesktop?.showFloatingWidget?.();
-      window.jarvisDesktop?.notifyPermission?.({title:"New message · "+sender,body});
+      window.jarvisDesktop?.notifyPermission?.({title:"Message awaiting approval · "+sender,body});
       setExpanded(true);
-      showDesktopMessageNotification(newDrafts);
+      showDesktopMessageNotification(draftsToAnnounce);
     }
     for(const item of drafts)seenMessagingDrafts.add(item.draft_id);
     const approvals=$("messageApprovals");
