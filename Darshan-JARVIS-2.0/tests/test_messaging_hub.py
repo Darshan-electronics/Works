@@ -104,6 +104,16 @@ class MessagingHubTests(unittest.TestCase):
         self.assertEqual(sender.await_args.args[0], "matrix")
         self.assertEqual(sender.await_args.args[1], "!project:example.org")
 
+    def test_outlook_approved_reply_includes_original_provider_message_id(self):
+        event = self.event("outlook-message-123")
+        message_id = hub._ingest("outlook", event)
+        draft = hub._save_draft(message_id, "Thanks for the update.", "Draft", 0.9, [], "pending_approval")
+        sender = AsyncMock(return_value={"id": "outlook-reply-456"})
+        with patch.object(hub.providers, "send_text", sender):
+            asyncio.run(hub.approve_and_send(draft["draft_id"]))
+        self.assertEqual(sender.await_args.args[0], "outlook")
+        self.assertEqual(sender.await_args.args[3]["provider_message_id"], "outlook-message-123")
+
     def test_needs_owner_input_cannot_be_sent_until_edited(self):
         message_id = hub._ingest("telegram", self.event())
         draft = hub._save_draft(message_id, "", "Owner input required", 0.2, ["Check your calendar."], "needs_owner_input")
