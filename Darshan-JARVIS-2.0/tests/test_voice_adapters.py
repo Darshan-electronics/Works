@@ -36,6 +36,29 @@ class VoskAdapterTests(unittest.TestCase):
             stt_vosk.transcribe_wav(buffer.getvalue())
 
 
+    def test_wav_adapter_decodes_supported_pcm_and_returns_transcript(self):
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(16000)
+            wav_file.writeframes(b"\\x00" * 6400)
+
+        expected = {
+            "text": "hello jarvis",
+            "recognized": True,
+            "engine": "Vosk offline",
+            "language": "en-IN",
+            "input_format": "pcm_s16le_16000_mono",
+        }
+        with patch.object(stt_vosk, "transcribe_pcm", return_value=expected) as transcribe:
+            result = stt_vosk.transcribe_wav(buffer.getvalue())
+
+        self.assertEqual(result["text"], "hello jarvis")
+        self.assertEqual(result["input_format"], "wav_pcm_s16le_16000_mono")
+        transcribe.assert_called_once_with(b"\\x00" * 6400)
+
+
 class PiperAdapterTests(unittest.TestCase):
     def test_piper_synthesis_uses_cached_python_api_and_config(self):
         fake_voice = MagicMock()
