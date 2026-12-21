@@ -334,7 +334,6 @@ async def send_text(provider: str, recipient_id: str, text: str, metadata: dict[
         sender = _env("TWILIO_FROM_NUMBER") if provider == "twilio_sms" else _env("TWILIO_WHATSAPP_FROM")
         if not sid or not auth or not sender:
             raise RuntimeError("Twilio account, auth token and sender are required.")
-        from urllib.parse import quote
         data = {"To": recipient_id, "From": sender, "Body": text}
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
             response = await client.post(
