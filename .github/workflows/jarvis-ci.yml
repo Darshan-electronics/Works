@@ -172,6 +172,12 @@ jobs:
           grep -Fq 'email_poll_loop' app/adapters/messaging.py
           grep -Fq 'messageApprovals' frontend/widget.html
           grep -Fq 'APPROVE & SEND' frontend/widget.html
+          grep -Fq 'showFloatingWidget' frontend/widget.html
+          grep -Fq 'notifyPermission' frontend/widget.html
+          grep -Fq "show('messaging',this)" frontend/index.html
+          grep -Fq '<section id="messaging" class="section">' frontend/index.html
+          grep -Fq 'async function refreshMessagingDashboard()' frontend/index.html
+          grep -Fq 'messagingSyncEmail' frontend/index.html
           grep -Fq 'MESSAGING_DATA_TO_CLOUD=false' .env.example
           grep -Fq 'META_APP_SECRET' .env.example
           grep -Fq 'GMAIL_REFRESH_TOKEN' .env.example
