@@ -402,7 +402,11 @@ async function refreshMessagingDrafts(){
     const newDrafts=drafts.filter(item=>!seenMessagingDrafts.has(item.draft_id));
     if(messagingHasLoaded&&newDrafts.length){
       const first=newDrafts[0];
-      toast((first.sender_name||"Someone")+" sent you a message. JARVIS prepared a reply for your review.");
+      const sender=first.sender_name||"Someone";
+      const body=sender+" sent you a message on "+String(first.provider||"a connected app")+". JARVIS prepared a reply for your review.";
+      toast(body);
+      window.jarvisDesktop?.showFloatingWidget?.();
+      window.jarvisDesktop?.notifyPermission?.({title:"New message · "+sender,body});
       setExpanded(true);
       showDesktopMessageNotification(newDrafts);
     }
