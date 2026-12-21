@@ -196,7 +196,19 @@ def prepare_outbound_message(provider: str, contact_query: str, message_text: st
         raise ValueError("That messaging channel is not supported.")
 
     with _db() as connection:
-        if provider in {"auto", "whatsapp"}:
+        if provider == "auto":
+            rows = connection.execute(
+                """SELECT * FROM messaging_contacts
+                WHERE lower(display_name)=? OR lower(remote_id)=?""",
+                (query, query),
+            ).fetchall()
+            if not rows:
+                rows = connection.execute(
+                    """SELECT * FROM messaging_contacts
+                    WHERE lower(display_name) LIKE ? OR lower(remote_id) LIKE ?""",
+                    (f"%{query}%", f"%{query}%"),
+                ).fetchall()
+        elif provider == "whatsapp":
             rows = connection.execute(
                 """SELECT * FROM messaging_contacts
                 WHERE provider IN ('whatsapp_personal','whatsapp')
