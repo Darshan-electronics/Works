@@ -6,6 +6,7 @@ All terminal invocations use fixed argument arrays with shell=False.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import os
 import platform
@@ -18,7 +19,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 from typing import Any
 from urllib.request import urlopen
 
@@ -299,13 +300,20 @@ def _normalize_website_url(raw_url: str) -> str:
     value = aliases.get(value.lower(), value)
     if "://" not in value:
         value = "https://" + value
-    parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(value)
+    parsed = urlparse(value)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise ValueError("Only HTTP and HTTPS websites can be opened.")
     if not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Website URL must contain a valid hostname and no embedded credentials.")
-    if parsed.hostname.lower() in {"localhost", "localhost.localdomain"}:
-        raise ValueError("Localhost URLs cannot be opened through the website tool.")
+    hostname = parsed.hostname.rstrip(".").lower()
+    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith((".localhost", ".local", ".internal")):
+        raise ValueError("Local and internal hostnames cannot be opened through the website tool.")
+    try:
+        address = ipaddress.ip_address(hostname)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise ValueError("Private, loopback and non-public IP addresses cannot be opened through the website tool.")
     return value
 
 
@@ -754,7 +762,7 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
 
 
     website_match = re.match(
-        r"^(?:please\\s+)?(?:open|visit|go to|navigate to)\\s+(.+?)(?:\\s+in\\s+(brave|firefox|chromium|default)(?:\\s+browser)?)?$",
+        r"^(?:please\s+)?(?:open|visit|go to|navigate to)\s+(.+?)(?:\s+in\s+(brave|firefox|chromium|default)(?:\s+browser)?)?$",
         text,
     )
     if website_match:
