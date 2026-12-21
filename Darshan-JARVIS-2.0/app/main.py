@@ -66,6 +66,10 @@ class AgentExecuteRequest(BaseModel):
 class VoiceTranscriptionRequest(BaseModel):
     audio_base64: str = Field(min_length=4000, max_length=5600000)
 
+class VoiceAudioFileRequest(BaseModel):
+    mime_type: str = Field(default="audio/wav", min_length=5, max_length=64)
+    audio_base64: str = Field(min_length=60, max_length=5800000)
+
 class VoiceSpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
@@ -302,6 +306,37 @@ async def voice_transcribe(
     except Exception as exc:
         audit("voice_transcribe", "LOW", "error", f"{type(exc).__name__}: {str(exc)[:200]}")
         raise HTTPException(500, f"Offline speech recognition failed: {type(exc).__name__}") from exc
+
+
+@app.post("/voice/listen")
+async def voice_listen(
+    req: VoiceAudioFileRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Transcribe an attached WAV file using the same offline STT adapter as live voice."""
+    auth(authorization)
+    from .services.voice_service import transcribe_wav, VoiceUnavailableError
+
+    allowed_types = {"audio/wav", "audio/x-wav", "audio/wave"}
+    if req.mime_type.lower().strip() not in allowed_types:
+        raise HTTPException(415, "Attach a PCM WAV file (audio/wav).")
+    try:
+        audio = base64.b64decode(req.audio_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(400, "Invalid encoded WAV audio payload.") from exc
+    if len(audio) > 4 * 1024 * 1024 + 128 * 1024:
+        raise HTTPException(413, "Audio file exceeds the 4 MiB audio limit.")
+    try:
+        result = await asyncio.to_thread(transcribe_wav, audio)
+        audit("voice_listen", "LOW", "transcribed" if result.get("recognized") else "no_speech", "WAV file input")
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except VoiceUnavailableError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        audit("voice_listen", "LOW", "error", f"{type(exc).__name__}: {str(exc)[:200]}")
+        raise HTTPException(500, f"Audio transcription failed: {type(exc).__name__}") from exc
 
 
 @app.post("/voice/speak")
