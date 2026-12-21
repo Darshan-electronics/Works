@@ -584,23 +584,43 @@ async def discord_gateway_loop(on_message):
     import websockets
     intents = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15)
     while True:
+        heartbeat_task = None
         try:
-            async with websockets.connect("wss://gateway.discord.gg/?v=10&encoding=json", ping_interval=None, max_size=2**20) as socket:
+            async with websockets.connect(
+                "wss://gateway.discord.gg/?v=10&encoding=json",
+                ping_interval=None,
+                open_timeout=20,
+                close_timeout=5,
+                max_size=2**20,
+            ) as socket:
                 sequence = None
-                heartbeat = None
+
+                async def heartbeat_loop(interval: float):
+                    while True:
+                        await asyncio.sleep(interval)
+                        await socket.send(json.dumps({"op": 1, "d": sequence}))
+
                 async for raw in socket:
                     data = json.loads(raw)
                     op = data.get("op")
                     if data.get("s") is not None:
                         sequence = data["s"]
                     if op == 10:
-                        heartbeat = int(data["d"]["heartbeat_interval"]) / 1000
-                        await socket.send(json.dumps({"op": 2, "d": {"token": token, "intents": intents, "properties": {"os": "linux", "browser": "jarvis", "device": "jarvis"}}}))
+                        interval = int(data["d"]["heartbeat_interval"]) / 1000
+                        if heartbeat_task:
+                            heartbeat_task.cancel()
+                        heartbeat_task = asyncio.create_task(heartbeat_loop(interval))
+                        await socket.send(json.dumps({
+                            "op": 2,
+                            "d": {
+                                "token": token,
+                                "intents": intents,
+                                "properties": {"os": "linux", "browser": "jarvis", "device": "jarvis"},
+                            },
+                        }))
                     elif op == 1:
                         await socket.send(json.dumps({"op": 1, "d": sequence}))
-                    elif op == 7:
-                        break
-                    elif op == 9:
+                    elif op in {7, 9}:
                         break
                     elif op == 0 and data.get("t") == "MESSAGE_CREATE":
                         event = data.get("d") or {}
@@ -615,16 +635,15 @@ async def discord_gateway_loop(on_message):
                             "body": str(event.get("content", ""))[:12000],
                             "metadata": {"guild_id": event.get("guild_id", ""), "channel_id": event.get("channel_id", "")},
                         })
-                    if heartbeat and op == 10:
-                        # Heartbeat task is kept separate so the receive loop remains responsive.
-                        async def heartbeat_loop():
-                            while True:
-                                await asyncio.sleep(heartbeat)
-                                await socket.send(json.dumps({"op": 1, "d": sequence}))
-                        import asyncio
-                        task = asyncio.create_task(heartbeat_loop())
         except Exception:
-            await asyncio.sleep(5)
+            await asyncio.sleep(10)
+        finally:
+            if heartbeat_task:
+                heartbeat_task.cancel()
+                try:
+                    await heartbeat_task
+                except (asyncio.CancelledError, Exception):
+                    pass
 
 
 async def email_poll_loop(on_message):
