@@ -499,7 +499,12 @@ async def messaging_draft_approve(
     from .services.messaging_hub import approve_and_send
     try:
         result = await approve_and_send(draft_id)
-        audit("messaging_reply", "MEDIUM", "sent_after_owner_approval", draft_id)
+        audit(
+            "messaging_reply",
+            "MEDIUM",
+            "handed_off_for_manual_send" if result.get("status") == "handed_off" else "sent_after_owner_approval",
+            draft_id,
+        )
         return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
