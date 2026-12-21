@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import platform
+import re
 import secrets
 import shlex
 import shutil
@@ -47,6 +48,12 @@ DIAGNOSTICS: dict[str, tuple[list[str], Path]] = {
 }
 
 TERMINAL_CANDIDATES = ("ptyxis", "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "xterm", "alacritty", "kitty", "wezterm", "foot")
+BROWSER_CANDIDATES = {
+    "brave": ("brave-browser", "brave"),
+    "firefox": ("firefox",),
+    "chromium": ("chromium", "chromium-browser"),
+    "default": ("xdg-open",),
+}
 
 APPLICATIONS: dict[str, list[str]] = {
     "terminal": ["ptyxis"],
@@ -77,6 +84,12 @@ TOOL_CATALOG = [
         "name": "open_google_search",
         "description": "Open the user's default browser directly to a Google Search results page for a query. Do not scrape or automate a logged-in Google account.",
         "arguments": {"query": "string"},
+        "risk": "LOW",
+    },
+    {
+        "name": "open_website",
+        "description": "Open an explicitly requested public website URL in the user's selected browser (default, Brave, Firefox or Chromium). Use this instead of merely opening the browser application when the user names a website. Only HTTP or HTTPS URLs are accepted.",
+        "arguments": {"url": "website URL or known site name", "browser": "default, brave, firefox or chromium"},
         "risk": "LOW",
     },
     {
@@ -261,6 +274,81 @@ def _run_safe_terminal_command(raw_command: str) -> dict[str, Any]:
         return {"ok": False, "command": raw_command, "error": f"Could not run command: {exc}"}
 
 
+
+def _normalize_website_url(raw_url: str) -> str:
+    """Normalize a user-requested public website URL; reject non-web schemes."""
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        raise ValueError("A website URL is required.")
+    value = raw_url.strip()
+    if len(value) > 2048 or any(ord(ch) < 32 for ch in value):
+        raise ValueError("Website URL is empty, too long or contains control characters.")
+    aliases = {
+        "youtube": "https://www.youtube.com",
+        "youtube.com": "https://www.youtube.com",
+        "github": "https://github.com",
+        "github.com": "https://github.com",
+        "google": "https://www.google.com",
+        "google.com": "https://www.google.com",
+        "chatgpt": "https://chatgpt.com",
+        "chatgpt.com": "https://chatgpt.com",
+        "stackoverflow": "https://stackoverflow.com",
+        "stackoverflow.com": "https://stackoverflow.com",
+        "wikipedia": "https://www.wikipedia.org",
+        "wikipedia.org": "https://www.wikipedia.org",
+    }
+    value = aliases.get(value.lower(), value)
+    if "://" not in value:
+        value = "https://" + value
+    parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(value)
+    if parsed.scheme.lower() not in {"http", "https"}:
+        raise ValueError("Only HTTP and HTTPS websites can be opened.")
+    if not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("Website URL must contain a valid hostname and no embedded credentials.")
+    if parsed.hostname.lower() in {"localhost", "localhost.localdomain"}:
+        raise ValueError("Localhost URLs cannot be opened through the website tool.")
+    return value
+
+
+def _open_website(raw_url: str, browser: str = "default") -> dict[str, Any]:
+    url = _normalize_website_url(raw_url)
+    browser = (browser or "default").strip().lower()
+    if browser not in BROWSER_CANDIDATES:
+        raise ValueError("Choose the default browser, Brave, Firefox or Chromium.")
+    executable = None
+    for candidate in BROWSER_CANDIDATES[browser]:
+        executable = shutil.which(candidate)
+        if executable:
+            break
+    if not executable:
+        label = "system default browser" if browser == "default" else browser.capitalize()
+        return {
+            "ok": False,
+            "error": f"{label} browser is not installed or its launcher is not on PATH.",
+            "url": url,
+            "browser": browser,
+        }
+    try:
+        child = subprocess.Popen(
+            [executable, url],
+            cwd=str(WORKSPACE),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            shell=False,
+        )
+        return {
+            "ok": True,
+            "action": "open_website",
+            "url": url,
+            "browser": browser,
+            "executable": Path(executable).name,
+            "pid": child.pid,
+        }
+    except OSError as exc:
+        return {"ok": False, "url": url, "browser": browser, "error": str(exc)}
+
+
 def _resolve_application_command(application: str) -> list[str] | None:
     """Resolve the installed terminal; prefer Ptyxis on Rocky Linux 10."""
     if application == "terminal":
@@ -357,6 +445,9 @@ def _execute_registered(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             "query": query.strip()[:500],
             "message": "Google Search is ready to open in your desktop browser.",
         }
+
+    if name == "open_website":
+        return _open_website(arguments.get("url", ""), arguments.get("browser", "default"))
 
     if name == "list_workspace":
         target = _safe_workspace_path(arguments.get("path", "."))
@@ -492,6 +583,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         "ask_ai": {"question"},
         "web_research": {"query"},
         "open_google_search": {"query"},
+        "open_website": {"url", "browser"},
         "system_status": set(),
         "list_workspace": {"path"},
         "read_workspace_file": {"path"},
@@ -516,6 +608,12 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("A search query is required.")
         arguments = {"query": query.strip()[:1000]}
+    elif tool == "open_website":
+        url = _normalize_website_url(arguments.get("url", ""))
+        browser = arguments.get("browser", "default")
+        if not isinstance(browser, str) or browser.strip().lower() not in BROWSER_CANDIDATES:
+            raise ValueError("Choose the default browser, Brave, Firefox or Chromium.")
+        arguments = {"url": url, "browser": browser.strip().lower()}
     elif tool == "system_status" or tool == "run_project_tests" or tool == "self_audit":
         arguments = {}
     elif tool == "project_engineer":
@@ -653,6 +751,27 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
                 "arguments": {"command": command},
                 "reason": "You explicitly asked JARVIS to run this local command. It will be shown for approval before execution.",
             }
+
+
+    website_match = re.match(
+        r"^(?:please\\s+)?(?:open|visit|go to|navigate to)\\s+(.+?)(?:\\s+in\\s+(brave|firefox|chromium|default)(?:\\s+browser)?)?$",
+        text,
+    )
+    if website_match:
+        site = website_match.group(1).strip().rstrip(".,!?")
+        browser = (website_match.group(2) or "default").lower()
+        website_aliases = {"youtube", "youtube.com", "github", "github.com", "google", "google.com", "chatgpt", "chatgpt.com", "stackoverflow", "stackoverflow.com", "wikipedia", "wikipedia.org"}
+        if site.lower() in website_aliases or "://" in site or "." in site:
+            try:
+                url = _normalize_website_url(site)
+            except ValueError:
+                url = ""
+            if url:
+                return {
+                    "tool": "open_website",
+                    "arguments": {"url": url, "browser": browser},
+                    "reason": "You asked JARVIS to open a website in the requested browser.",
+                }
 
     direct = [
         (("open google for ", "open google search for ", "open google and search "),
