@@ -148,6 +148,12 @@ TOOL_CATALOG = [
         "risk": "LOW",
     },
     {
+        "name": "prepare_message",
+        "description": "Prepare an exact outgoing text message to a contact already saved in the JARVIS Communication Hub. This tool ONLY creates a draft for owner review. It NEVER sends. Use for requests such as 'message Mr Ram \'ok\'' or 'open WhatsApp and message Mr Ram \'ok\''. Arguments: provider ('auto', 'whatsapp', 'telegram', 'slack', 'discord', 'line', 'gmail', 'outlook'), contact (saved display name), message (exact user-provided message text).",
+        "arguments": {"provider": "registered messaging provider or auto", "contact": "saved contact display name", "message": "exact message text requested by the owner"},
+        "risk": "LOW",
+    },
+    {
         "name": "create_workspace_file",
         "description": "Create a new UTF-8 text file in the JARVIS workspace without overwriting an existing file.",
         "arguments": {"path": "relative file path", "content": "text content"},
@@ -604,6 +610,7 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         "self_audit": set(),
         "project_engineer": {"request"},
         "open_application": {"application"},
+        "prepare_message": {"provider", "contact", "message"},
         "create_workspace_file": {"path", "content"},
     }[tool]
     if set(arguments) - allowed_keys:
@@ -654,6 +661,17 @@ def _validate_plan(plan: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
         if app_id not in APPLICATIONS:
             raise ValueError("The requested application is not on the approved list.")
         arguments = {"application": app_id}
+    elif tool == "prepare_message":
+        provider = arguments.get("provider", "auto")
+        contact = arguments.get("contact")
+        message = arguments.get("message")
+        if provider not in {"auto", "whatsapp", "telegram", "slack", "discord", "line", "gmail", "outlook"}:
+            raise ValueError("Choose a supported messaging provider.")
+        if not isinstance(contact, str) or not contact.strip() or len(contact) > 200:
+            raise ValueError("The recipient must be a saved contact name.")
+        if not isinstance(message, str) or not message.strip() or len(message) > 12000:
+            raise ValueError("The message text must contain 1–12,000 characters.")
+        arguments = {"provider": provider, "contact": contact.strip(), "message": message.strip()}
     elif tool == "create_workspace_file":
         path = arguments.get("path")
         content = arguments.get("content")
@@ -752,6 +770,26 @@ def _quick_plan(user_request: str) -> dict[str, Any] | None:
             ),
         }
 
+    # Exact message text is extracted locally so the model cannot rewrite it.
+    # The tool creates a draft only; the owner must approve the saved message.
+    message_match = re.match(
+        r"^(?:please\\s+)?(?:(?:open\\s+)?(?P<provider>whatsapp|telegram|slack|discord|line|gmail|outlook)\\s+and\\s+)?"
+        r"(?:message|text|send\\s+(?:a\\s+)?message\\s+to|tell)\\s+"
+        r"(?P<contact>.+?)\\s+(?:with\\s+)?(?P<quote>[\"'])(?P<message>.+?)(?P=quote)\\s*$",
+        user_request.strip(),
+        re.IGNORECASE,
+    )
+    if message_match:
+        provider = (message_match.group("provider") or "auto").lower()
+        return {
+            "tool": "prepare_message",
+            "arguments": {
+                "provider": provider,
+                "contact": message_match.group("contact").strip(),
+                "message": message_match.group("message"),
+            },
+            "reason": "You asked JARVIS to prepare this exact message for a saved contact. It will wait for your separate approval before any send or WhatsApp handoff.",
+        }
 
     command_prefixes = ("run terminal command ", "run command ", "execute command ")
     for prefix in command_prefixes:
@@ -847,6 +885,25 @@ async def handle_request(
 
     plan = _quick_plan(user_request.strip()) or await _model_plan(user_request.strip(), images=images)
     tool, arguments, reason = _validate_plan(plan)
+
+    if tool == "prepare_message":
+        from .services.messaging_hub import prepare_outbound_message
+        try:
+            draft = prepare_outbound_message(
+                arguments["provider"], arguments["contact"], arguments["message"]
+            )
+        except ValueError as exc:
+            return {"status": "completed", "tool": tool, "message": str(exc)}
+        return {
+            "status": "message_approval_required",
+            "tool": tool,
+            "draft_id": draft["draft_id"],
+            "provider": draft["provider"],
+            "contact_name": draft["contact_name"],
+            "message_preview": draft["message_preview"],
+            "message": draft["message"],
+            "approval_required": True,
+        }
 
     if tool == "ask_ai":
         from ..ai import answer
