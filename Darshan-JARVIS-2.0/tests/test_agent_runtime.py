@@ -195,6 +195,43 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual(result["result"]["action"], "open_google_search")
         self.assertIn("STM32 CAN bus examples", result["result"]["query"])
 
+    def test_open_youtube_in_brave_routes_to_website_not_browser_app(self):
+        plan = agent._quick_plan("open youtube in brave browser")
+        self.assertEqual(plan["tool"], "open_website")
+        self.assertEqual(plan["arguments"]["url"], "https://www.youtube.com")
+        self.assertEqual(plan["arguments"]["browser"], "brave")
+
+    def test_open_website_launches_requested_brave_url(self):
+        import asyncio
+        fake_child = type("Child", (), {"pid": 4321})()
+        with patch.object(agent.shutil, "which", side_effect=lambda name: "/usr/bin/brave-browser" if name == "brave-browser" else None):
+            with patch.object(agent.subprocess, "Popen", return_value=fake_child) as popen:
+                result = asyncio.run(agent.handle_request("open youtube in brave browser"))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["tool"], "open_website")
+        self.assertEqual(result["result"]["url"], "https://www.youtube.com")
+        self.assertEqual(result["result"]["browser"], "brave")
+        self.assertEqual(popen.call_args.args[0], ["/usr/bin/brave-browser", "https://www.youtube.com"])
+        self.assertIs(popen.call_args.kwargs["shell"], False)
+
+    def test_website_url_rejects_non_web_schemes_credentials_and_private_hosts(self):
+        for url in (
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://user:password@example.com",
+            "http://127.0.0.1:8787",
+            "http://printer.local",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    agent._normalize_website_url(url)
+
+    def test_website_url_adds_https_to_domain_names(self):
+        self.assertEqual(
+            agent._normalize_website_url("example.com/docs"),
+            "https://example.com/docs",
+        )
+
     def test_fix_yourself_request_routes_to_project_engineer(self):
         plan = agent._quick_plan(
             "I give you permission to fix yourself and all the bugs and places you can improve"
