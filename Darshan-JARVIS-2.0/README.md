@@ -42,6 +42,12 @@ Shell chaining, pipes, redirects, scripts, arbitrary interpreters, `sudo`,
 package installation, file deletion and system-service changes are blocked.
 Open the terminal yourself for commands outside this safe allowlist.
 
+Website requests are handled separately from application launches. For example,
+`open youtube in brave browser` opens `https://www.youtube.com` in the Brave
+executable, while `open github` uses the system default browser. Website
+launches accept HTTP/HTTPS URLs only and reject local/internal hosts and
+embedded credentials.
+
 For an existing installation, enable/update desktop startup without rerunning
 the full model setup:
 
