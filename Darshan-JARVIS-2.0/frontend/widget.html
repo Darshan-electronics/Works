@@ -312,13 +312,15 @@ function renderMessagingDrafts(drafts){
     card.className="message-card";
     const title=document.createElement("div");
     title.className="message-title";
-    title.textContent=(draft.sender_name||draft.contact_remote_id||"New contact")+" · "+String(draft.provider||"message").toUpperCase();
+    title.textContent=(draft.contact_display_name||draft.sender_name||draft.contact_remote_id||"New contact")+" · "+String(draft.provider||"message").toUpperCase();
     const subtitle=document.createElement("div");
     subtitle.className="message-source";
     subtitle.textContent=draft.subject||("Incoming message · "+new Date(draft.created_at*1000).toLocaleString());
     const incoming=document.createElement("div");
     incoming.className="message-incoming";
-    incoming.textContent=draft.incoming_message||"(No readable text content)";
+    incoming.textContent=draft.outgoing_request
+      ?("YOUR REQUEST · "+(draft.incoming_message||"Outgoing message request"))
+      :("MESSAGE RECEIVED · "+(draft.incoming_message||"(No readable text content)"));
     const note=document.createElement("div");
     note.className="message-note";
     note.textContent=draft.status==="needs_owner_input"
@@ -365,9 +367,14 @@ function renderMessagingDrafts(drafts){
       approve.disabled=true;save.disabled=true;
       try{
         await api("/messaging/drafts/"+encodeURIComponent(draft.draft_id)+"/approve",{method:"POST"});
-        appendMessage("assistant","Reply sent to "+recipient+".");
-        toast("Approved reply sent.");
-        if(voiceReplies)await speak("Reply sent, Sir.");
+        const handedOff=result.status==="handed_off";
+        appendMessage("assistant",handedOff
+          ?"WhatsApp opened with your message pre-filled. Sir, press Send in WhatsApp to finish; JARVIS has not sent it."
+          :"Reply sent to "+recipient+".");
+        toast(handedOff?"WhatsApp opened. Press Send there to finish.":"Approved reply sent.");
+        if(voiceReplies)await speak(handedOff
+          ?"WhatsApp is open with your message. Please press Send there, Sir."
+          :"Reply sent, Sir.");
         await refreshMessagingDrafts();
       }catch(error){
         appendMessage("system","Reply was not confirmed as sent: "+error.message);
@@ -484,6 +491,12 @@ async function sendPrompt(forcedText=null,autoSpeak=false){
       appendMessage("assistant",plan.preview||plan.message||"I have prepared an action. Please review it.");
       showApproval(plan);
       if(autoSpeak)await speak("I have prepared an action. Please review and approve it.");
+    }else if(plan.status==="message_approval_required"){
+      const answer=plan.message||("I prepared a message for "+(plan.contact_name||"your contact")+". It has not been sent.");
+      appendMessage("assistant",answer+"\n\nReview the message card below. Approving a personal WhatsApp handoff opens the chat with text filled in; you still press Send in WhatsApp.");
+      setExpanded(true);
+      await refreshMessagingDrafts();
+      if(autoSpeak)await speak(answer+" Please review the exact message before approving.");
     }else{
       const answer=plan.message||JSON.stringify(plan,null,2);
       appendMessage("assistant",answer);
