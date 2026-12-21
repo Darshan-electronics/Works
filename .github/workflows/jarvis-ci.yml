@@ -146,6 +146,32 @@ jobs:
           grep -Fq 'time_date_phrases' app/services/agent_runtime.py
           grep -Fq 'discovered MCP time tools' app/services/agent_runtime.py
           grep -Fq 'test_time_and_date_requests_route_to_ai_time_tools' tests/test_agent_runtime.py
+      - name: Verify personal communication hub and approval-only messaging
+        run: |
+          test -f app/services/messaging_hub.py
+          test -f app/adapters/messaging.py
+          test -f tests/test_messaging_hub.py
+          test -f tests/test_messaging_adapters.py
+          test -f docs/MESSAGING_HUB.md
+          grep -Fq 'approval_required_for_every_send' app/services/messaging_hub.py
+          grep -Fq 'status_value = "pending_approval"' app/services/messaging_hub.py
+          grep -Fq 'async def approve_and_send' app/services/messaging_hub.py
+          grep -Fq 'messaging_draft_approve' app/main.py
+          grep -Fq 'messaging_provider_webhook' app/main.py
+          grep -Fq 'verify_meta_signature' app/adapters/messaging.py
+          grep -Fq 'verify_telegram_secret' app/adapters/messaging.py
+          grep -Fq 'verify_slack_signature' app/adapters/messaging.py
+          grep -Fq 'verify_line_signature' app/adapters/messaging.py
+          grep -Fq 'verify_twilio_signature' app/adapters/messaging.py
+          grep -Fq 'matrix_sync_loop' app/adapters/messaging.py
+          grep -Fq 'email_poll_loop' app/adapters/messaging.py
+          grep -Fq 'messagingApprovals' frontend/widget.html
+          grep -Fq 'APPROVE & SEND' frontend/widget.html
+          grep -Fq 'MESSAGING_DATA_TO_CLOUD=false' .env.example
+          grep -Fq 'META_APP_SECRET' .env.example
+          grep -Fq 'GMAIL_REFRESH_TOKEN' .env.example
+          grep -Fq 'MICROSOFT_REFRESH_TOKEN' .env.example
+          grep -Fq 'JARVIS_MESSAGING_WEBHOOK_REPLY_URL' .env.example
       - name: Verify MCP time server integration
         run: |
           grep -Fq 'mcp>=2.4,<3' requirements.txt
